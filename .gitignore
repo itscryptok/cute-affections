@@ -1,4 +1,5 @@
-node_modules
-.next
+node_modules/
+.next/
 .env
-prisma/dev.db
+prisma/dev.db*
+screenshots-v2/
