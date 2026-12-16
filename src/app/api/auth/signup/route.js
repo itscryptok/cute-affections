@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { db } from '@/lib/db';
-import { setSession, publicUser } from '@/lib/auth';
+import { setSession, makeToken, selfUser } from '@/lib/auth';
 import { createSubaccount } from '@/lib/whop';
 export async function POST(req){
   const b = await req.json().catch(()=>({}));
@@ -19,5 +19,5 @@ export async function POST(req){
   if(r==='CAF'){ const s = await createSubaccount(user);
     user = await db.user.update({where:{id:user.id},data:{whopSubaccountId:s.subaccountId,kycStatus:s.kycStatus}}); }
   await setSession(user.id);
-  return NextResponse.json({user:publicUser(user)});
+  return NextResponse.json({user:selfUser(user), token:makeToken(user.id)});
 }

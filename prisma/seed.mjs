@@ -1,8 +1,8 @@
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 const db = new PrismaClient();
-const hash = await bcrypt.hash('Demo123!', 10);
-const adminHash = await bcrypt.hash('Admin123!', 10);
+const hash = await bcrypt.hash(process.env.SEED_DEMO_PASSWORD || 'change-me-demo', 10);
+const adminHash = await bcrypt.hash(process.env.SEED_ADMIN_PASSWORD || 'change-me-admin', 10);
 async function user(data){ return db.user.upsert({where:{email:data.email},update:{},create:data}); }
 const admin = await user({email:'admin@cuteaffections.local',passwordHash:adminHash,handle:'admin',displayName:'Cute Affections Admin',role:'ADMIN',isAdult:true,bio:'Platform admin. We monitor messages for safety.'});
 const cafData=[

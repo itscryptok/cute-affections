@@ -1,0 +1,1163 @@
+/* Cute Affections — static SPA (vanilla JS, hash routing, no build step).
+   The page shell + landing render instantly from index.html; every dynamic
+   thing talks to the separate API service (window.CA_API_BASE, see config.js;
+   override per-load with ?api=http://localhost:3000 for local testing).
+   Auth: Authorization: Bearer <localStorage ca_token>.
+   Anonymous random chat: x-anon-token <localStorage ca_anon>, persisted from
+   the anonToken field (or x-anon-token header) returned by /api/random. */
+(function () {
+  'use strict';
+
+  /* ---------- config / storage ---------- */
+  var qs = new URLSearchParams(location.search);
+  var API_BASE = (qs.get('api') || window.CA_API_BASE || 'https://cute-affections-api.onrender.com').replace(/\/+$/, '');
+  var store = {
+    get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
+  };
+  var app = document.getElementById('app');
+  var HOME_HTML = app.innerHTML; // static landing, cached before first route render
+
+  var me = null;            // public user object or null
+  var meLoaded = false;
+  var presence = null;      // {available,state,currentChatId} when logged in
+  var presenceTimer = null;
+  var cleanups = [];        // per-route teardown (intervals, modals)
+  var routeSeq = 0;
+  var reloadView = null;    // current view's reload fn (subscribe/ban actions)
+
+  try { me = JSON.parse(store.get('ca_user') || 'null'); } catch (e) { me = null; }
+  if (!store.get('ca_token')) me = null;
+
+  /* ---------- small helpers ---------- */
+  function esc(v) {
+    return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function money(c) { return '$' + ((Number(c) || 0) / 100).toFixed(2); }
+  function fmtDate(v) { var d = new Date(v); return isNaN(d) ? '' : d.toLocaleString(); }
+  function fmtDay(v) { var d = new Date(v); return isNaN(d) ? '' : d.toLocaleDateString(); }
+  function fmtTime(v) { var d = new Date(v); return isNaN(d) ? '' : d.toLocaleTimeString(); }
+  function badge(role) {
+    if (role === 'CAF') return ' <span class="badge" title="Cute Affection Friend">♥ CAF</span>';
+    if (role === 'ADMIN') return ' <span class="badge admin">ADMIN</span>';
+    return '';
+  }
+  function avatar(user, size) {
+    size = size || 44;
+    var initials = String((user && (user.displayName || user.handle)) || '?').slice(0, 2).toUpperCase();
+    return '<span class="avatar" style="width:' + size + 'px;height:' + size + 'px;font-size:' + Math.round(size * 0.36) + 'px" aria-hidden="true">' + esc(initials) + '</span>';
+  }
+  function profileHref(handle) { return '#/u/' + encodeURIComponent(handle || ''); }
+  function asArray(data, keys) {
+    if (Array.isArray(data)) return data;
+    if (!data) return [];
+    for (var i = 0; i < keys.length; i++) if (Array.isArray(data[keys[i]])) return data[keys[i]];
+    return [];
+  }
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function onCleanup(fn) { cleanups.push(fn); }
+  function runCleanups() { cleanups.forEach(function (fn) { try { fn(); } catch (e) {} }); cleanups = []; }
+
+  /* ---------- API ---------- */
+  // Retries only network/timeout/502/503/504 (API asleep or waking) and only
+  // when the caller opts in — idempotent GETs and random-chat "start".
+  // Non-idempotent POSTs (message, tip, subscribe, signup) are never retried.
+  function api(path, opts) {
+    opts = opts || {};
+    var method = opts.method || 'GET';
+    var timeout = opts.timeout || 20000;
+    var retries = opts.retries || 0;
+    var started = Date.now();
+    var slowTimer = null;
+    if (opts.onSlow) slowTimer = setTimeout(function () { opts.onSlow(); }, 2500);
+
+    function attempt(n, retried401) {
+      var headers = {};
+      if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
+      var token = store.get('ca_token');
+      if (token) headers['Authorization'] = 'Bearer ' + token;
+      var anon = store.get('ca_anon');
+      if (anon) headers['x-anon-token'] = anon;
+      var ctrl = ('AbortController' in window) ? new AbortController() : null;
+      var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, timeout) : null;
+      return fetch(API_BASE + path, {
+        method: method, headers: headers,
+        body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+        signal: ctrl ? ctrl.signal : undefined
+      }).then(function (r) {
+        if (timer) clearTimeout(timer);
+        var anonHeader = r.headers.get('x-anon-token');
+        if (anonHeader) store.set('ca_anon', anonHeader);
+        return r.json().catch(function () { return {}; }).then(function (data) {
+          if (data && (data.anonToken || data.anon_token)) store.set('ca_anon', data.anonToken || data.anon_token);
+          if (data && path.indexOf('/api/auth/') === 0) {
+            var t = data.token || data.sessionToken || data.accessToken;
+            if (t) store.set('ca_token', t);
+          }
+          if (r.ok) return data;
+          var err = new Error((data && data.error) || ('Request failed (' + r.status + ')'));
+          err.status = r.status;
+          // Stale/expired token: drop it and retry once as anonymous, so a
+          // dead session never blocks random chat or public pages.
+          if (r.status === 401 && token && !retried401 && path.indexOf('/api/auth/') !== 0) {
+            clearAuth();
+            return attempt(n, true);
+          }
+          if ((r.status === 502 || r.status === 503 || r.status === 504) && n < retries) return backoff(n);
+          throw err;
+        });
+      }, function (netErr) {
+        if (timer) clearTimeout(timer);
+        if (n < retries) return backoff(n);
+        var err = new Error('Could not reach the Cute Affections server. It may still be waking up — please try again in a moment.');
+        err.network = true; err.cause = netErr;
+        throw err;
+      });
+      function backoff(n2) {
+        var delay = Math.min(1000 * Math.pow(2, n2), 8000);
+        if (opts.onRetry) opts.onRetry(n2 + 1, Math.round((Date.now() - started) / 1000));
+        return sleep(delay).then(function () { return attempt(n2 + 1, retried401); });
+      }
+    }
+    return attempt(0, false).then(function (d) { if (slowTimer) clearTimeout(slowTimer); return d; },
+      function (e) { if (slowTimer) clearTimeout(slowTimer); throw e; });
+  }
+  // GET with wake-up retries (free-tier API can take ~a minute to wake).
+  function loadApi(path, opts) {
+    opts = opts || {};
+    return api(path, { timeout: opts.timeout || 15000, retries: opts.retries != null ? opts.retries : 6, onRetry: opts.onRetry });
+  }
+  function post(path, body, opts) {
+    opts = opts || {};
+    return api(path, { method: 'POST', body: body || {}, timeout: opts.timeout || 20000, retries: opts.retries || 0, onRetry: opts.onRetry, onSlow: opts.onSlow });
+  }
+
+  /* ---------- auth state / nav / presence ---------- */
+  function setMe(user) {
+    me = user || null; meLoaded = true;
+    if (me) {
+      store.set('ca_user', JSON.stringify({
+        id: me.id, handle: me.handle, displayName: me.displayName, role: me.role, status: me.status
+      }));
+    } else store.set('ca_user', null);
+    renderNav();
+  }
+  function clearAuth() {
+    store.set('ca_token', null); store.set('ca_user', null);
+    me = null; presence = null; stopPresence(); renderNav();
+  }
+  function fetchMe() {
+    if (!store.get('ca_token')) { me = null; meLoaded = true; renderNav(); return Promise.resolve(null); }
+    return loadApi('/api/me').then(function (data) {
+      var user = data && (data.user || (data.handle ? data : null));
+      if (user) { setMe(user); startPresence(); }
+      else { clearAuth(); meLoaded = true; }
+      return me;
+    }).catch(function (e) {
+      meLoaded = true;
+      if (e.status === 401) clearAuth(); // keep cached nav on network failure
+      return me;
+    });
+  }
+  function renderNav() {
+    var el = document.getElementById('nav-auth');
+    if (!el) return;
+    if (me) {
+      el.innerHTML =
+        '<span id="nav-presence" class="row"></span>' +
+        '<a href="#/subscriptions">Subscriptions</a><a href="#/messages">Messages</a>' +
+        (me.role === 'ADMIN' ? '<a href="#/admin">Admin</a>' : '') +
+        '<a href="' + profileHref(me.handle) + '">@' + esc(me.handle) + '</a>' + badge(me.role) +
+        '<button class="ghost" data-action="logout">Log out</button>';
+      renderPresence();
+    } else {
+      el.innerHTML = '<a href="#/login">Log in</a><a class="button" href="#/signup">Sign up</a>';
+    }
+  }
+  function renderPresence() {
+    var el = document.getElementById('nav-presence');
+    if (!el || !me) return;
+    if (!presence) { el.innerHTML = ''; return; }
+    el.innerHTML =
+      '<button class="ghost" data-action="presence-toggle" title="Be paired with random visitors">' +
+      (presence.available ? '● Available for random chats' : '○ Available for random chats') + '</button>' +
+      (presence.currentChatId ? '<a class="button" href="#/chat">Open chat</a>' : '');
+  }
+  function startPresence() {
+    if (!me || presenceTimer) return;
+    api('/api/presence', { timeout: 15000, retries: 3 }).then(function (d) {
+      if (d && d.loggedIn) { presence = d; renderPresence(); }
+    }).catch(function () {});
+    presenceTimer = setInterval(function () {
+      if (!me) return;
+      post('/api/presence', { heartbeat: true }, { timeout: 10000 }).then(function (d) {
+        if (d && presence) { presence = Object.assign({}, presence, d); renderPresence(); }
+      }).catch(function () {});
+    }, 8000);
+  }
+  function stopPresence() { if (presenceTimer) { clearInterval(presenceTimer); presenceTimer = null; } }
+
+  /* ---------- shared fragments ---------- */
+  function wakingCard(what) {
+    return '<div class="card waking"><div class="spinner" aria-hidden="true"></div>' +
+      '<p><b>Waking up our little server…</b></p>' +
+      '<p class="muted">Loading ' + esc(what) + '. Our server naps when nobody is around, so the first load can take up to a minute.</p>' +
+      '<p class="muted status-line" data-waking-status></p></div>';
+  }
+  function errorCard(message) {
+    return '<div class="card"><p class="error">' + esc(message) + '</p>' +
+      '<button data-action="retry-view">Try again</button></div>';
+  }
+  function cafSubCount(c) {
+    if (c.subscriberCount != null) return c.subscriberCount;
+    if (c.activeSubscribers != null) return c.activeSubscribers;
+    if (Array.isArray(c.subsAsCaf)) return c.subsAsCaf.length;
+    return null;
+  }
+  function cafCard(c, directory) {
+    var subs = cafSubCount(c);
+    return '<div class="card"><div class="row">' + avatar(c) + '<div>' +
+      '<a href="' + profileHref(c.handle) + '"><b>' + esc(c.displayName) + '</b></a>' + badge(c.role || 'CAF') +
+      '<div class="muted">@' + esc(c.handle) + (directory ? '' : ' · ' + esc(c.timezone || '')) + '</div></div></div>' +
+      '<p>' + esc(c.bio || '') + '</p>' +
+      (directory
+        ? '<p class="muted">' + esc(c.timezone || '') + ' · ' + esc(c.languages || '') + '<br>' + esc(c.styleTags || '') +
+          '<br>Replies: ' + esc(c.replyWindows || '') + '<br>' + esc(c.availability || '') +
+          (subs != null && c.capacity ? ' · ' + subs + '/' + c.capacity + ' subscribers' : '') + '</p>' +
+          '<p><b>' + money(c.priceCents) + '/month</b></p>' +
+          '<a class="button" href="' + profileHref(c.handle) + '">View profile</a>'
+        : '<p class="muted">' + esc(c.styleTags || '') + ' · ' + esc(c.languages || '') + '</p>' +
+          '<p><b>' + money(c.priceCents) + '/month</b> · replies ' + esc(c.replyWindows || '') + '</p>') +
+      '</div>';
+  }
+  function likeCount(p) {
+    if (p.likeCount != null) return p.likeCount;
+    if (p.likesCount != null) return p.likesCount;
+    if (Array.isArray(p.likes)) return p.likes.length;
+    return 0;
+  }
+  function postLiked(p) {
+    if (typeof p.likedByMe === 'boolean') return p.likedByMe;
+    if (typeof p.liked === 'boolean') return p.liked;
+    if (me && Array.isArray(p.likes)) return p.likes.some(function (l) { return l.userId === me.id; });
+    return false;
+  }
+  function followBtn(handle, following) {
+    return '<button class="ghost" data-action="follow" data-handle="' + esc(handle) + '">' +
+      (following ? 'Following' : 'Follow') + '</button>';
+  }
+  function postCard(p, withAuthor) {
+    var author = p.author || {};
+    var head = withAuthor
+      ? '<div class="row">' + avatar(author) + '<div>' +
+        '<a href="' + profileHref(author.handle) + '"><b>' + esc(author.displayName) + '</b></a>' + badge(author.role) +
+        '<div class="muted">@' + esc(author.handle) + ' · ' + esc(fmtDate(p.createdAt)) + '</div></div>' +
+        '<span class="spacer"></span>' +
+        (me && author.handle && author.handle !== me.handle
+          ? followBtn(author.handle, !!(p.following != null ? p.following : author.following)) : '') +
+        '</div>'
+      : '<div class="muted">' + esc(fmtDate(p.createdAt)) + '</div>';
+    var liked = postLiked(p), count = likeCount(p);
+    return '<article class="card">' + head + '<p>' + esc(p.body) + '</p>' +
+      '<button class="ghost" data-action="like" data-post-id="' + esc(p.id) + '" data-liked="' + (liked ? '1' : '') +
+      '" data-count="' + count + '">' + (liked ? '♥' : '♡') + ' ' + count + '</button></article>';
+  }
+  function reportBlock(handle) {
+    return '<button class="ghost" data-action="report-user" data-handle="' + esc(handle) + '">Report</button> ' +
+      '<button class="ghost" data-action="block-user" data-handle="' + esc(handle) + '">Block</button> ' +
+      '<span data-report-result></span>';
+  }
+
+  /* ---------- home ---------- */
+  function loadHomeCafs(seq) {
+    var grid = document.getElementById('caf-grid');
+    if (!grid) return;
+    loadApi('/api/cafs', { onRetry: function (n, secs) {
+      var s = grid.querySelector('[data-waking-status]');
+      if (s) s.textContent = 'Still waking… (' + secs + 's) Hang tight.';
+    } }).then(function (data) {
+      if (seq !== routeSeq) return;
+      var cafs = asArray(data, ['cafs', 'users', 'items']).slice(0, 6);
+      grid.innerHTML = cafs.length
+        ? cafs.map(function (c) { return cafCard(c, false); }).join('')
+        : '<div class="card" style="grid-column:1/-1">No Cute Affection Friends yet — be the first: <a href="#/signup">sign up as a CAF</a>.</div>';
+    }).catch(function (e) {
+      if (seq !== routeSeq) return;
+      grid.innerHTML = '<div class="card waking" style="grid-column:1/-1"><p class="error">' + esc(e.message) + '</p>' +
+        '<button data-action="retry-cafs">Try again</button></div>';
+    });
+  }
+  function viewHome(seq) {
+    app.innerHTML = HOME_HTML;
+    reloadView = function () { viewHome(seq); };
+    var btn = document.getElementById('start-chat');
+    var adult = document.getElementById('start-adult');
+    var err = document.getElementById('start-error');
+    var status = document.getElementById('start-status');
+    if (btn) btn.addEventListener('click', function () {
+      if (!adult.checked) { err.textContent = 'Please attest you are 18 or older first.'; return; }
+      err.textContent = '';
+      btn.disabled = true; btn.textContent = 'Connecting…';
+      status.textContent = 'Connecting you to a random person. If our server was asleep, waking it can take up to a minute — please hang tight.';
+      try { sessionStorage.setItem('ca_adult', '1'); } catch (e) {}
+      post('/api/random', { action: 'start' }, {
+        timeout: 15000, retries: 8,
+        onRetry: function (n, secs) {
+          status.textContent = 'Still waking our server… (' + secs + 's) You are in line — do not close this page.';
+        }
+      }).then(function () {
+        location.hash = '#/chat';
+      }).catch(function (e) {
+        btn.disabled = false; btn.textContent = 'Start chatting — no signup needed';
+        err.textContent = e.message;
+        status.textContent = 'You will be paired with a random person. Logged-in friends with a username are paired first; subscribers are paired with their Friend first.';
+      });
+    });
+    loadHomeCafs(seq);
+  }
+
+  /* ---------- CAF directory ---------- */
+  function viewCafs(seq, query) {
+    app.innerHTML = '<h1>Find a Cute Affection Friend</h1>' +
+      '<p class="muted">CAFs are self-registered community members with the ♥ CAF badge; they are not screened or vetted by Cute Affections. Admins monitor messages and enforce the platonic rules.</p>' +
+      '<div id="cafs-body">' + wakingCard('Cute Affection Friends') + '</div>';
+    reloadView = function () { viewCafs(seq, query); };
+    loadApi('/api/cafs').then(function (data) {
+      if (seq !== routeSeq) return;
+      var all = asArray(data, ['cafs', 'users', 'items']);
+      var zones = [];
+      all.forEach(function (c) { if (c.timezone && zones.indexOf(c.timezone) < 0) zones.push(c.timezone); });
+      var body = document.getElementById('cafs-body');
+      body.innerHTML =
+        '<form class="filters card" id="caf-filters">' +
+        '<input name="q" placeholder="Search name, bio, style…" value="' + esc(query.get('q') || '') + '">' +
+        '<select name="tz"><option value="">Any timezone</option>' +
+        zones.map(function (z) { return '<option' + (query.get('tz') === z ? ' selected' : '') + '>' + esc(z) + '</option>'; }).join('') + '</select>' +
+        '<input name="lang" placeholder="Language" value="' + esc(query.get('lang') || '') + '">' +
+        '<input name="style" placeholder="Style (warm, funny…)" value="' + esc(query.get('style') || '') + '">' +
+        '<input name="max" type="number" min="0" placeholder="Max $/month" value="' + esc(query.get('max') || '') + '">' +
+        '<select name="avail"><option value="">Any availability</option>' +
+        ['Open', 'Limited', 'Waitlist'].map(function (a) {
+          return '<option' + (query.get('avail') === a ? ' selected' : '') + '>' + a + '</option>';
+        }).join('') + '</select>' +
+        '<button>Filter</button></form>' +
+        '<p class="muted" id="caf-count"></p><div class="grid" id="caf-results"></div>';
+      var form = document.getElementById('caf-filters');
+      function apply() {
+        var f = new FormData(form);
+        var q = String(f.get('q') || '').toLowerCase(), tz = f.get('tz') || '',
+          lang = String(f.get('lang') || '').toLowerCase(), style = String(f.get('style') || '').toLowerCase(),
+          max = Number(f.get('max') || 0), avail = f.get('avail') || '';
+        var list = all.filter(function (c) {
+          return (!q || (c.displayName + ' ' + c.handle + ' ' + (c.bio || '') + ' ' + (c.styleTags || '')).toLowerCase().indexOf(q) >= 0) &&
+            (!tz || c.timezone === tz) &&
+            (!lang || String(c.languages || '').toLowerCase().indexOf(lang) >= 0) &&
+            (!style || String(c.styleTags || '').toLowerCase().indexOf(style) >= 0) &&
+            (!max || c.priceCents <= max * 100) &&
+            (!avail || c.availability === avail);
+        });
+        document.getElementById('caf-count').textContent = list.length + ' CAF(s) found';
+        document.getElementById('caf-results').innerHTML = list.length
+          ? list.map(function (c) { return cafCard(c, true); }).join('')
+          : '<div class="card">No CAFs match those filters yet.</div>';
+      }
+      form.addEventListener('submit', function (e) { e.preventDefault(); apply(); });
+      form.addEventListener('input', apply);
+      form.addEventListener('change', apply);
+      apply();
+    }).catch(function (e) {
+      if (seq !== routeSeq) return;
+      document.getElementById('cafs-body').innerHTML = errorCard(e.message);
+    });
+  }
+
+  /* ---------- feed ---------- */
+  function viewFeed(seq) {
+    app.innerHTML = '<h1>Feed</h1><div id="feed-body">' + wakingCard('the feed') + '</div>';
+    reloadView = function () { viewFeed(seq); };
+    loadApi('/api/feed').then(function (data) {
+      if (seq !== routeSeq) return;
+      var posts = asArray(data, ['posts', 'items']);
+      var body = document.getElementById('feed-body');
+      body.innerHTML =
+        (me
+          ? '<form class="card form" id="composer"><textarea name="body" maxlength="500" placeholder="Share encouragement, a small win, a kind word… (no contact details)"></textarea>' +
+            '<p class="error status-line" data-form-error></p><button>Post</button></form>'
+          : '<p class="card"><a href="#/signup">Sign up</a> to post and follow CAFs.</p>') +
+        (posts.length ? posts.map(function (p) { return postCard(p, true); }).join('')
+          : '<p class="card">No posts yet.</p>');
+      var form = document.getElementById('composer');
+      if (form) form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var text = new FormData(form).get('body');
+        var errEl = form.querySelector('[data-form-error]');
+        post('/api/posts', { body: text }).then(function () { viewFeed(seq); })
+          .catch(function (err) { errEl.textContent = err.message; });
+      });
+    }).catch(function (e) {
+      if (seq !== routeSeq) return;
+      document.getElementById('feed-body').innerHTML = errorCard(e.message);
+    });
+  }
+
+  /* ---------- auth ---------- */
+  function viewAuth(seq, mode) {
+    if (me) { location.hash = '#/feed'; return; }
+    var signup = mode === 'signup';
+    app.innerHTML = (signup
+      ? '<h1>Join Cute Affections</h1><p class="muted">Choose Client or CAF. CAFs self-select and receive the ♥ CAF badge; CAFs are not screened or vetted. Admins can read all messages for safety — see <a href="#/rules">Rules</a>.</p>'
+      : '<h1>Log in</h1>') +
+      '<form class="card form" id="auth-form">' +
+      (signup
+        ? '<label>Display name<input name="displayName" required placeholder="Your name or nickname"></label>' +
+          '<label>Handle<input name="handle" required placeholder="nickname123"></label>' +
+          '<fieldset><legend>I am joining as</legend>' +
+          '<label class="radio"><input type="radio" name="role" value="CLIENT" checked> Client — I want a Cute Affection Friend</label>' +
+          '<label class="radio"><input type="radio" name="role" value="CAF"> CAF — I am a Cute Affection Friend ♥ (badge on my profile)</label></fieldset>'
+        : '') +
+      '<label>Email<input name="email" type="email" required autocomplete="email"></label>' +
+      '<label>Password<input name="password" type="password" required minlength="8" autocomplete="' + (signup ? 'new-password' : 'current-password') + '"></label>' +
+      (signup
+        ? '<label class="radio"><input type="checkbox" name="adult"> I attest I am 18 or older.</label>' +
+          '<label class="radio"><input type="checkbox" name="consent"><span>I accept the <a href="#/rules">Rules</a> and <a href="#/terms">Terms</a>: platonic friendship only, no romance/therapy, and I understand admins can read all messages for safety.</span></label>'
+        : '') +
+      '<p class="error status-line" data-form-error role="alert"></p>' +
+      '<p class="muted status-line" data-form-status></p>' +
+      '<button>' + (signup ? 'Create account' : 'Log in') + '</button></form>' +
+      (signup
+        ? '<p class="muted">Already have an account? <a href="#/login">Log in</a></p>'
+        : '<p class="muted">New here? <a href="#/signup">Sign up</a></p>');
+    reloadView = function () { viewAuth(seq, mode); };
+    var form = document.getElementById('auth-form');
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var f = new FormData(form);
+      var body = {};
+      f.forEach(function (v, k) { body[k] = v; });
+      if (signup) { body.adult = f.get('adult') === 'on'; body.consent = f.get('consent') === 'on'; }
+      var btn = form.querySelector('button');
+      var errEl = form.querySelector('[data-form-error]');
+      var statusEl = form.querySelector('[data-form-status]');
+      errEl.textContent = ''; btn.disabled = true; btn.textContent = 'Working…';
+      post('/api/auth/' + mode, body, {
+        timeout: 75000,
+        onSlow: function () { statusEl.textContent = 'Waking our server… this can take up to a minute on the first try.'; }
+      }).then(function (data) {
+        var user = data && (data.user || (data.handle ? data : null));
+        if (user) { setMe(user); startPresence(); location.hash = '#/feed'; }
+        else return fetchMe().then(function () { location.hash = '#/feed'; });
+      }).catch(function (err) {
+        btn.disabled = false; btn.textContent = signup ? 'Create account' : 'Log in';
+        statusEl.textContent = ''; errEl.textContent = err.message;
+      });
+    });
+  }
+
+  /* ---------- profile ---------- */
+  function countOf(v) {
+    if (Array.isArray(v)) return v.length;
+    if (typeof v === 'number') return v;
+    return null;
+  }
+  function viewProfile(seq, handle) {
+    app.innerHTML = '<div id="profile-body">' + wakingCard('@' + handle) + '</div>';
+    reloadView = function () { viewProfile(seq, handle); };
+    loadApi('/api/profile?handle=' + encodeURIComponent(handle)).then(function (data) {
+      if (seq !== routeSeq) return;
+      var u = (data && (data.user || data.profile)) || data || {};
+      var posts = asArray(data, ['posts']) .length ? asArray(data, ['posts']) : (Array.isArray(u.posts) ? u.posts : []);
+      var following = typeof data.isFollowing === 'boolean' ? data.isFollowing
+        : typeof data.following === 'boolean' ? data.following
+        : (typeof u.following === 'boolean' ? u.following : false);
+      var followers = countOf(data.followerCount != null ? data.followerCount : data.followersCount != null ? data.followersCount : u.followersCount != null ? u.followersCount : u.followers);
+      var followingCount = countOf(data.followingCount != null ? data.followingCount : u.followingCount != null ? u.followingCount : u.following);
+      var sub = data.subscription || data.sub || null;
+      var subActive = data.subscribed === true || (sub && sub.status === 'ACTIVE');
+      var subs = cafSubCount(u);
+      var isSelf = me && me.handle === u.handle;
+      var subBox = '';
+      if (u.role === 'CAF' && !isSelf) {
+        if (!me) subBox = '<div style="margin-top:14px"><a class="button" href="#/login">Log in to subscribe — ' + money(u.priceCents) + '/month</a></div>';
+        else if (subActive) subBox = '<div style="margin-top:14px"><p class="ok">Subscription active — private diary DM unlocked.</p>' +
+          '<a class="button" href="#/messages/' + encodeURIComponent(u.handle) + '">Open diary DM</a> ' +
+          '<button class="ghost" data-action="sub-action" data-sub="cancel" data-handle="' + esc(u.handle) + '">Cancel at period end</button>' +
+          '<span class="muted"> Access continues to period end; undo in <a href="#/subscriptions">Subscriptions</a>.</span>' +
+          '<p class="error status-line" data-sub-error></p></div>';
+        else subBox = '<div style="margin-top:14px"><button data-action="sub-action" data-sub="subscribe" data-handle="' + esc(u.handle) + '">' +
+          'Subscribe ' + money(u.priceCents) + '/month — unlock private diary DM (mock checkout)</button>' +
+          '<p class="error status-line" data-sub-error></p></div>';
+      }
+      document.getElementById('profile-body').innerHTML =
+        '<div class="card"><div class="row">' + avatar(u, 72) + '<div>' +
+        '<h1 style="font-size:30px;margin:0">' + esc(u.displayName) + badge(u.role) + '</h1>' +
+        '<div class="muted">@' + esc(u.handle) +
+        (followers != null ? ' · ' + followers + ' followers' : '') +
+        (followingCount != null ? ' · ' + followingCount + ' following' : '') + '</div></div></div>' +
+        '<p>' + esc(u.bio || '') + '</p>' +
+        (u.role === 'CAF'
+          ? '<p class="muted">' + esc(u.timezone || '') + ' · ' + esc(u.languages || '') + ' · ' + esc(u.styleTags || '') +
+            '<br>Reply windows: ' + esc(u.replyWindows || '') + ' · ' + esc(u.availability || '') +
+            (subs != null && u.capacity ? ' · ' + subs + '/' + u.capacity + ' subscribers' : '') + '</p>' : '') +
+        (me && !isSelf ? '<div class="row">' + followBtn(u.handle, following) + reportBlock(u.handle) + '</div>' : '') +
+        subBox + '</div>' +
+        '<h2>Posts</h2>' +
+        (posts.length ? posts.map(function (p) { return postCard(Object.assign({ author: u }, p), false); }).join('')
+          : '<p class="muted">No posts yet.</p>');
+    }).catch(function (e) {
+      if (seq !== routeSeq) return;
+      document.getElementById('profile-body').innerHTML = e.status === 404
+        ? '<div class="card"><h1>Not found</h1><p>No one here by that handle. <a href="#/cafs">Browse CAFs</a></p></div>'
+        : errorCard(e.message);
+    });
+  }
+
+  /* ---------- messages ---------- */
+  function requireLogin() {
+    if (store.get('ca_token')) return true;
+    location.hash = '#/login';
+    return false;
+  }
+  function viewMessages(seq) {
+    if (!requireLogin()) return;
+    app.innerHTML = '<h1>Messages</h1>' +
+      '<p class="muted">Diary DMs unlock with an active subscription. Admins can read messages for safety (see <a href="#/rules">Rules</a>). Contact details are blocked.</p>' +
+      '<div id="threads-body">' + wakingCard('your messages') + '</div>';
+    reloadView = function () { viewMessages(seq); };
+    loadApi('/api/messages').then(function (data) {
+      if (seq !== routeSeq) return;
+      var threads = asArray(data, ['threads', 'conversations', 'items']);
+      if (!threads.length && Array.isArray(data && data.messages)) threads = data.messages;
+      var el = document.getElementById('threads-body');
+      if (!threads.length) {
+        el.innerHTML = '<p class="card">No threads yet. <a href="#/cafs">Find a CAF</a> and subscribe to unlock a diary DM.</p>';
+        return;
+      }
+      el.innerHTML = threads.map(function (t) {
+        var other = t.other || t.user || t.partner || t.caf || t.client || {};
+        var sub = t.subscription || t.sub || {};
+        var status = sub.status || t.subscriptionStatus || t.status || '';
+        var active = status === 'ACTIVE' || t.subscribed === true || t.active === true || t.dmUnlocked === true;
+        return '<div class="card row">' + avatar(other) + '<div style="flex:1">' +
+          '<a href="#/messages/' + encodeURIComponent(other.handle || '') + '"><b>' + esc(other.displayName) + '</b></a>' + badge(other.role) +
+          '<div class="muted">@' + esc(other.handle) + (status ? ' · subscription ' + esc(status) : '') + '</div></div>' +
+          '<a class="button" href="#/messages/' + encodeURIComponent(other.handle || '') + '">' + (active ? 'Open' : 'Locked') + '</a></div>';
+      }).join('');
+    }).catch(function (e) {
+      if (seq !== routeSeq) return;
+      if (e.status === 401) { location.hash = '#/login'; return; }
+      document.getElementById('threads-body').innerHTML = errorCard(e.message);
+    });
+  }
+  function dmMine(m) {
+    if (typeof m.mine === 'boolean') return m.mine;
+    if (!me) return false;
+    return m.senderId === me.id || m.senderHandle === me.handle ||
+      (m.sender && (m.sender.id === me.id || m.sender.handle === me.handle));
+  }
+  function dmHtml(messages) {
+    if (!messages.length) return '<p class="muted">No messages yet — write your first diary entry.</p>';
+    return messages.map(function (m) {
+      return '<div class="msg ' + (dmMine(m) ? 'mine' : '') + '"><div>' + esc(m.body) + '</div>' +
+        '<div class="muted">' + esc(fmtDate(m.createdAt || m.at)) + '</div></div>';
+    }).join('');
+  }
+  function viewThread(seq, handle) {
+    if (!requireLogin()) return;
+    app.innerHTML = '<div id="thread-body">' + wakingCard('your diary thread') + '</div>';
+    reloadView = function () { viewThread(seq, handle); };
+    var lastSig = null;
+    function load(first) {
+      return loadApi('/api/messages?handle=' + encodeURIComponent(handle), { retries: first ? 6 : 0 }).then(function (data) {
+        if (seq !== routeSeq) return;
+        var other = (data && (data.other || data.user || data.partner)) || { handle: handle, displayName: handle };
+        var sub = data.subscription || data.sub || null;
+        var active = data.subscribed === true || data.active === true || data.dmUnlocked === true ||
+          data.unlocked === true || (sub && sub.status === 'ACTIVE');
+        if (data.locked === true) active = false;
+        var messages = asArray(data, ['messages', 'items']);
+        var sig = messages.length + ':' + (messages.length ? messages[messages.length - 1].id : '');
+        if (!first && sig === lastSig) return;
+        lastSig = sig;
+        var el = document.getElementById('thread-body');
+        if (!el) return;
+        var existingForm = document.getElementById('dm-form');
+        var draft = existingForm ? existingForm.querySelector('textarea').value : '';
+        el.innerHTML =
+          '<h1>' + esc(other.displayName) + badge(other.role) + '</h1>' +
+          '<p class="muted">@' + esc(other.handle) + (other.replyWindows ? ' · replies ' + esc(other.replyWindows) : '') +
+          '. Admins can read this thread for safety. Phone numbers, emails, handles and links are blocked.</p>' +
+          (!active
+            ? '<div class="card"><b>🔒 Diary DM locked.</b><p>Private DMs open only with an active subscription' +
+              ((sub || data.subscriptionStatus) ? ' (yours is cancelled)' : '') + '.</p>' +
+              '<a class="button" href="' + profileHref(other.handle) + '">Go to profile to subscribe</a></div>'
+            : '<div id="dm-list">' + dmHtml(messages) + '</div>' +
+              '<form class="card form" id="dm-form"><textarea name="body" placeholder="Write your diary entry… contact details are blocked."></textarea>' +
+              '<p class="error status-line" data-form-error></p><button>Send</button></form>');
+        var form = document.getElementById('dm-form');
+        if (form) {
+          if (draft) form.querySelector('textarea').value = draft;
+          form.addEventListener('submit', function (e) {
+            e.preventDefault();
+            var text = new FormData(form).get('body');
+            var errEl = form.querySelector('[data-form-error]');
+            post('/api/messages', { handle: other.handle, body: text }).then(function () {
+              form.querySelector('textarea').value = '';
+              lastSig = null; load(false);
+            }).catch(function (err) { errEl.textContent = err.message; });
+          });
+        }
+      }).catch(function (e) {
+        if (seq !== routeSeq || !first) return;
+        if (e.status === 401) { location.hash = '#/login'; return; }
+        document.getElementById('thread-body').innerHTML = e.status === 404
+          ? '<div class="card"><h1>Not found</h1><p>No one here by that handle.</p></div>'
+          : errorCard(e.message);
+      });
+    }
+    load(true);
+    var timer = setInterval(function () { load(false); }, 6000);
+    onCleanup(function () { clearInterval(timer); });
+  }
+
+  /* ---------- subscriptions ---------- */
+  function viewSubscriptions(seq) {
+    if (!requireLogin()) return;
+    app.innerHTML = '<h1>My subscriptions</h1><div id="subs-body">' + wakingCard('your subscriptions') + '</div>';
+    reloadView = function () { viewSubscriptions(seq); };
+    loadApi('/api/subscriptions').then(function (data) {
+      if (seq !== routeSeq) return;
+      var subs = asArray(data, ['subscriptions', 'subs', 'items']);
+      var tips = asArray(data, ['tips']);
+      var html = '';
+      if (!subs.length) html += '<p class="muted">No subscriptions yet. <a href="#/chat">Start a random chat</a> or <a href="#/cafs">browse CAFs</a>.</p>';
+      html += subs.map(function (s) {
+        var caf = s.caf || s.user || s.other || {};
+        return '<div class="card"><div class="row"><b>' + esc(caf.displayName) + '</b>' + badge(caf.role) +
+          ' <span class="muted">@' + esc(caf.handle) + '</span></div>' +
+          '<p>' + money(s.priceCents) + '/month · status ' + esc(s.status) +
+          (s.currentPeriodEnd ? ' · current period ends ' + esc(fmtDay(s.currentPeriodEnd)) : '') +
+          (s.cancelAtPeriodEnd ? '<span class="error"> · cancelling at period end — access and priority pairing continue until then</span>' : '') + '</p>' +
+          '<p class="muted">When you come online, you are paired with this Friend first when they are available.</p>' +
+          (s.status === 'ACTIVE'
+            ? '<span class="row">' + (s.cancelAtPeriodEnd
+                ? '<button data-action="sub-action" data-sub="undo-cancel" data-handle="' + esc(caf.handle) + '">Keep subscription (undo cancel)</button>'
+                : '<button class="ghost danger" data-action="sub-action" data-sub="cancel" data-handle="' + esc(caf.handle) + '">Cancel subscription</button>') +
+              '<a class="button ghost-link" href="#/messages/' + encodeURIComponent(caf.handle || '') + '">Open diary DM</a></span>' +
+              '<p class="error status-line" data-sub-error></p>'
+            : '') + '</div>';
+      }).join('');
+      html += '<h2>Tips you sent</h2>';
+      html += tips.length
+        ? tips.map(function (t) {
+            return '<div class="card">' + money(t.amountCents) + ' to @' + esc(t.recipientHandle) +
+              ' · they received ' + money(t.netCents) + ' · ' + esc(fmtDate(t.createdAt)) + '</div>';
+          }).join('')
+        : '<p class="muted">No tips yet.</p>';
+      document.getElementById('subs-body').innerHTML = html;
+    }).catch(function (e) {
+      if (seq !== routeSeq) return;
+      if (e.status === 401) { location.hash = '#/login'; return; }
+      document.getElementById('subs-body').innerHTML = errorCard(e.message);
+    });
+  }
+
+  /* ---------- random chat ---------- */
+  function viewChat(seq) {
+    app.innerHTML = '<h1 style="font-size:32px">A kind conversation, right now</h1>' +
+      '<p class="muted">Providing platonic companionship across the globe. Connect without cheating.</p>' +
+      '<div id="chat-root"></div>';
+    reloadView = function () { viewChat(seq); };
+    var root = document.getElementById('chat-root');
+    var attested = false;
+    try { attested = sessionStorage.getItem('ca_adult') === '1'; } catch (e) {}
+    if (!me && !attested) {
+      root.innerHTML = '<div class="card form" style="max-width:520px">' +
+        '<label class="radio"><input type="checkbox" id="chat-adult"><span>I am 18 or older. I understand this is platonic friendship only — no romance, dating or therapy — and admins can read messages for safety.</span></label>' +
+        '<p class="error status-line" id="chat-gate-error"></p>' +
+        '<button id="chat-gate-start" style="font-size:19px;padding:14px 22px">Start chatting — no signup needed</button>' +
+        '<p class="muted">You will be paired with a random person. Logged-in friends with a username are paired first; subscribers are paired with their Friend first.</p></div>';
+      document.getElementById('chat-gate-start').addEventListener('click', function () {
+        if (!document.getElementById('chat-adult').checked) {
+          document.getElementById('chat-gate-error').textContent = 'Please attest you are 18 or older first.';
+          return;
+        }
+        try { sessionStorage.setItem('ca_adult', '1'); } catch (e) {}
+        startRandomChat(seq, root);
+      });
+      return;
+    }
+    startRandomChat(seq, root);
+  }
+
+  function startRandomChat(seq, root) {
+    var st = null, renderedKey = '', lastMsgSig = '', failures = 0, stopped = false;
+    root.innerHTML = '<div class="card waking"><div class="spinner" aria-hidden="true"></div>' +
+      '<p><b>Connecting…</b></p><p class="muted" id="chat-connect-status">Finding a new friend for you. If our server was asleep, waking it can take up to a minute.</p></div>';
+
+    function setNotice(text, isError) {
+      var el = document.getElementById('chat-notice');
+      if (el) { el.textContent = text || ''; el.className = isError ? 'error' : 'ok'; }
+    }
+    function setError(text) {
+      var el = document.getElementById('chat-error');
+      if (el) el.textContent = text || '';
+      else if (text) setNotice(text, true);
+    }
+
+    function renderWaiting() {
+      renderedKey = 'waiting'; lastMsgSig = '';
+      root.innerHTML = '<div class="card" style="text-align:center;padding:36px">' +
+        '<div class="pulse-dot"></div><h2>Finding a new friend for you…</h2>' +
+        '<p class="muted">You are <span id="chat-me-name"></span>. Please wait while we find someone kind to chat with. Subscribers are paired with their Friend first; then random visitors meet available logged-in friends.</p>' +
+        '<p class="muted">Platonic friendship only. Admins can read messages for safety. Phone numbers, emails, handles and links are blocked.</p>' +
+        '<p class="error status-line" id="chat-error"></p><p class="ok" id="chat-notice"></p>' +
+        '<button class="ghost" data-chat-action="leave">Stop waiting</button></div>';
+    }
+    function partnerActions(p) {
+      if (!p.handle) return '';
+      return '<button data-chat-action="tip">Tip my time</button>' +
+        (p.subscribed
+          ? '<a class="button ghost-link" href="#/subscriptions">Subscribed ✓ Manage</a>'
+          : '<button class="ghost" data-chat-action="subscribe">Subscribe' + (p.priceCents ? ' ' + money(p.priceCents) + '/mo' : '') + '</button>');
+    }
+    function renderChat(p) {
+      renderedKey = 'chat:' + (st.chatId || '') + ':' + (p.handle || p.displayName);
+      lastMsgSig = '';
+      root.innerHTML =
+        '<div class="card chat-head"><div class="row" style="justify-content:space-between">' +
+        '<div><b style="font-size:20px">' + esc(p.displayName) + '</b>' + badge(p.role) +
+        (p.handle ? '<span class="muted"> @' + esc(p.handle) + '</span>' : '<span class="muted"> (random visitor)</span>') + '</div>' +
+        '<div class="row" id="chat-partner-actions">' + partnerActions(p) + '</div></div>' +
+        '<p class="muted" style="margin:6px 0 0">You are <span id="chat-me-name"></span>. Platonic friendship only — no romance, dating or therapy. Admins can read this chat for safety; contact details are blocked. In crisis call/text 988 (US).</p>' +
+        '<div class="row" style="margin-top:8px">' +
+        '<button class="ghost" data-chat-action="report">Report</button>' +
+        '<button class="ghost" data-chat-action="block">Block &amp; next</button>' +
+        (p.handle ? '<a href="' + profileHref(p.handle) + '">View profile</a>' : '') + '</div>' +
+        '<p class="ok" id="chat-notice"></p></div>' +
+        '<div class="card chat-box" id="chat-box"></div>' +
+        '<form class="card form" id="chat-form">' +
+        '<textarea name="body" maxlength="2000" rows="3" placeholder="Write a kind message… contact details are blocked."></textarea>' +
+        '<p class="error status-line" id="chat-error"></p>' +
+        '<div class="chat-actions"><button type="submit" class="send-btn">Send</button>' +
+        '<button type="button" class="next-btn" data-chat-action="next">Next person →</button></div>' +
+        '<button type="button" class="ghost" data-chat-action="leave">Leave chat</button></form>';
+      document.getElementById('chat-form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var ta = e.target.querySelector('textarea');
+        var text = ta.value;
+        if (!text.trim()) return;
+        ta.value = ''; setError('');
+        post('/api/random', { action: 'message', body: text }).then(applyState)
+          .catch(function (err) { setError(err.message); ta.value = text; });
+      });
+    }
+    function applyState(d) {
+      if (seq !== routeSeq || stopped || !d || !d.status) return;
+      st = d; failures = 0;
+      if (d.status === 'waiting' || d.status === 'idle') {
+        if (renderedKey !== 'waiting') renderWaiting();
+      } else if (d.status === 'chatting' && d.partner) {
+        var key = 'chat:' + (d.chatId || '') + ':' + (d.partner.handle || d.partner.displayName);
+        if (key !== renderedKey) renderChat(d.partner);
+        var actions = document.getElementById('chat-partner-actions');
+        if (actions) actions.innerHTML = partnerActions(d.partner);
+        var msgs = d.messages || [];
+        var sig = msgs.length + ':' + (msgs.length ? msgs[msgs.length - 1].id : '');
+        if (sig !== lastMsgSig) {
+          lastMsgSig = sig;
+          var box = document.getElementById('chat-box');
+          if (box) {
+            var nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 120;
+            box.innerHTML = msgs.length
+              ? msgs.map(function (m) {
+                  return '<div class="msg ' + (m.mine ? 'mine' : '') + '">' + esc(m.body) +
+                    '<div class="muted" style="font-size:12px">' + esc(fmtTime(m.at || m.createdAt)) + '</div></div>';
+                }).join('')
+              : '<p class="muted">Say hello — ask how they are, really. Kind words soothe and comfort.</p>';
+            if (nearBottom) box.scrollTop = box.scrollHeight;
+          }
+        }
+      }
+      var meEl = document.getElementById('chat-me-name');
+      if (meEl && d.me) meEl.textContent = d.me.displayName + (d.me.handle ? ' (@' + d.me.handle + ')' : '');
+    }
+    function act(action, extra) {
+      setError('');
+      var body = Object.assign({ action: action }, extra || {});
+      return post('/api/random', body).then(function (d) { if (d && d.status) applyState(d); return d; })
+        .catch(function (e) { setError(e.message); });
+    }
+    function poll() {
+      if (stopped || seq !== routeSeq) return;
+      api('/api/random', { timeout: 10000 }).then(applyState).catch(function (e) {
+        if (seq !== routeSeq || stopped) return;
+        if (e.status === 403) {
+          stopped = true;
+          root.innerHTML = '<div class="card"><p class="error">' + esc(e.message) + '</p><a class="button" href="#/">Back home</a></div>';
+          return;
+        }
+        failures++;
+        if (failures >= 2) setError('Reconnecting… our server may be waking up.');
+      });
+    }
+    root.addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-chat-action]');
+      if (!btn || !st) return;
+      var action = btn.getAttribute('data-chat-action');
+      if (action === 'leave') {
+        stopped = true;
+        post('/api/random', { action: 'leave' }, { timeout: 8000 }).catch(function () {})
+          .then(function () { location.hash = '#/'; });
+      } else if (action === 'next') {
+        setNotice(''); act('next');
+      } else if (action === 'report') {
+        act('report').then(function () { setNotice('Reported. Admins will review this chat.'); });
+      } else if (action === 'block') {
+        act('block').then(function () { setNotice('Blocked. Finding someone new…'); });
+      } else if (action === 'tip' && st.partner && st.partner.handle) {
+        openTipModal(st.partner);
+      } else if (action === 'subscribe' && st.partner && st.partner.handle) {
+        if (!st.loggedIn && !me) { location.hash = '#/signup'; return; }
+        var handle = st.partner.handle;
+        post('/api/subscribe', { handle: handle, action: 'subscribe' }).then(function () {
+          setNotice('Subscribed to @' + handle + '. When you come online, you will be paired with them first. Manage or cancel anytime in Subscriptions — cancelling keeps access until the end of the paid period.');
+          poll();
+        }).catch(function (err) { setError(err.message); });
+      }
+    });
+
+    post('/api/random', { action: 'start' }, {
+      timeout: 15000, retries: 8,
+      onRetry: function (n, secs) {
+        var s = document.getElementById('chat-connect-status');
+        if (s) s.textContent = 'Still waking our server… (' + secs + 's) Hang tight — you are in line.';
+      }
+    }).then(applyState).catch(function (e) {
+      if (seq !== routeSeq) return;
+      root.innerHTML = '<div class="card"><p class="error">' + esc(e.message) + '</p>' +
+        '<button data-action="retry-view">Try again</button></div>';
+    });
+    var timer = setInterval(poll, 1500);
+    onCleanup(function () { stopped = true; clearInterval(timer); closeTipModal(); });
+  }
+
+  /* ---------- tip modal ---------- */
+  var tipBackdrop = null;
+  function closeTipModal() { if (tipBackdrop) { tipBackdrop.remove(); tipBackdrop = null; } }
+  function openTipModal(partner) {
+    closeTipModal();
+    var amount = 500;
+    tipBackdrop = document.createElement('div');
+    tipBackdrop.className = 'modal-backdrop';
+    tipBackdrop.innerHTML = '<div class="modal card" role="dialog" aria-modal="true" aria-label="Tip my time">' +
+      '<h3 style="margin-top:0">Tip my time — @' + esc(partner.handle) + '</h3><div data-tip-body>' +
+      '<form class="form" data-tip-form><div class="row tip-amounts">' +
+      [300, 500, 1000, 2000].map(function (a) {
+        return '<button type="button" class="' + (a === amount ? '' : 'ghost') + '" data-tip-amount="' + a + '" aria-pressed="' + (a === amount) + '">' + money(a) + '</button>';
+      }).join('') + '</div>' +
+      '<label>Custom amount (USD)<input type="number" name="custom" min="1" max="500" step="1" value="5"></label>' +
+      '<label>Name on payment method<input name="payerName" required></label>' +
+      '<label>Card last 4 digits (mock checkout — no real card is charged or stored)' +
+      '<input name="cardLast4" required pattern="\\d{4}" maxlength="4" inputmode="numeric"></label>' +
+      '<p class="error status-line" data-tip-error></p>' +
+      '<div class="row"><button data-tip-pay>Pay tip ' + money(amount) + '</button>' +
+      '<button type="button" class="ghost" data-tip-cancel>Cancel</button></div>' +
+      '<p class="muted">Paid to @' + esc(partner.handle) + '&rsquo;s Whop subaccount, minus the platform cut.</p></form></div></div>';
+    document.body.appendChild(tipBackdrop);
+    var form = tipBackdrop.querySelector('[data-tip-form]');
+    var payBtn = tipBackdrop.querySelector('[data-tip-pay]');
+    var custom = form.querySelector('[name=custom]');
+    function sync() {
+      payBtn.textContent = 'Pay tip ' + money(amount);
+      custom.value = amount / 100;
+      tipBackdrop.querySelectorAll('[data-tip-amount]').forEach(function (b) {
+        var on = Number(b.getAttribute('data-tip-amount')) === amount;
+        b.className = on ? '' : 'ghost'; b.setAttribute('aria-pressed', on);
+      });
+    }
+    tipBackdrop.addEventListener('click', function (e) {
+      if (e.target === tipBackdrop || e.target.closest('[data-tip-cancel]')) { closeTipModal(); return; }
+      var amtBtn = e.target.closest('[data-tip-amount]');
+      if (amtBtn) { amount = Number(amtBtn.getAttribute('data-tip-amount')); sync(); }
+    });
+    custom.addEventListener('input', function () {
+      amount = Math.round(Number(custom.value) * 100) || 0;
+      payBtn.textContent = 'Pay tip ' + money(amount);
+    });
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var f = new FormData(form);
+      var errEl = form.querySelector('[data-tip-error]');
+      errEl.textContent = ''; payBtn.disabled = true;
+      post('/api/tip', {
+        handle: partner.handle, amountCents: amount,
+        payerName: f.get('payerName'), cardLast4: f.get('cardLast4')
+      }).then(function (d) {
+        tipBackdrop.querySelector('[data-tip-body]').innerHTML =
+          '<p class="ok">Tip sent (mock checkout). ' + money(d.amountCents) + ' to @' + esc(d.recipientHandle) +
+          ' via their Whop subaccount; platform cut ' + money(d.platformCutCents) +
+          ', they receive ' + money(d.netCents) + '.</p><button data-tip-cancel>Done</button>';
+      }).catch(function (err) { payBtn.disabled = false; errEl.textContent = err.message; });
+    });
+  }
+
+  /* ---------- admin ---------- */
+  function banButtons(handle, status) {
+    return '<span class="row">' +
+      (status !== 'ACTIVE' ? '<button class="ghost" data-action="admin-ban" data-handle="' + esc(handle) + '" data-status="ACTIVE">Reinstate</button>' : '') +
+      (status === 'ACTIVE' ? '<button class="ghost" data-action="admin-ban" data-handle="' + esc(handle) + '" data-status="SUSPENDED">Suspend</button>' : '') +
+      (status !== 'BANNED' ? '<button class="ghost danger" data-action="admin-ban" data-handle="' + esc(handle) + '" data-status="BANNED">Ban</button>' : '') +
+      '</span>';
+  }
+  function table(headers, rows) {
+    if (!rows.length) return '<p class="muted">None.</p>';
+    return '<div class="table-wrap"><table><thead><tr>' +
+      headers.map(function (h) { return '<th>' + esc(h) + '</th>'; }).join('') +
+      '</tr></thead><tbody>' + rows.join('') + '</tbody></table></div>';
+  }
+  function senderLabel(m) {
+    var s = m.sender || {};
+    var name = s.displayName || m.fromLabel || m.senderName || m.senderLabel || '';
+    var handle = s.handle || m.fromHandle || m.senderHandle;
+    return esc(name) + (handle ? ' @' + esc(handle) : ' (random)');
+  }
+  function viewAdmin(seq) {
+    if (!requireLogin()) return;
+    app.innerHTML = '<h1>Admin dashboard</h1><div id="admin-body">' + wakingCard('the admin dashboard') + '</div>';
+    reloadView = function () { viewAdmin(seq); };
+    var gate = meLoaded ? Promise.resolve(me) : fetchMe();
+    gate.then(function () {
+      if (seq !== routeSeq) return;
+      if (!me) { location.hash = '#/login'; return; }
+      if (me.role !== 'ADMIN') { location.hash = '#/'; return; }
+      return loadApi('/api/admin/data').then(function (data) {
+        if (seq !== routeSeq) return;
+        var users = asArray(data, ['users']);
+        var messages = asArray(data, ['dmMessages', 'diaryMessages']).length ? asArray(data, ['dmMessages', 'diaryMessages']) : asArray(data, ['messages']);
+        var flaggedPosts = asArray(data, ['flaggedPosts']).length ? asArray(data, ['flaggedPosts'])
+          : asArray(data, ['posts']).filter(function (p) { return p.flagged; });
+        var attempts = asArray(data, ['attempts', 'filterAttempts']);
+        var reports = asArray(data, ['reports']);
+        var subs = asArray(data, ['subs', 'subscriptions']);
+        var randomMsgs = asArray(data, ['randomMsgs', 'randomMessages']);
+        var tips = asArray(data, ['tips']);
+        var anons = asArray(data, ['anons', 'anonSessions']);
+        var randomReports = asArray(data, ['randomReports']);
+        var active = subs.filter(function (s) { return s.status === 'ACTIVE'; });
+        var gross = active.reduce(function (a, s) { return a + (s.priceCents || 0); }, 0);
+        var cut = active.reduce(function (a, s) { return a + (s.platformCutCents || 0); }, 0);
+        var html = '<div class="grid">' +
+          '<div class="card"><b>' + users.length + '</b><p class="muted">users (' + users.filter(function (u) { return u.role === 'CAF'; }).length + ' CAFs)</p></div>' +
+          '<div class="card"><b>' + active.length + '</b><p class="muted">active subscriptions</p></div>' +
+          '<div class="card"><b>' + money(gross) + '/mo</b><p class="muted">gross subscription value</p></div>' +
+          '<div class="card"><b>' + money(cut) + '/mo</b><p class="muted">platform cut</p></div></div>';
+
+        html += '<h2>Flagged queue</h2>';
+        html += flaggedPosts.map(function (p) {
+          return '<div class="card">POST @' + esc(p.authorHandle || (p.author && p.author.handle)) + ': ' + esc(p.body) +
+            '<div class="error">' + esc(p.flagReason || '') + '</div></div>';
+        }).join('');
+        html += messages.filter(function (m) { return m.flagged; }).map(function (m) {
+          return '<div class="card">DM @' + esc(m.fromHandle || (m.sender && m.sender.handle)) + ' → @' + esc(m.toHandle || (m.receiver && m.receiver.handle)) +
+            ': ' + esc(m.body) + '<div class="error">' + esc(m.flagReason || '') + '</div></div>';
+        }).join('');
+        html += attempts.map(function (a) {
+          return '<div class="card">BLOCKED ' + esc(a.context) + ' ' + ((a.user || a.handle) ? '@' + esc(a.handle || a.user.handle) : 'anonymous') +
+            ' — ' + esc(a.reason) + ': “' + esc(a.excerpt) + '”<div class="muted">' + esc(fmtDate(a.createdAt)) + '</div></div>';
+        }).join('');
+        html += reports.map(function (r) {
+          return '<div class="card">REPORT @' + esc(r.reporterHandle || (r.reporter && r.reporter.handle)) + ' → @' +
+            esc(r.reportedHandle || (r.reported && r.reported.handle)) + ': ' + esc(r.reason) + '</div>';
+        }).join('');
+        if (!flaggedPosts.length && !attempts.length && !reports.length &&
+            !messages.some(function (m) { return m.flagged; })) html += '<p class="muted">Nothing flagged.</p>';
+
+        html += '<h2>Random-chat messages (all)</h2>' + table(['When', 'From', 'Message'], randomMsgs.map(function (m) {
+          return '<tr><td>' + esc(fmtDate(m.createdAt)) + '</td><td>' + senderLabel(m) + '</td><td>' + esc(m.body) +
+            (m.flagged ? '<div class="error">' + esc(m.flagReason || '') + '</div>' : '') + '</td></tr>';
+        }));
+        html += randomReports.map(function (r) {
+          return '<div class="card">RANDOM REPORT ' + esc(r.reason) + ' · chat ' + esc(r.chatId || '') +
+            ' · ' + esc(fmtDate(r.createdAt)) + '</div>';
+        }).join('');
+
+        html += '<h2>Tips</h2>' + table(['When', 'Payer → Recipient', 'Amount / cut / net', 'Subaccount'], tips.map(function (t) {
+          return '<tr><td>' + esc(fmtDate(t.createdAt)) + '</td><td>' + esc(t.payerLabel || '') + ' → @' + esc(t.recipientHandle) +
+            '</td><td>' + money(t.amountCents) + ' / ' + money(t.platformCutCents) + ' / ' + money(t.netCents) +
+            '</td><td class="muted">' + esc(t.recipientSubaccountId || '') + '</td></tr>';
+        }));
+
+        html += '<h2>Anonymous sessions</h2>' + table(['Label', 'Status', 'Last seen', 'Action'], anons.map(function (a) {
+          return '<tr><td>' + esc(a.label) + '</td><td>' + esc(a.status) + '</td><td>' + esc(fmtDate(a.lastSeenAt)) +
+            '</td><td>' + banButtons('anon:' + a.id, a.status) + '</td></tr>';
+        }));
+
+        html += '<h2>All diary messages</h2>' + table(['When', 'From → To', 'Message'], messages.map(function (m) {
+          return '<tr><td>' + esc(fmtDate(m.createdAt)) + '</td><td>@' + esc(m.fromHandle || (m.sender && m.sender.handle)) +
+            ' → @' + esc(m.toHandle || (m.receiver && m.receiver.handle)) + '</td><td>' + esc(m.body) +
+            (m.flagged ? '<div class="error">' + esc(m.flagReason || '') + '</div>' : '') + '</td></tr>';
+        }));
+
+        html += '<h2>Users</h2>' + table(['User', 'Role', 'Status', 'KYC / subaccount', 'Action'], users.map(function (u) {
+          return '<tr><td><a href="' + profileHref(u.handle) + '">' + esc(u.displayName) + '</a> @' + esc(u.handle) +
+            (u.email ? '<div class="muted">' + esc(u.email) + '</div>' : '') + '</td><td>' + badge(u.role) + ' ' + esc(u.role) +
+            '</td><td>' + esc(u.status) + '</td><td class="muted">' + esc(u.kycStatus || '') +
+            (u.whopSubaccountId ? ' · ' + esc(u.whopSubaccountId) : '') + '</td><td>' +
+            (u.role !== 'ADMIN' ? banButtons(u.handle, u.status) : '') + '</td></tr>';
+        }));
+
+        html += '<h2>Subscriptions</h2>' + table(['Client → CAF', 'Status', 'Price', 'Platform cut', 'Whop ID'], subs.map(function (s) {
+          return '<tr><td>@' + esc(s.client && s.client.handle) + ' → @' + esc(s.caf && s.caf.handle) +
+            '</td><td>' + esc(s.status) + '</td><td>' + money(s.priceCents) + '</td><td>' + money(s.platformCutCents) +
+            '</td><td class="muted">' + esc(s.whopSubscriptionId || '') + '</td></tr>';
+        }));
+
+        document.getElementById('admin-body').innerHTML = html;
+      });
+    }).catch(function (e) {
+      if (seq !== routeSeq) return;
+      var el = document.getElementById('admin-body');
+      if (el) el.innerHTML = errorCard(e.message);
+    });
+  }
+
+  /* ---------- policy pages (copy from the src policy pages) ---------- */
+  var PAGES = {
+    rules: '<h1>Rules — Connect without cheating</h1><div class="card">' +
+      '<p><b>Platonic friendship only.</b> No romance, flirting, dating, sexual content, photos for attraction, meetings, or contact outside Cute Affections.</p>' +
+      '<p><b>Not therapy.</b> CAFs are friends, not therapists, counsellors or medical professionals. No diagnosis or treatment. In crisis, call/text <b>988</b> (US) or emergency services.</p>' +
+      '<p><b>Admins can read all messages.</b> Diary DMs are private from other members, but platform admins monitor messages for safety and rule enforcement. Do not share anything you need kept from the platform.</p>' +
+      '<p><b>No contact details.</b> Phone numbers (digits or spelled out), emails, social handles and links are blocked in posts and DMs. Attempts are logged; repeat attempts can suspend or ban your account.</p>' +
+      '<p><b>Random chat:</b> visitors may chat without an account as a Stranger. The same platonic rules, admin visibility and contact-detail blocking apply. Anonymous sessions can be banned.</p>' +
+      '<p><b>18+ only.</b> Married or committed adults who want to stay faithful. Nickname or first name only.</p>' +
+      '<p><b>CAFs are self-registered</b> and are not screened or vetted by Cute Affections. Report or block anyone who breaks these rules.</p>' +
+      '<p>Surprise check-ins and jokes are part of the friendship. You have only one life to live, and you deserve to live it happily.</p></div>',
+    terms: '<h1>Terms (prototype draft)</h1><div class="card">' +
+      '<p>Cute Affections is a platonic companionship marketplace. CAFs set their own subscription prices; Cute Affections takes a platform cut via Whop subaccounts. Subscriptions renew monthly until cancelled; cancelling keeps access and priority pairing until the end of the current paid period, and can be undone before then in Subscriptions.</p>' +
+      '<p>By using the service you agree to the <a href="#/rules">Rules</a>, attest you are 18+, and consent to admin review of all messages (including random chats) for safety; messages are stored and are not unread by the platform. Accounts breaking rules may be suspended or banned. CAFs are independent, self-registered users, not employees, therapists or vetted professionals.</p>' +
+      '<p>Final legal terms require owner/legal review before launch.</p></div>',
+    privacy: '<h1>Privacy (prototype draft)</h1><div class="card">' +
+      '<p>We store account, profile, post, subscription and message data on our server to operate the service. <b>Admins can read all messages</b> for safety and moderation; messages are not end-to-end encrypted and are not private from the platform.</p>' +
+      '<p>Payments and CAF identity verification are handled by Whop; we do not store card or bank details. Blocked contact-detail attempts are logged. Final privacy policy, retention and deletion process require owner/legal review before launch.</p></div>',
+    refund: '<h1>Refunds &amp; cancellation (prototype draft)</h1><div class="card">' +
+      '<p>Cancel anytime from the CAF profile or in <a href="#/subscriptions">Subscriptions</a>. Cancelling keeps diary DM access and priority pairing until the end of the current paid period, and can be undone before then; access locks when the period ends. Final refund policy (pro-rating, exceptions, chargeback handling) is an open owner decision and must be published before real payments.</p></div>'
+  };
+
+  /* ---------- global click delegation ---------- */
+  document.addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-action]');
+    if (!btn) return;
+    var action = btn.getAttribute('data-action');
+    var handle = btn.getAttribute('data-handle');
+    if (action === 'logout') {
+      post('/api/auth/logout', {}, { timeout: 8000 }).catch(function () {}).then(function () {
+        clearAuth(); location.hash = '#/'; route();
+      });
+    } else if (action === 'presence-toggle') {
+      if (!presence) return;
+      post('/api/presence', { available: !presence.available }).then(function (d) {
+        presence = Object.assign({}, presence, d); renderPresence();
+      }).catch(function () {});
+    } else if (action === 'retry-view') {
+      route();
+    } else if (action === 'retry-cafs') {
+      loadHomeCafs(routeSeq);
+    } else if (action === 'like') {
+      post('/api/posts/like', { postId: btn.getAttribute('data-post-id') }).then(function (d) {
+        var count = Number(btn.getAttribute('data-count') || 0) + (d.liked ? 1 : -1);
+        btn.setAttribute('data-count', count);
+        btn.setAttribute('data-liked', d.liked ? '1' : '');
+        btn.textContent = (d.liked ? '♥ ' : '♡ ') + count;
+      }).catch(function () { location.hash = '#/login'; });
+    } else if (action === 'follow') {
+      post('/api/follow', { handle: handle }).then(function (d) {
+        document.querySelectorAll('[data-action="follow"][data-handle="' + CSS.escape(handle) + '"]')
+          .forEach(function (b) { b.textContent = d.following ? 'Following' : 'Follow'; });
+      }).catch(function () { location.hash = '#/login'; });
+    } else if (action === 'report-user' || action === 'block-user') {
+      var block = action === 'block-user';
+      post('/api/report', {
+        handle: handle,
+        reason: block ? 'Blocked from profile' : 'Reported from profile',
+        block: block || undefined
+      }).then(function () {
+        var slot = btn.parentElement.querySelector('[data-report-result]');
+        if (slot) slot.textContent = block ? 'Blocked.' : 'Reported.';
+      }).catch(function (err) {
+        if (err.status === 401) location.hash = '#/login';
+      });
+    } else if (action === 'sub-action') {
+      btn.disabled = true;
+      post('/api/subscribe', { handle: handle, action: btn.getAttribute('data-sub') })
+        .then(function () { if (reloadView) reloadView(); })
+        .catch(function (err) {
+          btn.disabled = false;
+          var slot = btn.closest('.card') && btn.closest('.card').querySelector('[data-sub-error]');
+          if (slot) slot.textContent = err.message;
+        });
+    } else if (action === 'admin-ban') {
+      btn.disabled = true;
+      post('/api/admin/ban', { handle: handle, status: btn.getAttribute('data-status') })
+        .then(function () { if (reloadView) reloadView(); })
+        .catch(function () { btn.disabled = false; });
+    }
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') closeTipModal();
+  });
+
+  /* ---------- router ---------- */
+  var TITLES = {
+    '/': 'Cute Affections — Providing platonic companionship across the globe',
+    '/chat': 'Random chat | Cute Affections',
+    '/cafs': 'Find a Cute Affection Friend | Cute Affections',
+    '/feed': 'Feed | Cute Affections',
+    '/login': 'Log in | Cute Affections',
+    '/signup': 'Sign up | Cute Affections',
+    '/messages': 'Messages | Cute Affections',
+    '/subscriptions': 'My subscriptions | Cute Affections',
+    '/admin': 'Admin | Cute Affections',
+    '/rules': 'Rules | Cute Affections',
+    '/terms': 'Terms | Cute Affections',
+    '/privacy': 'Privacy | Cute Affections',
+    '/refund': 'Refunds | Cute Affections'
+  };
+  function route() {
+    runCleanups();
+    closeTipModal();
+    var seq = ++routeSeq;
+    var raw = location.hash.replace(/^#/, '') || '/';
+    var qIndex = raw.indexOf('?');
+    var path = qIndex >= 0 ? raw.slice(0, qIndex) : raw;
+    var query = new URLSearchParams(qIndex >= 0 ? raw.slice(qIndex + 1) : '');
+    if (path.length > 1) path = path.replace(/\/+$/, '');
+    var seg = path.split('/').filter(Boolean).map(decodeURIComponent);
+    document.title = TITLES[path] || (seg[0] === 'u' && seg[1] ? '@' + seg[1] + ' | Cute Affections' : 'Cute Affections');
+    window.scrollTo(0, 0);
+
+    if (path === '/') viewHome(seq);
+    else if (path === '/chat') viewChat(seq);
+    else if (path === '/cafs') viewCafs(seq, query);
+    else if (path === '/feed') viewFeed(seq);
+    else if (path === '/login') viewAuth(seq, 'login');
+    else if (path === '/signup') viewAuth(seq, 'signup');
+    else if (seg[0] === 'u' && seg[1]) viewProfile(seq, seg[1]);
+    else if (path === '/messages') viewMessages(seq);
+    else if (seg[0] === 'messages' && seg[1]) viewThread(seq, seg[1]);
+    else if (path === '/subscriptions') viewSubscriptions(seq);
+    else if (path === '/admin') viewAdmin(seq);
+    else if (PAGES[seg[0]] && seg.length === 1) { app.innerHTML = PAGES[seg[0]]; reloadView = route; }
+    else {
+      app.innerHTML = '<div class="card"><h1>Not found</h1><p>That page does not exist. <a href="#/">Go home</a> or <a href="#/chat">start a kind conversation</a>.</p></div>';
+      reloadView = route;
+    }
+  }
+  window.addEventListener('hashchange', route);
+
+  /* ---------- boot ---------- */
+  renderNav();       // instant, from cached user if any
+  route();           // landing already painted from static HTML
+  fetchMe();         // refresh auth state in the background
+})();

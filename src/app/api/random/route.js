@@ -3,11 +3,12 @@ import { db } from '@/lib/db';
 import { ensureParticipant, participantState, endChat, tryMatchAll } from '@/lib/random';
 import { checkContact, flagCheck } from '@/lib/filter';
 
-function shape(st, user) {
+function shape(st, user, anonToken = null) {
   return {
     status: st.status,
     me: { id: st.me.id, displayName: st.me.displayName, handle: st.me.handle, role: st.me.role, kind: st.me.kind, available: st.me.available },
     loggedIn: !!user,
+    anonToken: anonToken || null,
     partner: st.partner ? {
       id: st.partner.id, displayName: st.partner.displayName, handle: st.partner.handle,
       role: st.partner.role, kind: st.partner.kind,
@@ -20,16 +21,16 @@ function shape(st, user) {
 }
 
 export async function GET() {
-  const { participant, user, anon } = await ensureParticipant();
-  if (anon?.status === 'BANNED') return NextResponse.json({ error: 'This session is banned.' }, { status: 403 });
+  const { participant, user, anon, anonToken } = await ensureParticipant();
+  if (anon?.status === 'BANNED') return NextResponse.json({ error: 'This session is banned.', anonToken }, { status: 403 });
   const st = await participantState(participant);
-  return NextResponse.json(shape(st, user));
+  return NextResponse.json(shape(st, user, anonToken));
 }
 
 export async function POST(req) {
   const body = await req.json().catch(() => ({}));
-  const { participant, user, anon } = await ensureParticipant();
-  if (anon?.status === 'BANNED') return NextResponse.json({ error: 'This session is banned.' }, { status: 403 });
+  const { participant, user, anon, anonToken } = await ensureParticipant();
+  if (anon?.status === 'BANNED') return NextResponse.json({ error: 'This session is banned.', anonToken }, { status: 403 });
   if (user && user.status !== 'ACTIVE') return NextResponse.json({ error: 'Account suspended.' }, { status: 403 });
   const action = body.action;
 
@@ -48,7 +49,7 @@ export async function POST(req) {
     await db.participant.update({ where: { id: participant.id },
       data: { state: 'OFFLINE', wantsChat: false, available: false, currentChatId: null, queueSince: null } });
     if (user) await db.user.update({ where: { id: user.id }, data: { availableForRandom: false } }).catch(() => {});
-    return NextResponse.json({ status: 'idle' });
+    return NextResponse.json({ status: 'idle', anonToken: anonToken || null });
   } else if (action === 'message') {
     const text = String(body.body || '').trim();
     if (!participant.currentChatId) return NextResponse.json({ error: 'You are not in a chat yet.' }, { status: 409 });
@@ -75,5 +76,5 @@ export async function POST(req) {
   }
   await tryMatchAll();
   const st = await participantState(participant);
-  return NextResponse.json(shape(st, user));
+  return NextResponse.json(shape(st, user, anonToken));
 }

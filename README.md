@@ -18,9 +18,7 @@ npm run db:seed
 npm run build
 npm start        # http://localhost:3000
 ```
-Demo logins (seed only, change/remove before any real deployment):
-- Admin: admin@cuteaffections.local / Admin123!
-- CAFs/clients: maya_warm@demo.local etc. / Demo123!
+Demo logins: seed accounts exist; passwords come from SEED_ADMIN_PASSWORD / SEED_DEMO_PASSWORD env vars (never committed).
 
 ## Whop integration status
 Mock adapter in `src/lib/whop.js` — no real keys, no real money. Interface:

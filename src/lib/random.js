@@ -7,20 +7,31 @@ const SECRET = process.env.SESSION_SECRET || 'dev-secret';
 const hash = (v) => crypto.createHash('sha256').update(SECRET + v).digest('hex');
 export const FRESH_MS = 25000;
 
+// Anon identity for random chat. The static frontend (cross-origin, no cookie)
+// sends its persisted token as `x-anon-token` and stores the `anonToken` we
+// return; same-origin callers keep using the ca_anon cookie. Either way the
+// resolved raw token is attached as `anonToken` on the returned session.
 export async function getOrCreateAnon() {
   const c = await cookies();
-  const raw = c.get('ca_anon')?.value;
-  if (raw) {
+  const h = await headers().catch(() => null);
+  const headerToken = h?.get('x-anon-token')?.trim() || null;
+  const cookieToken = c.get('ca_anon')?.value || null;
+  for (const raw of [headerToken, cookieToken]) {
+    if (!raw) continue;
     const a = await db.anonSession.findUnique({ where: { tokenHash: hash(raw) } });
-    if (a) return a;
+    if (a) {
+      if (cookieToken !== raw) {
+        try { c.set('ca_anon', raw, { httpOnly: true, sameSite: 'lax', path: '/', maxAge: 60 * 60 * 24 * 30 }); } catch { /* read-only context */ }
+      }
+      return { ...a, anonToken: raw };
+    }
   }
   const token = crypto.randomBytes(24).toString('hex');
-  const h = await headers();
-  const ip = (h.get('x-forwarded-for') || '').split(',')[0].trim() || 'local';
+  const ip = (h?.get('x-forwarded-for') || '').split(',')[0].trim() || 'local';
   const label = `Stranger #${1000 + Math.floor(Math.random() * 9000)}`;
   const a = await db.anonSession.create({ data: { tokenHash: hash(token), label, ipHash: hash(ip) } });
-  c.set('ca_anon', token, { httpOnly: true, sameSite: 'lax', path: '/', maxAge: 60 * 60 * 24 * 30 });
-  return a;
+  try { c.set('ca_anon', token, { httpOnly: true, sameSite: 'lax', path: '/', maxAge: 60 * 60 * 24 * 30 }); } catch { /* read-only context */ }
+  return { ...a, anonToken: token };
 }
 
 export async function ensureParticipant() {
@@ -31,7 +42,7 @@ export async function ensureParticipant() {
     p = p ? await db.participant.update({ where: { id: p.id }, data })
           : await db.participant.create({ data: { ...data, userId: user.id } });
     await db.user.update({ where: { id: user.id }, data: { lastSeenAt: new Date() } }).catch(() => {});
-    return { participant: p, user, anon: null };
+    return { participant: p, user, anon: null, anonToken: null };
   }
   const anon = await getOrCreateAnon();
   let p = await db.participant.findUnique({ where: { anonId: anon.id } });
@@ -39,7 +50,7 @@ export async function ensureParticipant() {
   p = p ? await db.participant.update({ where: { id: p.id }, data })
         : await db.participant.create({ data: { ...data, anonId: anon.id } });
   await db.anonSession.update({ where: { id: anon.id }, data: { lastSeenAt: new Date() } }).catch(() => {});
-  return { participant: p, user: null, anon };
+  return { participant: p, user: null, anon, anonToken: anon.anonToken || null };
 }
 
 export async function expireStale() {

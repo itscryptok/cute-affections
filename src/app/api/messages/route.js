@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { currentUser } from '@/lib/auth';
+import { currentUser, publicUser } from '@/lib/auth';
 import { checkContact, flagCheck } from '@/lib/filter';
 async function dmAllowed(a,b){
   const sub = await db.subscription.findFirst({where:{status:'ACTIVE',OR:[{clientId:a,cafId:b},{clientId:b,cafId:a}]}});
@@ -22,4 +22,45 @@ export async function POST(req){
   const reason = flagCheck(body);
   const msg = await db.message.create({data:{senderId:u.id,receiverId:other.id,body:body.trim(),flagged:!!reason,flagReason:reason}});
   return NextResponse.json({message:msg});
+}
+
+// GET mirrors src/app/messages/page.js (thread list) and
+// src/app/messages/[handle]/page.js (one thread, DM-gated by subscription).
+export async function GET(req){
+  const me = await currentUser().catch(()=>null);
+  if(!me) return NextResponse.json({error:'Log in first.'},{status:401});
+  const handle = (new URL(req.url).searchParams.get('handle')||'').toLowerCase();
+  if(handle){
+    const other = await db.user.findUnique({where:{handle}}).catch(()=>null);
+    if(!other) return NextResponse.json({error:'User not found.'},{status:404});
+    const sub = await db.subscription.findFirst({where:{OR:[{clientId:me.id,cafId:other.id},{clientId:other.id,cafId:me.id}]}});
+    const subscribed = sub?.status==='ACTIVE';
+    const msgs = subscribed ? await db.message.findMany({where:{OR:[
+      {senderId:me.id,receiverId:other.id},{senderId:other.id,receiverId:me.id}]},
+      orderBy:{createdAt:'asc'},take:200}) : [];
+    return NextResponse.json({
+      partner: publicUser(other),
+      subscribed,
+      subscriptionStatus: sub?.status || null,
+      messages: msgs.map(m=>({id:m.id, body:m.body, createdAt:m.createdAt,
+        mine:m.senderId===me.id, senderHandle:m.senderId===me.id?me.handle:other.handle})),
+      me: publicUser(me),
+    });
+  }
+  const subs = await db.subscription.findMany({where:{OR:[{clientId:me.id},{cafId:me.id}]},
+    include:{client:true,caf:true},orderBy:{createdAt:'desc'}});
+  const seen=new Map();
+  for(const s of subs){ const other=s.clientId===me.id?s.caf:s.client; if(!seen.has(other.id)) seen.set(other.id,{other,sub:s}); }
+  const threads=[];
+  for(const {other,sub} of seen.values()){
+    const last = await db.message.findFirst({where:{OR:[
+      {senderId:me.id,receiverId:other.id},{senderId:other.id,receiverId:me.id}]},
+      orderBy:{createdAt:'desc'}}).catch(()=>null);
+    threads.push({handle:other.handle, displayName:other.displayName, role:other.role,
+      partner:publicUser(other),
+      lastBody:last?.body || null, lastAt:last?.createdAt || null,
+      subscribed:sub.status==='ACTIVE', subscriptionStatus:sub.status});
+  }
+  threads.sort((a,b)=>new Date(b.lastAt||0)-new Date(a.lastAt||0));
+  return NextResponse.json({threads, me:publicUser(me)});
 }

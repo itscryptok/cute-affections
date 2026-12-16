@@ -7,7 +7,7 @@ import { createTip } from '@/lib/whop';
 // logged-in recipient is paid normally; platform cut applied. No real
 // card data is stored — form fields are validated for shape only.
 export async function POST(req) {
-  const { participant, user, anon } = await ensureParticipant();
+  const { participant, user, anon, anonToken } = await ensureParticipant();
   if (anon?.status === 'BANNED') return NextResponse.json({ error: 'This session is banned.' }, { status: 403 });
   const { handle, amountCents, payerName, cardLast4 } = await req.json().catch(() => ({}));
   const recipient = await db.user.findUnique({ where: { handle: String(handle || '').toLowerCase() } });
@@ -24,7 +24,7 @@ export async function POST(req) {
     recipientSubaccountId: t.recipientSubaccountId, amountCents: t.amountCents,
     platformCutCents: t.platformCutCents, netCents: t.netCents, whopTipId: t.tipId, status: 'PAID',
   } });
-  return NextResponse.json({ ok: true, mock: true, tipId: tip.id, whopTipId: t.tipId,
+  return NextResponse.json({ ok: true, mock: true, anonToken: anonToken || null, tipId: tip.id, whopTipId: t.tipId,
     recipientHandle: recipient.handle, recipientSubaccountId: t.recipientSubaccountId,
     amountCents: t.amountCents, platformCutCents: t.platformCutCents, netCents: t.netCents });
 }

@@ -15,7 +15,7 @@ export async function POST(req){
     await db.subscription.update({where:{id:ex.id},data:{cancelAtPeriodEnd:true,currentPeriodEnd:periodEnd,cancelledAt:new Date()}});
     return NextResponse.json({status:'ACTIVE',cancelAtPeriodEnd:true,currentPeriodEnd:periodEnd,dmUnlocked:true});
   }
-  if(action==='undo-cancel'){
+  if(action==='undo-cancel'||action==='keep'){
     if(!ex||ex.status!=='ACTIVE') return NextResponse.json({error:'No active subscription.'},{status:404});
     await db.subscription.update({where:{id:ex.id},data:{cancelAtPeriodEnd:false,cancelledAt:null}});
     return NextResponse.json({status:'ACTIVE',cancelAtPeriodEnd:false,dmUnlocked:true});
