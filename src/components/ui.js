@@ -1,0 +1,88 @@
+'use client';
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+export const Badge = ({role}) => role==='CAF' ? <span className="badge" title="Cute Affection Friend">♥ CAF</span> : role==='ADMIN' ? <span className="badge admin">ADMIN</span> : null;
+import { money } from '@/lib/format';
+export function Avatar({user,size=44}){ const initials=(user.displayName||user.handle).slice(0,2).toUpperCase();
+  return <span className="avatar" style={{width:size,height:size,fontSize:size*0.36}}>{initials}</span>; }
+async function post(url,body){ const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const d=await r.json().catch(()=>({})); if(!r.ok) throw new Error(d.error||'Something went wrong'); return d; }
+export function AuthForm({mode}){
+  const router=useRouter(); const [err,setErr]=useState(''); const [busy,setBusy]=useState(false);
+  async function submit(e){ e.preventDefault(); setBusy(true); setErr('');
+    const f=new FormData(e.target); const body=Object.fromEntries(f.entries());
+    body.adult=f.get('adult')==='on'; body.consent=f.get('consent')==='on';
+    try{ await post(`/api/auth/${mode}`,body); router.push('/feed'); router.refresh(); }
+    catch(x){ setErr(x.message); setBusy(false);} }
+  return <form onSubmit={submit} className="card form">
+    {mode==='signup' && <><label>Display name<input name="displayName" required placeholder="Your name or nickname"/></label>
+    <label>Handle<input name="handle" required placeholder="nickname123"/></label>
+    <fieldset><legend>I am joining as</legend>
+      <label className="radio"><input type="radio" name="role" value="CLIENT" defaultChecked/> Client — I want a Cute Affection Friend</label>
+      <label className="radio"><input type="radio" name="role" value="CAF"/> CAF — I am a Cute Affection Friend ♥ (badge on my profile)</label>
+    </fieldset></>}
+    <label>Email<input name="email" type="email" required/></label>
+    <label>Password<input name="password" type="password" required minLength={8}/></label>
+    {mode==='signup' && <><label className="radio"><input type="checkbox" name="adult"/> I attest I am 18 or older.</label>
+    <label className="radio"><input type="checkbox" name="consent"/><span>I accept the <a href="/rules">Rules</a> and <a href="/terms">Terms</a>: platonic friendship only, no romance/therapy, and I understand admins can read all messages for safety.</span></label></>}
+    {err && <p className="error">{err}</p>}
+    <button disabled={busy}>{busy?'Working…':mode==='signup'?'Create account':'Log in'}</button>
+  </form>;
+}
+export function Composer(){
+  const router=useRouter(); const [err,setErr]=useState(''); const [body,setBody]=useState('');
+  async function submit(e){ e.preventDefault(); setErr('');
+    try{ await post('/api/posts',{body}); setBody(''); router.refresh(); }catch(x){ setErr(x.message);} }
+  return <form onSubmit={submit} className="card form">
+    <textarea value={body} onChange={e=>setBody(e.target.value)} maxLength={500} placeholder="Share encouragement, a small win, a kind word… (no contact details)"/>
+    {err && <p className="error">{err}</p>}<button>Post</button></form>;
+}
+export function LikeButton({postId,count,liked}){
+  const [state,setState]=useState({count,liked});
+  return <button className="ghost" onClick={async()=>{ try{ const d=await post('/api/posts/like',{postId});
+    setState(s=>({liked:d.liked,count:s.count+(d.liked?1:-1)})); }catch(e){ location.href='/login'; } }}>
+    {state.liked?'♥':'♡'} {state.count}</button>;
+}
+export function FollowButton({handle,following}){
+  const [f,setF]=useState(following);
+  return <button className="ghost" onClick={async()=>{ try{ const d=await post('/api/follow',{handle}); setF(d.following);}catch(e){location.href='/login';} }}>
+    {f?'Following':'Follow'}</button>;
+}
+export function SubscribeBox({handle,priceCents,active,loggedIn}){
+  const router=useRouter(); const [err,setErr]=useState(''); const [busy,setBusy]=useState(false);
+  async function act(action){ setBusy(true); setErr('');
+    try{ await post('/api/subscribe',{handle,action}); router.refresh(); }
+    catch(x){ setErr(x.message);} setBusy(false); }
+  if(!loggedIn) return <a className="button" href="/login">Log in to subscribe — {money(priceCents)}/month</a>;
+  return <div>{err && <p className="error">{err}</p>}
+    {active ? <><p className="ok">Subscription active — private diary DM unlocked.</p>
+      <a className="button" href={`/messages/${handle}`}>Open diary DM</a>{' '}
+      <button className="ghost" disabled={busy} onClick={()=>act('cancel')}>Cancel at period end</button>
+      <span className="muted"> Access continues to period end; undo in <a href="/subscriptions">Subscriptions</a>.</span></>
+    : <button disabled={busy} onClick={()=>act('subscribe')}>Subscribe {money(priceCents)}/month — unlock private diary DM (mock checkout)</button>}
+  </div>;
+}
+export function MessageForm({handle}){
+  const router=useRouter(); const [err,setErr]=useState(''); const [body,setBody]=useState('');
+  async function submit(e){ e.preventDefault(); setErr('');
+    try{ await post('/api/messages',{handle,body}); setBody(''); router.refresh(); }catch(x){ setErr(x.message);} }
+  return <form onSubmit={submit} className="card form">
+    <textarea value={body} onChange={e=>setBody(e.target.value)} placeholder="Write your diary entry… contact details are blocked."/>
+    {err && <p className="error">{err}</p>}<button>Send</button></form>;
+}
+export function ReportBlock({handle}){
+  const [done,setDone]=useState('');
+  return <span><button className="ghost" onClick={async()=>{ await post('/api/report',{handle,reason:'Reported from profile'}); setDone('Reported.'); }}>Report</button>{' '}
+  <button className="ghost" onClick={async()=>{ await post('/api/report',{handle,reason:'Blocked from profile',block:true}); setDone('Blocked.'); }}>Block</button> {done}</span>;
+}
+export function AdminBan({handle,status}){
+  const router=useRouter();
+  async function set(s){ await post('/api/admin/ban',{handle,status:s}); router.refresh(); }
+  return <span className="row">
+    {status!=='ACTIVE' && <button className="ghost" onClick={()=>set('ACTIVE')}>Reinstate</button>}
+    {status==='ACTIVE' && <button className="ghost" onClick={()=>set('SUSPENDED')}>Suspend</button>}
+    {status!=='BANNED' && <button className="ghost danger" onClick={()=>set('BANNED')}>Ban</button>}
+  </span>;
+}
+export function Logout(){ const router=useRouter();
+  return <button className="ghost" onClick={async()=>{ await post('/api/auth/logout',{}); router.push('/'); router.refresh(); }}>Log out</button>; }

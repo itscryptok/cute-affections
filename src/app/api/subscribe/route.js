@@ -1,0 +1,31 @@
+import { NextResponse } from 'next/server';
+import { db } from '@/lib/db';
+import { currentUser } from '@/lib/auth';
+import { createSubscription, cancelSubscription } from '@/lib/whop';
+export async function POST(req){
+  const u = await currentUser(); if(!u) return NextResponse.json({error:'Log in first.'},{status:401});
+  const {handle,action} = await req.json().catch(()=>({}));
+  const caf = await db.user.findUnique({where:{handle:String(handle||'').toLowerCase()}});
+  if(!caf) return NextResponse.json({error:'User not found.'},{status:404});
+  if(caf.id===u.id) return NextResponse.json({error:'You cannot subscribe to yourself.'},{status:400});
+  const ex = await db.subscription.findUnique({where:{clientId_cafId:{clientId:u.id,cafId:caf.id}}});
+  if(action==='cancel'){
+    if(!ex||ex.status!=='ACTIVE') return NextResponse.json({error:'No active subscription.'},{status:404});
+    const periodEnd = ex.currentPeriodEnd && ex.currentPeriodEnd>new Date() ? ex.currentPeriodEnd : new Date(Date.now()+30*864e5);
+    await db.subscription.update({where:{id:ex.id},data:{cancelAtPeriodEnd:true,currentPeriodEnd:periodEnd,cancelledAt:new Date()}});
+    return NextResponse.json({status:'ACTIVE',cancelAtPeriodEnd:true,currentPeriodEnd:periodEnd,dmUnlocked:true});
+  }
+  if(action==='undo-cancel'){
+    if(!ex||ex.status!=='ACTIVE') return NextResponse.json({error:'No active subscription.'},{status:404});
+    await db.subscription.update({where:{id:ex.id},data:{cancelAtPeriodEnd:false,cancelledAt:null}});
+    return NextResponse.json({status:'ACTIVE',cancelAtPeriodEnd:false,dmUnlocked:true});
+  }
+  if(caf.status!=='ACTIVE') return NextResponse.json({error:'This CAF is not accepting subscriptions.'},{status:403});
+  const activeCount = await db.subscription.count({where:{cafId:caf.id,status:'ACTIVE'}});
+  if(activeCount>=caf.capacity && ex?.status!=='ACTIVE') return NextResponse.json({error:'This CAF is at capacity.'},{status:409});
+  const s = await createSubscription({client:u,caf});
+  const sub = ex
+    ? await db.subscription.update({where:{id:ex.id},data:{status:'ACTIVE',priceCents:s.priceCents,platformCutCents:s.platformCutCents,whopSubscriptionId:s.subscriptionId,cancelledAt:null,cancelAtPeriodEnd:false,currentPeriodEnd:new Date(Date.now()+30*864e5)}})
+    : await db.subscription.create({data:{clientId:u.id,cafId:caf.id,status:'ACTIVE',priceCents:s.priceCents,platformCutCents:s.platformCutCents,whopSubscriptionId:s.subscriptionId,currentPeriodEnd:new Date(Date.now()+30*864e5)}});
+  return NextResponse.json({status:'ACTIVE',dmUnlocked:true,priceCents:sub.priceCents,platformCutCents:sub.platformCutCents,mock:true});
+}

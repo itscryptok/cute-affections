@@ -1,0 +1,221 @@
+// Prototype: SQLite. For Render production switch provider to "postgresql"
+// and set DATABASE_URL to Render Postgres. Models are Postgres-compatible.
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id               String   @id @default(cuid())
+  email            String   @unique
+  passwordHash     String
+  handle           String   @unique
+  displayName      String
+  bio              String   @default("")
+  role             String   @default("CLIENT")
+  status           String   @default("ACTIVE")
+  isAdult          Boolean  @default(false)
+  priceCents       Int      @default(2999)
+  timezone         String   @default("America/Chicago")
+  languages        String   @default("English")
+  styleTags        String   @default("warm,encouraging")
+  availability     String   @default("Open")
+  capacity         Int      @default(20)
+  replyWindows     String   @default("12:00 PM & 8:00 PM Central")
+  whopSubaccountId String?
+  availableForRandom Boolean @default(false)
+  lastSeenAt DateTime?
+  kycStatus        String   @default("NOT_STARTED")
+  createdAt        DateTime @default(now())
+
+  posts        Post[]
+  likes        Like[]
+  following    Follow[]        @relation("follower")
+  followers    Follow[]        @relation("following")
+  subsAsClient Subscription[]  @relation("client")
+  subsAsCaf    Subscription[]  @relation("caf")
+  sent         Message[]       @relation("sender")
+  received     Message[]       @relation("receiver")
+  attempts     FilterAttempt[]
+  reportsMade  Report[]        @relation("reporter")
+  reportsAbout Report[]        @relation("reported")
+  blocksMade   Block[]         @relation("blocker")
+  blocksAbout  Block[]         @relation("blocked")
+}
+
+model Post {
+  id         String   @id @default(cuid())
+  authorId   String
+  author     User     @relation(fields: [authorId], references: [id])
+  body       String
+  flagged    Boolean  @default(false)
+  flagReason String?
+  createdAt  DateTime @default(now())
+  likes      Like[]
+}
+
+model Like {
+  id     String @id @default(cuid())
+  userId String
+  postId String
+  user   User   @relation(fields: [userId], references: [id])
+  post   Post   @relation(fields: [postId], references: [id])
+
+  @@unique([userId, postId])
+}
+
+model Follow {
+  id          String @id @default(cuid())
+  followerId  String
+  followingId String
+  follower    User   @relation("follower", fields: [followerId], references: [id])
+  following   User   @relation("following", fields: [followingId], references: [id])
+
+  @@unique([followerId, followingId])
+}
+
+model Subscription {
+  id                 String    @id @default(cuid())
+  clientId           String
+  cafId              String
+  client             User      @relation("client", fields: [clientId], references: [id])
+  caf                User      @relation("caf", fields: [cafId], references: [id])
+  status             String    @default("ACTIVE")
+  priceCents         Int
+  platformCutCents   Int
+  whopSubscriptionId String?
+  createdAt          DateTime  @default(now())
+  cancelledAt        DateTime?
+  currentPeriodEnd   DateTime?
+  cancelAtPeriodEnd  Boolean   @default(false)
+
+  @@unique([clientId, cafId])
+}
+
+model Message {
+  id         String   @id @default(cuid())
+  senderId   String
+  receiverId String
+  sender     User     @relation("sender", fields: [senderId], references: [id])
+  receiver   User     @relation("receiver", fields: [receiverId], references: [id])
+  body       String
+  flagged    Boolean  @default(false)
+  flagReason String?
+  createdAt  DateTime @default(now())
+}
+
+model FilterAttempt {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id])
+  participantId String?
+  context   String
+  reason    String
+  excerpt   String
+  createdAt DateTime @default(now())
+}
+
+model Report {
+  id         String   @id @default(cuid())
+  reporterId String
+  reportedId String
+  reporter   User     @relation("reporter", fields: [reporterId], references: [id])
+  reported   User     @relation("reported", fields: [reportedId], references: [id])
+  reason     String
+  createdAt  DateTime @default(now())
+}
+
+model Block {
+  id        String @id @default(cuid())
+  blockerId String
+  blockedId String
+  blocker   User   @relation("blocker", fields: [blockerId], references: [id])
+  blocked   User   @relation("blocked", fields: [blockedId], references: [id])
+
+  @@unique([blockerId, blockedId])
+}
+
+model AnonSession {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  label     String
+  ipHash    String?
+  status    String   @default("ACTIVE")
+  createdAt DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+}
+model Participant {
+  id          String   @id @default(cuid())
+  kind        String
+  userId      String?  @unique
+  anonId      String?  @unique
+  displayName String
+  handle      String?
+  role        String   @default("CLIENT")
+  state       String   @default("OFFLINE")
+  available   Boolean  @default(false)
+  wantsChat   Boolean  @default(false)
+  queueSince  DateTime?
+  lastSeenAt  DateTime @default(now())
+  currentChatId String?
+  avoidId     String?
+  avoidUntil  DateTime?
+  createdAt   DateTime @default(now())
+  members     ChatMember[]
+  messages    RandomMessage[]
+}
+model ChatSession {
+  id        String   @id @default(cuid())
+  status    String   @default("ACTIVE")
+  endReason String?
+  createdAt DateTime @default(now())
+  endedAt   DateTime?
+  members   ChatMember[]
+  messages  RandomMessage[]
+}
+model ChatMember {
+  id            String @id @default(cuid())
+  chatId        String
+  participantId String
+  chat          ChatSession @relation(fields:[chatId],references:[id])
+  participant   Participant @relation(fields:[participantId],references:[id])
+  @@unique([chatId,participantId])
+}
+model RandomMessage {
+  id            String @id @default(cuid())
+  chatId        String
+  senderId      String
+  chat          ChatSession @relation(fields:[chatId],references:[id])
+  sender        Participant @relation(fields:[senderId],references:[id])
+  body          String
+  flagged       Boolean @default(false)
+  flagReason    String?
+  createdAt     DateTime @default(now())
+}
+model Tip {
+  id                    String @id @default(cuid())
+  payerParticipantId    String?
+  payerUserId           String?
+  payerLabel            String
+  recipientUserId       String
+  recipientHandle       String
+  recipientSubaccountId String?
+  amountCents           Int
+  platformCutCents      Int
+  netCents              Int
+  whopTipId             String?
+  status                String @default("PAID")
+  createdAt             DateTime @default(now())
+}
+model RandomReport {
+  id                 String @id @default(cuid())
+  reporterParticipantId String
+  reportedParticipantId String
+  chatId             String?
+  reason             String
+  createdAt          DateTime @default(now())
+}

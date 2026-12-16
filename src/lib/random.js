@@ -1,0 +1,130 @@
+import crypto from 'crypto';
+import { cookies, headers } from 'next/headers';
+import { db } from './db';
+import { currentUser } from './auth';
+
+const SECRET = process.env.SESSION_SECRET || 'dev-secret';
+const hash = (v) => crypto.createHash('sha256').update(SECRET + v).digest('hex');
+export const FRESH_MS = 25000;
+
+export async function getOrCreateAnon() {
+  const c = await cookies();
+  const raw = c.get('ca_anon')?.value;
+  if (raw) {
+    const a = await db.anonSession.findUnique({ where: { tokenHash: hash(raw) } });
+    if (a) return a;
+  }
+  const token = crypto.randomBytes(24).toString('hex');
+  const h = await headers();
+  const ip = (h.get('x-forwarded-for') || '').split(',')[0].trim() || 'local';
+  const label = `Stranger #${1000 + Math.floor(Math.random() * 9000)}`;
+  const a = await db.anonSession.create({ data: { tokenHash: hash(token), label, ipHash: hash(ip) } });
+  c.set('ca_anon', token, { httpOnly: true, sameSite: 'lax', path: '/', maxAge: 60 * 60 * 24 * 30 });
+  return a;
+}
+
+export async function ensureParticipant() {
+  const user = await currentUser().catch(() => null);
+  if (user) {
+    let p = await db.participant.findUnique({ where: { userId: user.id } });
+    const data = { kind: 'USER', displayName: user.displayName, handle: user.handle, role: user.role, lastSeenAt: new Date() };
+    p = p ? await db.participant.update({ where: { id: p.id }, data })
+          : await db.participant.create({ data: { ...data, userId: user.id } });
+    await db.user.update({ where: { id: user.id }, data: { lastSeenAt: new Date() } }).catch(() => {});
+    return { participant: p, user, anon: null };
+  }
+  const anon = await getOrCreateAnon();
+  let p = await db.participant.findUnique({ where: { anonId: anon.id } });
+  const data = { kind: 'ANON', displayName: anon.label, handle: null, role: 'CLIENT', lastSeenAt: new Date() };
+  p = p ? await db.participant.update({ where: { id: p.id }, data })
+        : await db.participant.create({ data: { ...data, anonId: anon.id } });
+  await db.anonSession.update({ where: { id: anon.id }, data: { lastSeenAt: new Date() } }).catch(() => {});
+  return { participant: p, user: null, anon };
+}
+
+export async function expireStale() {
+  const cutoff = new Date(Date.now() - FRESH_MS);
+  const stale = await db.participant.findMany({ where: { lastSeenAt: { lt: cutoff }, state: { in: ['WAITING', 'CHATTING'] } } });
+  for (const p of stale) {
+    if (p.currentChatId) await endChat(p.currentChatId, 'partner-disconnected', p.id).catch(() => {});
+    await db.participant.update({ where: { id: p.id }, data: { state: 'OFFLINE', wantsChat: false, currentChatId: null, queueSince: null } }).catch(() => {});
+  }
+}
+
+export async function endChat(chatId, reason, leaverId = null) {
+  const chat = await db.chatSession.findUnique({ where: { id: chatId }, include: { members: true } });
+  if (!chat || chat.status !== 'ACTIVE') return;
+  await db.chatSession.update({ where: { id: chatId }, data: { status: 'ENDED', endReason: reason, endedAt: new Date() } });
+  for (const m of chat.members) {
+    const other = chat.members.find(x => x.participantId !== m.participantId);
+    await db.participant.update({ where: { id: m.participantId }, data: {
+      currentChatId: null,
+      state: m.participantId === leaverId ? 'WAITING' : 'WAITING',
+      wantsChat: true, queueSince: new Date(),
+      avoidId: reason === 'next' && m.participantId === leaverId ? other?.participantId : undefined,
+      avoidUntil: reason === 'next' && m.participantId === leaverId ? new Date(Date.now() + 120000) : undefined,
+    } }).catch(() => {});
+  }
+}
+
+async function activeSubs() {
+  const subs = await db.subscription.findMany({ where: { status: 'ACTIVE' } });
+  const now = Date.now();
+  return subs.filter(s => !s.currentPeriodEnd || s.currentPeriodEnd.getTime() > now);
+}
+function pairScore(a, b, subs) {
+  // lower = higher priority; null = not allowed
+  const sub = (x, y) => x.userId && y.userId && subs.some(s => s.clientId === x.userId && s.cafId === y.userId);
+  if (sub(a, b) || sub(b, a)) return 0;                       // 1 subscriber <-> subscribed
+  if (a.kind === 'ANON' && b.kind === 'USER') return b.role === 'CAF' ? 1 : 2; // 2 random -> logged-in (CAF first)
+  if (b.kind === 'ANON' && a.kind === 'USER') return a.role === 'CAF' ? 1 : 2;
+  if (a.kind === 'ANON' && b.kind === 'ANON') return 3;       // 3 random <-> random
+  return null; // logged<->logged only via subscription
+}
+
+export async function tryMatchAll() {
+  await expireStale();
+  const subs = await activeSubs();
+  for (let iter = 0; iter < 20; iter++) {
+    const waiting = await db.participant.findMany({
+      where: { state: 'WAITING', wantsChat: true, lastSeenAt: { gt: new Date(Date.now() - FRESH_MS) } },
+      orderBy: { queueSince: 'asc' } });
+    if (waiting.length < 2) return;
+    let best = null;
+    for (let i = 0; i < waiting.length; i++) for (let j = i + 1; j < waiting.length; j++) {
+      const a = waiting[i], b = waiting[j];
+      if (a.avoidId === b.id && a.avoidUntil && a.avoidUntil > new Date()) continue;
+      if (b.avoidId === a.id && b.avoidUntil && b.avoidUntil > new Date()) continue;
+      const score = pairScore(a, b, subs);
+      if (score === null) continue;
+      // random-random only if no logged-in user is waiting available
+      if (score === 3 && waiting.some(w => w.kind === 'USER')) continue;
+      const cand = { a, b, score, wait: (a.queueSince?.getTime() || 0) + (b.queueSince?.getTime() || 0) };
+      if (!best || cand.score < best.score || (cand.score === best.score && cand.wait < best.wait)) best = cand;
+    }
+    if (!best) return;
+    const chat = await db.chatSession.create({ data: { members: { create: [{ participantId: best.a.id }, { participantId: best.b.id }] } } });
+    await db.participant.updateMany({ where: { id: { in: [best.a.id, best.b.id] } },
+      data: { state: 'CHATTING', currentChatId: chat.id, queueSince: null } });
+  }
+}
+
+export async function participantState(p) {
+  await tryMatchAll();
+  const me = await db.participant.findUnique({ where: { id: p.id } });
+  if (!me.currentChatId) return { me, status: me.state === 'WAITING' ? 'waiting' : 'idle', chat: null, partner: null, messages: [] };
+  const chat = await db.chatSession.findUnique({ where: { id: me.currentChatId },
+    include: { members: { include: { participant: true } }, messages: { orderBy: { createdAt: 'asc' }, take: 200 } } });
+  if (!chat || chat.status !== 'ACTIVE') return { me, status: 'waiting', chat: null, partner: null, messages: [] };
+  const partner = chat.members.find(m => m.participantId !== me.id)?.participant || null;
+  let partnerUser = null, subscribed = false;
+  if (partner?.userId) {
+    partnerUser = await db.user.findUnique({ where: { id: partner.userId } });
+    if (me.userId) {
+      const s = await db.subscription.findUnique({ where: { clientId_cafId: { clientId: me.userId, cafId: partner.userId } } });
+      subscribed = !!(s && s.status === 'ACTIVE' && (!s.currentPeriodEnd || s.currentPeriodEnd > new Date()));
+    }
+  }
+  return { me, status: 'chatting', chat, partner, partnerUser, subscribed,
+    messages: chat.messages.map(m => ({ id: m.id, body: m.body, mine: m.senderId === me.id, at: m.createdAt })) };
+}

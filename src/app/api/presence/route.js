@@ -1,0 +1,41 @@
+import { NextResponse } from 'next/server';
+import { db } from '@/lib/db';
+import { currentUser } from '@/lib/auth';
+import { ensureParticipant, tryMatchAll } from '@/lib/random';
+
+export async function GET() {
+  const u = await currentUser();
+  if (!u) return NextResponse.json({ loggedIn: false });
+  const p = await db.participant.findUnique({ where: { userId: u.id } });
+  return NextResponse.json({ loggedIn: true, available: !!u.availableForRandom, state: p?.state || 'OFFLINE', currentChatId: p?.currentChatId || null });
+}
+
+export async function POST(req) {
+  const u = await currentUser();
+  if (!u) return NextResponse.json({ error: 'Log in first.' }, { status: 401 });
+  const { available, heartbeat } = await req.json().catch(() => ({}));
+  const { participant } = await ensureParticipant();
+  if (heartbeat) {
+    if (u.availableForRandom && participant.state === 'OFFLINE') {
+      await db.participant.update({ where: { id: participant.id },
+        data: { state: 'WAITING', wantsChat: true, available: true, queueSince: new Date(), lastSeenAt: new Date() } });
+    } else {
+      await db.participant.update({ where: { id: participant.id }, data: { lastSeenAt: new Date() } });
+    }
+    await tryMatchAll();
+    const p = await db.participant.findUnique({ where: { id: participant.id } });
+    return NextResponse.json({ available: !!u.availableForRandom, state: p.state, currentChatId: p.currentChatId });
+  }
+  const on = !!available;
+  await db.user.update({ where: { id: u.id }, data: { availableForRandom: on } });
+  if (on && !participant.currentChatId) {
+    await db.participant.update({ where: { id: participant.id },
+      data: { state: 'WAITING', wantsChat: true, available: true, queueSince: new Date(), lastSeenAt: new Date() } });
+  } else if (!on && !participant.currentChatId) {
+    await db.participant.update({ where: { id: participant.id },
+      data: { state: 'OFFLINE', wantsChat: false, available: false, queueSince: null } });
+  }
+  await tryMatchAll();
+  const p = await db.participant.findUnique({ where: { id: participant.id } });
+  return NextResponse.json({ available: on, state: p.state, currentChatId: p.currentChatId });
+}

@@ -1,0 +1,30 @@
+import { NextResponse } from 'next/server';
+import { db } from '@/lib/db';
+import { ensureParticipant } from '@/lib/random';
+import { createTip } from '@/lib/whop';
+
+// Mock Whop payment form handler. Captures recipient subaccount so the
+// logged-in recipient is paid normally; platform cut applied. No real
+// card data is stored — form fields are validated for shape only.
+export async function POST(req) {
+  const { participant, user, anon } = await ensureParticipant();
+  if (anon?.status === 'BANNED') return NextResponse.json({ error: 'This session is banned.' }, { status: 403 });
+  const { handle, amountCents, payerName, cardLast4 } = await req.json().catch(() => ({}));
+  const recipient = await db.user.findUnique({ where: { handle: String(handle || '').toLowerCase() } });
+  if (!recipient) return NextResponse.json({ error: 'Recipient not found — tips go to a logged-in user.' }, { status: 404 });
+  if (user && recipient.id === user.id) return NextResponse.json({ error: 'You cannot tip yourself.' }, { status: 400 });
+  const amt = Math.round(Number(amountCents));
+  if (!amt || amt < 100 || amt > 50000) return NextResponse.json({ error: 'Tip must be between $1 and $500.' }, { status: 400 });
+  if (!payerName?.trim()) return NextResponse.json({ error: 'Enter the name on the payment method.' }, { status: 400 });
+  if (!/^\d{4}$/.test(String(cardLast4 || ''))) return NextResponse.json({ error: 'Enter the last 4 digits (mock checkout).' }, { status: 400 });
+  const t = await createTip({ payerLabel: participant.displayName, recipient, amountCents: amt });
+  const tip = await db.tip.create({ data: {
+    payerParticipantId: participant.id, payerUserId: user?.id || null, payerLabel: participant.displayName,
+    recipientUserId: recipient.id, recipientHandle: recipient.handle,
+    recipientSubaccountId: t.recipientSubaccountId, amountCents: t.amountCents,
+    platformCutCents: t.platformCutCents, netCents: t.netCents, whopTipId: t.tipId, status: 'PAID',
+  } });
+  return NextResponse.json({ ok: true, mock: true, tipId: tip.id, whopTipId: t.tipId,
+    recipientHandle: recipient.handle, recipientSubaccountId: t.recipientSubaccountId,
+    amountCents: t.amountCents, platformCutCents: t.platformCutCents, netCents: t.netCents });
+}

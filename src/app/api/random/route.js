@@ -1,0 +1,79 @@
+import { NextResponse } from 'next/server';
+import { db } from '@/lib/db';
+import { ensureParticipant, participantState, endChat, tryMatchAll } from '@/lib/random';
+import { checkContact, flagCheck } from '@/lib/filter';
+
+function shape(st, user) {
+  return {
+    status: st.status,
+    me: { id: st.me.id, displayName: st.me.displayName, handle: st.me.handle, role: st.me.role, kind: st.me.kind, available: st.me.available },
+    loggedIn: !!user,
+    partner: st.partner ? {
+      id: st.partner.id, displayName: st.partner.displayName, handle: st.partner.handle,
+      role: st.partner.role, kind: st.partner.kind,
+      priceCents: st.partnerUser?.priceCents ?? null,
+      subscribed: !!st.subscribed,
+    } : null,
+    chatId: st.chat?.id || null,
+    messages: st.messages,
+  };
+}
+
+export async function GET() {
+  const { participant, user, anon } = await ensureParticipant();
+  if (anon?.status === 'BANNED') return NextResponse.json({ error: 'This session is banned.' }, { status: 403 });
+  const st = await participantState(participant);
+  return NextResponse.json(shape(st, user));
+}
+
+export async function POST(req) {
+  const body = await req.json().catch(() => ({}));
+  const { participant, user, anon } = await ensureParticipant();
+  if (anon?.status === 'BANNED') return NextResponse.json({ error: 'This session is banned.' }, { status: 403 });
+  if (user && user.status !== 'ACTIVE') return NextResponse.json({ error: 'Account suspended.' }, { status: 403 });
+  const action = body.action;
+
+  if (action === 'start') {
+    if (!participant.currentChatId) {
+      await db.participant.update({ where: { id: participant.id },
+        data: { state: 'WAITING', wantsChat: true, available: true, queueSince: participant.queueSince || new Date(), lastSeenAt: new Date() } });
+      if (user) await db.user.update({ where: { id: user.id }, data: { availableForRandom: true } }).catch(() => {});
+    }
+  } else if (action === 'next') {
+    if (participant.currentChatId) await endChat(participant.currentChatId, 'next', participant.id);
+    await db.participant.update({ where: { id: participant.id },
+      data: { state: 'WAITING', wantsChat: true, available: true, queueSince: new Date(), lastSeenAt: new Date() } });
+  } else if (action === 'leave') {
+    if (participant.currentChatId) await endChat(participant.currentChatId, 'left', participant.id);
+    await db.participant.update({ where: { id: participant.id },
+      data: { state: 'OFFLINE', wantsChat: false, available: false, currentChatId: null, queueSince: null } });
+    if (user) await db.user.update({ where: { id: user.id }, data: { availableForRandom: false } }).catch(() => {});
+    return NextResponse.json({ status: 'idle' });
+  } else if (action === 'message') {
+    const text = String(body.body || '').trim();
+    if (!participant.currentChatId) return NextResponse.json({ error: 'You are not in a chat yet.' }, { status: 409 });
+    if (!text) return NextResponse.json({ error: 'Write something first.' }, { status: 400 });
+    const c = checkContact(text);
+    if (c.blocked) {
+      await db.filterAttempt.create({ data: { userId: user?.id || null, participantId: participant.id, context: 'RANDOM_CHAT', reason: c.reason, excerpt: text.slice(0, 200) } });
+      return NextResponse.json({ error: `Blocked: messages cannot contain ${c.reason}. Keep contact inside Cute Affections.` }, { status: 422 });
+    }
+    const reason = flagCheck(text);
+    await db.randomMessage.create({ data: { chatId: participant.currentChatId, senderId: participant.id, body: text.slice(0, 2000), flagged: !!reason, flagReason: reason } });
+  } else if (action === 'report' || action === 'block') {
+    const st = await participantState(participant);
+    if (st.partner) {
+      await db.randomReport.create({ data: { reporterParticipantId: participant.id, reportedParticipantId: st.partner.id, chatId: st.chat?.id || null, reason: action === 'block' ? 'Blocked from random chat' : 'Reported from random chat' } });
+      if (action === 'block') {
+        await db.participant.update({ where: { id: participant.id }, data: { avoidId: st.partner.id, avoidUntil: new Date(Date.now() + 86400000) } });
+        if (participant.currentChatId) await endChat(participant.currentChatId, 'blocked', participant.id);
+        await db.participant.update({ where: { id: participant.id }, data: { state: 'WAITING', wantsChat: true, queueSince: new Date() } });
+      }
+    }
+  } else {
+    return NextResponse.json({ error: 'Unknown action.' }, { status: 400 });
+  }
+  await tryMatchAll();
+  const st = await participantState(participant);
+  return NextResponse.json(shape(st, user));
+}

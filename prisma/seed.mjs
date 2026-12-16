@@ -1,0 +1,48 @@
+import { PrismaClient } from '@prisma/client';
+import bcrypt from 'bcryptjs';
+const db = new PrismaClient();
+const hash = await bcrypt.hash('Demo123!', 10);
+const adminHash = await bcrypt.hash('Admin123!', 10);
+async function user(data){ return db.user.upsert({where:{email:data.email},update:{},create:data}); }
+const admin = await user({email:'admin@cuteaffections.local',passwordHash:adminHash,handle:'admin',displayName:'Cute Affections Admin',role:'ADMIN',isAdult:true,bio:'Platform admin. We monitor messages for safety.'});
+const cafData=[
+ ['maya_warm','Maya','Warm diary friend for faithful hearts. I remember the small details and cheer your small wins.',2999,'America/Chicago','English','warm,encouraging,gentle','Open'],
+ ['june_sunny','June','Sunny check-ins and jokes, honest encouragement, zero judgement. Connect without cheating.',2499,'America/New_York','English,Spanish','funny,sunny,upbeat','Open'],
+ ['ruth_calm','Ruth','Calm evening reflections and steady friendship for busy spouses and parents.',3499,'America/Los_Angeles','English','calm,reflective,steady','Limited'],
+ ['tola_kind','Tola','Kind words that soothe and comfort. Career, family, faith and everyday life — diary it here.',2999,'America/Chicago','English,Yoruba','kind,faith-friendly,encouraging','Open'],
+ ['grace_notes','Grace','Weekly reflections, gratitude prompts, and surprise check-ins to brighten ordinary days.',1999,'Europe/London','English,French','gentle,gratitude,poetic','Open'],
+ ['sam_steady','Sam','Steady platonic friendship for men and women who miss being asked: how are you, really?',2799,'America/Denver','English','steady,practical,encouraging','Waitlist'],
+];
+const cafs=[];
+for(const [handle,displayName,bio,priceCents,timezone,languages,styleTags,availability] of cafData){
+  cafs.push(await user({email:`${handle}@demo.local`,passwordHash:hash,handle,displayName,bio,priceCents,timezone,languages,styleTags,availability,
+    role:'CAF',isAdult:true,kycStatus:'MOCK_VERIFIED',whopSubaccountId:`mock_sub_${handle}`}));
+}
+const clients=[];
+for(const [handle,displayName] of [['faithful_heart','Faithful Heart'],['quiet_evenings','Quiet Evenings'],['hopeful_dad','Hopeful Dad']]){
+  clients.push(await user({email:`${handle}@demo.local`,passwordHash:hash,handle,displayName,role:'CLIENT',isAdult:true,
+    bio:'Married, staying faithful, here for kind platonic connection.'}));
+}
+const posts=[
+ [cafs[0],'Good morning. Someone out there is proud of how hard you are trying at home. Small faithful steps count.'],
+ [cafs[1],'Surprise check-in: drink water, stretch, text your spouse one kind thing today. That is the whole assignment.'],
+ [cafs[3],'You have only one life to live, and you deserve to live it happily — faithfully, and noticed.'],
+ [clients[0],'Joined because affection went quiet at home, not because I want to leave. Grateful this exists.'],
+ [cafs[2],'Evening reflection: name one thing your spouse did this week that you can thank them for.'],
+ [cafs[4],'Gratitude prompt: one ordinary moment today that made you smile. Diary it, I will remember it with you.'],
+];
+for(const [author,body] of posts){
+  const ex=await db.post.findFirst({where:{authorId:author.id,body}});
+  if(!ex) await db.post.create({data:{authorId:author.id,body}});
+}
+for(const c of clients) for(const caf of cafs.slice(0,3))
+  await db.follow.upsert({where:{followerId_followingId:{followerId:c.id,followingId:caf.id}},create:{followerId:c.id,followingId:caf.id},update:{}});
+const sub=await db.subscription.upsert({where:{clientId_cafId:{clientId:clients[0].id,cafId:cafs[0].id}},
+  create:{clientId:clients[0].id,cafId:cafs[0].id,status:'ACTIVE',priceCents:cafs[0].priceCents,
+    platformCutCents:Math.round(cafs[0].priceCents*0.3),whopSubscriptionId:'mock_seed_sub'},update:{status:'ACTIVE'}});
+const seedMsgs=[[clients[0],cafs[0],'Diary day one: work was long, home was quiet. I just wanted someone to ask how I am.'],
+ [cafs[0],clients[0],'I am asking now: how are you, really? I remembered — quiet evenings are the hard part. One small faithful step tonight.']];
+for(const [s,r,body] of seedMsgs){ const ex=await db.message.findFirst({where:{senderId:s.id,receiverId:r.id,body}});
+  if(!ex) await db.message.create({data:{senderId:s.id,receiverId:r.id,body}}); }
+console.log('Seeded admin,',cafs.length,'CAFs,',clients.length,'clients, posts, 1 active subscription');
+await db.$disconnect();
