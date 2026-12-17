@@ -324,7 +324,7 @@
 
   /* ---------- CAF directory ---------- */
   function viewCafs(seq, query) {
-    app.innerHTML = '<div class="screen-head"><h1>Find a Friend ♥</h1>' +
+    app.innerHTML = '<div class="screen-head"><h1>CAF ♥</h1>' +
       '<p>CAFs are self-registered with the ♥ CAF badge — not screened or vetted. Admins monitor messages and enforce the platonic rules.</p></div>' +
       '<img class="cover-small" src="cover.jpg" alt="A quiet morning diary and coffee moment">' +
       '<div id="cafs-body">' + wakingCard('Cute Affection Friends') + '</div>';
@@ -536,7 +536,7 @@
       if (!threads.length && Array.isArray(data && data.messages)) threads = data.messages;
       var el = document.getElementById('threads-body');
       if (!threads.length) {
-        el.innerHTML = '<p class="card">No threads yet. <a href="#/cafs">Find a CAF</a> and subscribe to unlock a diary DM.</p>';
+        el.innerHTML = '<p class="card">No threads yet. <a href="#/cafs">CAF</a> — subscribe to unlock a diary DM.</p>';
         return;
       }
       el.innerHTML = threads.map(function (t) {
@@ -1051,7 +1051,7 @@
       '<p>In crisis call/text <b>988</b> (US) or emergency services.</p>' +
       '<p>You have only one life to live, and you deserve to live it happily.</p></div>' +
       '<div class="card"><h3 style="margin-top:0">Menu</h3><nav class="menu-list">' +
-      '<a href="#/cafs">♥ Find a CAF</a><a href="#/feed">Feed</a><a href="#/messages">Messages</a>' +
+      '<a href="#/cafs">♥ CAF</a><a href="#/feed">Feed</a><a href="#/messages">Messages</a>' +
       '<a href="#/subscriptions">My subscriptions</a><a href="#/rules">Rules</a><a href="#/terms">Terms</a>' +
       '<a href="#/privacy">Privacy</a><a href="#/refund">Refunds &amp; cancellation</a></nav></div>',
     rules: '<h1>Rules — Connect without cheating</h1><div class="card">' +
@@ -1141,7 +1141,7 @@
   var TITLES = {
     '/': 'Cute Affections — Providing platonic companionship across the globe',
     '/chat': 'Random chat | Cute Affections',
-    '/cafs': 'Find a Cute Affection Friend | Cute Affections',
+    '/cafs': 'CAF | Cute Affections',
     '/feed': 'Feed | Cute Affections',
     '/login': 'Log in | Cute Affections',
     '/signup': 'Sign up | Cute Affections',
