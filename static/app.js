@@ -163,13 +163,18 @@
   }
   function renderNav() {
     var el = document.getElementById('nav-auth');
+    var tab = document.getElementById('tab-profile');
+    var tabLabel = document.getElementById('tab-profile-label');
+    if (tab) {
+      tab.setAttribute('href', me ? profileHref(me.handle) : '#/login');
+      if (tabLabel) tabLabel.textContent = me ? '@' + me.handle : 'Profile';
+    }
     if (!el) return;
     if (me) {
       el.innerHTML =
-        '<span id="nav-presence" class="row"></span>' +
-        '<a href="#/subscriptions">Subscriptions</a><a href="#/messages">Messages</a>' +
+        '<span id="nav-presence"></span>' +
+        '<a href="#/messages" aria-label="Messages">✉</a>' +
         (me.role === 'ADMIN' ? '<a href="#/admin">Admin</a>' : '') +
-        '<a href="' + profileHref(me.handle) + '">@' + esc(me.handle) + '</a>' + badge(me.role) +
         '<button class="ghost" data-action="logout">Log out</button>';
       renderPresence();
     } else {
@@ -181,9 +186,9 @@
     if (!el || !me) return;
     if (!presence) { el.innerHTML = ''; return; }
     el.innerHTML =
-      '<button class="ghost" data-action="presence-toggle" title="Be paired with random visitors">' +
-      (presence.available ? '● Available for random chats' : '○ Available for random chats') + '</button>' +
-      (presence.currentChatId ? '<a class="button" href="#/chat">Open chat</a>' : '');
+      '<button class="ghost presence-btn" data-action="presence-toggle" title="Available for random chats — tap to toggle" aria-pressed="' + !!presence.available + '">' +
+      (presence.available ? '● Available' : '○ Go available') + '</button>' +
+      (presence.currentChatId ? ' <a class="button" href="#/chat">Open chat</a>' : '');
   }
   function startPresence() {
     if (!me || presenceTimer) return;
@@ -300,28 +305,28 @@
       if (!adult.checked) { err.textContent = 'Please attest you are 18 or older first.'; return; }
       err.textContent = '';
       btn.disabled = true; btn.textContent = 'Connecting…';
-      status.textContent = 'Connecting you to a random person. If our server was asleep, waking it can take up to a minute — please hang tight.';
+      status.textContent = 'Connecting… waking our server can take up to a minute.';
       try { sessionStorage.setItem('ca_adult', '1'); } catch (e) {}
       post('/api/random', { action: 'start' }, {
         timeout: 15000, retries: 8,
         onRetry: function (n, secs) {
-          status.textContent = 'Still waking our server… (' + secs + 's) You are in line — do not close this page.';
+          status.textContent = 'Still waking… (' + secs + 's) You are in line.';
         }
       }).then(function () {
         location.hash = '#/chat';
       }).catch(function (e) {
-        btn.disabled = false; btn.textContent = 'Start chatting — no signup needed';
+        btn.disabled = false; btn.textContent = 'Start chatting';
         err.textContent = e.message;
-        status.textContent = 'You will be paired with a random person. Logged-in friends with a username are paired first; subscribers are paired with their Friend first.';
+        status.textContent = '';
       });
     });
-    loadHomeCafs(seq);
   }
 
   /* ---------- CAF directory ---------- */
   function viewCafs(seq, query) {
-    app.innerHTML = '<h1>Find a Cute Affection Friend</h1>' +
-      '<p class="muted">CAFs are self-registered community members with the ♥ CAF badge; they are not screened or vetted by Cute Affections. Admins monitor messages and enforce the platonic rules.</p>' +
+    app.innerHTML = '<div class="screen-head"><h1>Find a Friend ♥</h1>' +
+      '<p>CAFs are self-registered with the ♥ CAF badge — not screened or vetted. Admins monitor messages and enforce the platonic rules.</p></div>' +
+      '<img class="cover-small" src="cover.jpg" alt="A quiet morning diary and coffee moment">' +
       '<div id="cafs-body">' + wakingCard('Cute Affection Friends') + '</div>';
     reloadView = function () { viewCafs(seq, query); };
     loadApi('/api/cafs').then(function (data) {
@@ -375,7 +380,7 @@
 
   /* ---------- feed ---------- */
   function viewFeed(seq) {
-    app.innerHTML = '<h1>Feed</h1><div id="feed-body">' + wakingCard('the feed') + '</div>';
+    app.innerHTML = '<div class="screen-head"><h1>Feed</h1><p>Kind posts from Friends and clients.</p></div><div id="feed-body">' + wakingCard('the feed') + '</div>';
     reloadView = function () { viewFeed(seq); };
     loadApi('/api/feed').then(function (data) {
       if (seq !== routeSeq) return;
@@ -406,9 +411,9 @@
   function viewAuth(seq, mode) {
     if (me) { location.hash = '#/feed'; return; }
     var signup = mode === 'signup';
-    app.innerHTML = (signup
-      ? '<h1>Join Cute Affections</h1><p class="muted">Choose Client or CAF. CAFs self-select and receive the ♥ CAF badge; CAFs are not screened or vetted. Admins can read all messages for safety — see <a href="#/rules">Rules</a>.</p>'
-      : '<h1>Log in</h1>') +
+    app.innerHTML = '<div style="text-align:center;margin:10px 0 16px"><img src="logo.png" alt="" width="84" height="84" style="border-radius:22px"></div>' + (signup
+      ? '<div class="screen-head" style="text-align:center"><h1>Join Cute Affections</h1><p>Choose Client or CAF. CAFs self-select and receive the ♥ CAF badge; CAFs are not screened or vetted. Admins can read all messages for safety — see <a href="#/rules">Rules</a>.</p></div>'
+      : '<div class="screen-head" style="text-align:center"><h1>Welcome back</h1><p>Log in to your Friends, diary DMs and subscriptions.</p></div>') +
       '<form class="card form" id="auth-form">' +
       (signup
         ? '<label>Display name<input name="displayName" required placeholder="Your name or nickname"></label>' +
@@ -521,8 +526,8 @@
   }
   function viewMessages(seq) {
     if (!requireLogin()) return;
-    app.innerHTML = '<h1>Messages</h1>' +
-      '<p class="muted">Diary DMs unlock with an active subscription. Admins can read messages for safety (see <a href="#/rules">Rules</a>). Contact details are blocked.</p>' +
+    app.innerHTML = '<div class="screen-head"><h1>Messages</h1>' +
+      '<p>Diary DMs unlock with an active subscription. Admins can read messages for safety. Contact details are blocked.</p></div>' +
       '<div id="threads-body">' + wakingCard('your messages') + '</div>';
     reloadView = function () { viewMessages(seq); };
     loadApi('/api/messages').then(function (data) {
@@ -557,15 +562,15 @@
       (m.sender && (m.sender.id === me.id || m.sender.handle === me.handle));
   }
   function dmHtml(messages) {
-    if (!messages.length) return '<p class="muted">No messages yet — write your first diary entry.</p>';
+    if (!messages.length) return '<div class="chat-empty"><img src="logo.png" alt=""><p>No messages yet — write your first diary entry.</p></div>';
     return messages.map(function (m) {
       return '<div class="msg ' + (dmMine(m) ? 'mine' : '') + '"><div>' + esc(m.body) + '</div>' +
-        '<div class="muted">' + esc(fmtDate(m.createdAt || m.at)) + '</div></div>';
+        '<div class="msg-time">' + esc(fmtDate(m.createdAt || m.at)) + '</div></div>';
     }).join('');
   }
   function viewThread(seq, handle) {
     if (!requireLogin()) return;
-    app.innerHTML = '<div id="thread-body">' + wakingCard('your diary thread') + '</div>';
+    app.innerHTML = '<div id="thread-body" class="chat-screen"><div class="gate-screen">' + wakingCard('your diary thread') + '</div></div>';
     reloadView = function () { viewThread(seq, handle); };
     var lastSig = null;
     function load(first) {
@@ -585,16 +590,21 @@
         var existingForm = document.getElementById('dm-form');
         var draft = existingForm ? existingForm.querySelector('textarea').value : '';
         el.innerHTML =
-          '<h1>' + esc(other.displayName) + badge(other.role) + '</h1>' +
-          '<p class="muted">@' + esc(other.handle) + (other.replyWindows ? ' · replies ' + esc(other.replyWindows) : '') +
-          '. Admins can read this thread for safety. Phone numbers, emails, handles and links are blocked.</p>' +
+          '<div class="thread-head"><div class="chat-partner-top">' + avatar(other, 46) +
+          '<div class="chat-partner-name"><b>' + esc(other.displayName) + badge(other.role) + '</b>' +
+          '<span class="muted">@' + esc(other.handle) + (other.replyWindows ? ' · replies ' + esc(other.replyWindows) : '') + '</span></div>' +
+          '<a class="button ghost-link" href="#/messages">All</a></div>' +
+          '<p class="chat-safety">Diary DM — admins can read this thread for safety. Phone numbers, emails, handles and links are blocked.</p></div>' +
           (!active
-            ? '<div class="card"><b>🔒 Diary DM locked.</b><p>Private DMs open only with an active subscription' +
+            ? '<div class="gate-screen"><div class="card"><b>🔒 Diary DM locked.</b><p>Private DMs open only with an active subscription' +
               ((sub || data.subscriptionStatus) ? ' (yours is cancelled)' : '') + '.</p>' +
-              '<a class="button" href="' + profileHref(other.handle) + '">Go to profile to subscribe</a></div>'
-            : '<div id="dm-list">' + dmHtml(messages) + '</div>' +
-              '<form class="card form" id="dm-form"><textarea name="body" placeholder="Write your diary entry… contact details are blocked."></textarea>' +
-              '<p class="error status-line" data-form-error></p><button>Send</button></form>');
+              '<a class="button" href="' + profileHref(other.handle) + '">Go to profile to subscribe</a></div></div>'
+            : '<div class="chat-messages" id="dm-list">' + dmHtml(messages) + '</div>' +
+              '<form class="composer" id="dm-form"><p class="error status-line" data-form-error></p>' +
+              '<div class="composer-row"><textarea name="body" rows="1" placeholder="Write your diary entry…" aria-label="Diary message"></textarea>' +
+              '<button class="send-btn" aria-label="Send diary entry">➤</button></div></form>');
+        var dmList = document.getElementById('dm-list');
+        if (dmList) dmList.scrollTop = dmList.scrollHeight;
         var form = document.getElementById('dm-form');
         if (form) {
           if (draft) form.querySelector('textarea').value = draft;
@@ -611,9 +621,9 @@
       }).catch(function (e) {
         if (seq !== routeSeq || !first) return;
         if (e.status === 401) { location.hash = '#/login'; return; }
-        document.getElementById('thread-body').innerHTML = e.status === 404
+        document.getElementById('thread-body').innerHTML = '<div class="gate-screen">' + (e.status === 404
           ? '<div class="card"><h1>Not found</h1><p>No one here by that handle.</p></div>'
-          : errorCard(e.message);
+          : errorCard(e.message)) + '</div>';
       });
     }
     load(true);
@@ -624,7 +634,7 @@
   /* ---------- subscriptions ---------- */
   function viewSubscriptions(seq) {
     if (!requireLogin()) return;
-    app.innerHTML = '<h1>My subscriptions</h1><div id="subs-body">' + wakingCard('your subscriptions') + '</div>';
+    app.innerHTML = '<div class="screen-head"><h1>My subscriptions</h1><p>Cancel anytime — access and priority pairing continue to period end, and you can undo.</p></div><div id="subs-body">' + wakingCard('your subscriptions') + '</div>';
     reloadView = function () { viewSubscriptions(seq); };
     loadApi('/api/subscriptions').then(function (data) {
       if (seq !== routeSeq) return;
@@ -665,19 +675,20 @@
 
   /* ---------- random chat ---------- */
   function viewChat(seq) {
-    app.innerHTML = '<h1 style="font-size:32px">A kind conversation, right now</h1>' +
-      '<p class="muted">Providing platonic companionship across the globe. Connect without cheating.</p>' +
-      '<div id="chat-root"></div>';
+    app.innerHTML = '<div id="chat-root" class="chat-screen"></div>';
     reloadView = function () { viewChat(seq); };
     var root = document.getElementById('chat-root');
     var attested = false;
     try { attested = sessionStorage.getItem('ca_adult') === '1'; } catch (e) {}
     if (!me && !attested) {
-      root.innerHTML = '<div class="card form" style="max-width:520px">' +
-        '<label class="radio"><input type="checkbox" id="chat-adult"><span>I am 18 or older. I understand this is platonic friendship only — no romance, dating or therapy — and admins can read messages for safety.</span></label>' +
+      root.innerHTML = '<div class="gate-screen"><div style="text-align:center;margin:14px 0">' +
+        '<img src="logo.png" alt="" width="92" height="92" style="border-radius:24px">' +
+        '<h1 style="margin-top:14px">Providing platonic companionship across the globe</h1>' +
+        '<p class="muted">Connect without cheating.</p></div>' +
+        '<div class="start-card"><label class="consent"><input type="checkbox" id="chat-adult"><span>I am 18+. Platonic only; admins can read messages for safety.</span></label>' +
         '<p class="error status-line" id="chat-gate-error"></p>' +
-        '<button id="chat-gate-start" style="font-size:19px;padding:14px 22px">Start chatting — no signup needed</button>' +
-        '<p class="muted">You will be paired with a random person. Logged-in friends with a username are paired first; subscribers are paired with their Friend first.</p></div>';
+        '<button id="chat-gate-start" class="start-btn">Start chatting</button></div>' +
+        '<p class="home-links" style="color:var(--muted)"><a href="#/about">How it works</a></p></div>';
       document.getElementById('chat-gate-start').addEventListener('click', function () {
         if (!document.getElementById('chat-adult').checked) {
           document.getElementById('chat-gate-error').textContent = 'Please attest you are 18 or older first.';
@@ -693,8 +704,9 @@
 
   function startRandomChat(seq, root) {
     var st = null, renderedKey = '', lastMsgSig = '', failures = 0, stopped = false;
-    root.innerHTML = '<div class="card waking"><div class="spinner" aria-hidden="true"></div>' +
-      '<p><b>Connecting…</b></p><p class="muted" id="chat-connect-status">Finding a new friend for you. If our server was asleep, waking it can take up to a minute.</p></div>';
+    root.innerHTML = '<div class="waiting-screen"><div class="pulse-rings"><img class="waiting-logo" src="logo.png" alt=""></div>' +
+      '<h2>Connecting…</h2><p id="chat-connect-status">Finding a new friend for you. If our server was asleep, waking it can take up to a minute.</p>' +
+      '<span class="typing-dots" aria-hidden="true"><i></i><i></i><i></i></span></div>';
 
     function setNotice(text, isError) {
       var el = document.getElementById('chat-notice');
@@ -708,16 +720,17 @@
 
     function renderWaiting() {
       renderedKey = 'waiting'; lastMsgSig = '';
-      root.innerHTML = '<div class="card" style="text-align:center;padding:36px">' +
-        '<div class="pulse-dot"></div><h2>Finding a new friend for you…</h2>' +
-        '<p class="muted">You are <span id="chat-me-name"></span>. Please wait while we find someone kind to chat with. Subscribers are paired with their Friend first; then random visitors meet available logged-in friends.</p>' +
-        '<p class="muted">Platonic friendship only. Admins can read messages for safety. Phone numbers, emails, handles and links are blocked.</p>' +
+      root.innerHTML = '<div class="waiting-screen"><div class="pulse-rings"><img class="waiting-logo" src="logo.png" alt=""></div>' +
+        '<h2>Finding a new friend for you…</h2>' +
+        '<p>You are <b id="chat-me-name"></b>. Subscribers meet their Friend first; then random visitors meet available logged-in friends.</p>' +
+        '<p>Platonic friendship only. Admins can read messages for safety. Contact details are blocked.</p>' +
+        '<span class="typing-dots" aria-hidden="true"><i></i><i></i><i></i></span>' +
         '<p class="error status-line" id="chat-error"></p><p class="ok" id="chat-notice"></p>' +
-        '<button class="ghost" data-chat-action="leave">Stop waiting</button></div>';
+        '<button class="ghost" data-chat-action="leave" style="min-width:180px">Stop waiting</button></div>';
     }
     function partnerActions(p) {
       if (!p.handle) return '';
-      return '<button data-chat-action="tip">Tip my time</button>' +
+      return '<button class="tip-btn" data-chat-action="tip">Tip my time</button>' +
         (p.subscribed
           ? '<a class="button ghost-link" href="#/subscriptions">Subscribed ✓ Manage</a>'
           : '<button class="ghost" data-chat-action="subscribe">Subscribe' + (p.priceCents ? ' ' + money(p.priceCents) + '/mo' : '') + '</button>');
@@ -726,23 +739,24 @@
       renderedKey = 'chat:' + (st.chatId || '') + ':' + (p.handle || p.displayName);
       lastMsgSig = '';
       root.innerHTML =
-        '<div class="card chat-head"><div class="row" style="justify-content:space-between">' +
-        '<div><b style="font-size:20px">' + esc(p.displayName) + '</b>' + badge(p.role) +
-        (p.handle ? '<span class="muted"> @' + esc(p.handle) + '</span>' : '<span class="muted"> (random visitor)</span>') + '</div>' +
-        '<div class="row" id="chat-partner-actions">' + partnerActions(p) + '</div></div>' +
-        '<p class="muted" style="margin:6px 0 0">You are <span id="chat-me-name"></span>. Platonic friendship only — no romance, dating or therapy. Admins can read this chat for safety; contact details are blocked. In crisis call/text 988 (US).</p>' +
-        '<div class="row" style="margin-top:8px">' +
+        '<div class="chat-partner"><div class="chat-partner-top">' + avatar(p, 46) +
+        '<div class="chat-partner-name"><b>' + esc(p.displayName) + badge(p.role) + '</b>' +
+        '<span class="muted">' + (p.handle ? '@' + esc(p.handle) : 'Random visitor') + ' · you are <span id="chat-me-name"></span></span></div>' +
+        '<div class="chat-partner-actions" id="chat-partner-actions">' + partnerActions(p) + '</div></div>' +
+        '<p class="chat-safety">Platonic friendship only — no romance, dating or therapy. Admins can read this chat; contact details are blocked. In crisis call/text 988 (US).</p>' +
+        '<div class="chat-tools">' +
         '<button class="ghost" data-chat-action="report">Report</button>' +
         '<button class="ghost" data-chat-action="block">Block &amp; next</button>' +
-        (p.handle ? '<a href="' + profileHref(p.handle) + '">View profile</a>' : '') + '</div>' +
-        '<p class="ok" id="chat-notice"></p></div>' +
-        '<div class="card chat-box" id="chat-box"></div>' +
-        '<form class="card form" id="chat-form">' +
-        '<textarea name="body" maxlength="2000" rows="3" placeholder="Write a kind message… contact details are blocked."></textarea>' +
+        (p.handle ? '<a href="' + profileHref(p.handle) + '">View profile</a>' : '') +
+        '<span class="ok" id="chat-notice"></span></div></div>' +
+        '<div class="chat-messages" id="chat-box"></div>' +
+        '<form class="composer" id="chat-form">' +
         '<p class="error status-line" id="chat-error"></p>' +
-        '<div class="chat-actions"><button type="submit" class="send-btn">Send</button>' +
-        '<button type="button" class="next-btn" data-chat-action="next">Next person →</button></div>' +
-        '<button type="button" class="ghost" data-chat-action="leave">Leave chat</button></form>';
+        '<div class="composer-row"><textarea name="body" maxlength="2000" rows="1" placeholder="Write a kind message…" aria-label="Message"></textarea>' +
+        '<button type="submit" class="send-btn" aria-label="Send message">➤</button></div>' +
+        '<div class="chat-bottom-actions">' +
+        '<button type="button" class="next-btn" data-chat-action="next">Next person →</button>' +
+        '<button type="button" class="ghost leave-btn" data-chat-action="leave">Leave</button></div></form>';
       document.getElementById('chat-form').addEventListener('submit', function (e) {
         e.preventDefault();
         var ta = e.target.querySelector('textarea');
@@ -773,10 +787,10 @@
             box.innerHTML = msgs.length
               ? msgs.map(function (m) {
                   return '<div class="msg ' + (m.mine ? 'mine' : '') + '">' + esc(m.body) +
-                    '<div class="muted" style="font-size:12px">' + esc(fmtTime(m.at || m.createdAt)) + '</div></div>';
+                    '<div class="msg-time">' + esc(fmtTime(m.at || m.createdAt)) + '</div></div>';
                 }).join('')
-              : '<p class="muted">Say hello — ask how they are, really. Kind words soothe and comfort.</p>';
-            if (nearBottom) box.scrollTop = box.scrollHeight;
+              : '<div class="chat-empty"><img src="logo.png" alt=""><p><b>You are connected.</b><br>Say hello — ask how they are, really. Kind words soothe and comfort.</p></div>';
+            box.scrollTop = box.scrollHeight;
           }
         }
       }
@@ -795,7 +809,7 @@
         if (seq !== routeSeq || stopped) return;
         if (e.status === 403) {
           stopped = true;
-          root.innerHTML = '<div class="card"><p class="error">' + esc(e.message) + '</p><a class="button" href="#/">Back home</a></div>';
+          root.innerHTML = '<div class="gate-screen"><div class="card"><p class="error">' + esc(e.message) + '</p><a class="button" href="#/">Back home</a></div></div>';
           return;
         }
         failures++;
@@ -836,8 +850,8 @@
       }
     }).then(applyState).catch(function (e) {
       if (seq !== routeSeq) return;
-      root.innerHTML = '<div class="card"><p class="error">' + esc(e.message) + '</p>' +
-        '<button data-action="retry-view">Try again</button></div>';
+      root.innerHTML = '<div class="gate-screen"><div class="card"><p class="error">' + esc(e.message) + '</p>' +
+        '<button data-action="retry-view">Try again</button></div></div>';
     });
     var timer = setInterval(poll, 1500);
     onCleanup(function () { stopped = true; clearInterval(timer); closeTipModal(); });
@@ -925,7 +939,7 @@
   }
   function viewAdmin(seq) {
     if (!requireLogin()) return;
-    app.innerHTML = '<h1>Admin dashboard</h1><div id="admin-body">' + wakingCard('the admin dashboard') + '</div>';
+    app.innerHTML = '<div class="screen-head"><h1>Admin</h1><p>All messages, flags, users and subscriptions.</p></div><div id="admin-body">' + wakingCard('the admin dashboard') + '</div>';
     reloadView = function () { viewAdmin(seq); };
     var gate = meLoaded ? Promise.resolve(me) : fetchMe();
     gate.then(function () {
@@ -948,7 +962,7 @@
         var active = subs.filter(function (s) { return s.status === 'ACTIVE'; });
         var gross = active.reduce(function (a, s) { return a + (s.priceCents || 0); }, 0);
         var cut = active.reduce(function (a, s) { return a + (s.platformCutCents || 0); }, 0);
-        var html = '<div class="grid">' +
+        var html = '<div class="stat-grid">' +
           '<div class="card"><b>' + users.length + '</b><p class="muted">users (' + users.filter(function (u) { return u.role === 'CAF'; }).length + ' CAFs)</p></div>' +
           '<div class="card"><b>' + active.length + '</b><p class="muted">active subscriptions</p></div>' +
           '<div class="card"><b>' + money(gross) + '/mo</b><p class="muted">gross subscription value</p></div>' +
@@ -1025,6 +1039,21 @@
 
   /* ---------- policy pages (copy from the src policy pages) ---------- */
   var PAGES = {
+    about: '<div class="screen-head"><h1>How it works</h1><p>Everything, in one place.</p></div>' +
+      '<img class="cover-small" src="cover.jpg" alt="A quiet morning diary and coffee moment">' +
+      '<div class="card"><h3 style="margin-top:0">Start with a conversation</h3>' +
+      '<p>Tap <b>Start chatting</b> — no signup needed. You are paired with a random person for kind, platonic companionship: affectionate words that soothe and comfort, surprise check-ins and jokes, and someone who asks how you are, really.</p>' +
+      '<p><b>Pairing order:</b> subscribers are paired with their Friend first when they come online; random visitors meet an available logged-in friend next (♥ CAF badge first); two random visitors may be paired; if everyone is busy, you wait briefly while we find a new friend. Tap <b>Next person</b> anytime.</p>' +
+      '<p><b>Tip &amp; subscribe:</b> beside a logged-in username in chat, <b>Tip my time</b> sends them a tip and <b>Subscribe</b> unlocks their private diary DM plus priority pairing. Cancel anytime — access continues to the end of the paid period and cancelling can be undone.</p></div>' +
+      '<div class="card"><h3 style="margin-top:0">The boundaries</h3>' +
+      '<p>Platonic friendship only — no romance, flirting, dating, sexual content, meetings, or therapy. For married &amp; committed people who intend to stay faithful. Connect without cheating.</p>' +
+      '<p>Admins can read all messages for safety. Phone numbers (digits or spelled out), emails, handles and links are blocked. CAFs are self-registered and are <b>not screened or vetted</b>.</p>' +
+      '<p>In crisis call/text <b>988</b> (US) or emergency services.</p>' +
+      '<p>You have only one life to live, and you deserve to live it happily.</p></div>' +
+      '<div class="card"><h3 style="margin-top:0">Menu</h3><nav class="menu-list">' +
+      '<a href="#/cafs">♥ Find a CAF</a><a href="#/feed">Feed</a><a href="#/messages">Messages</a>' +
+      '<a href="#/subscriptions">My subscriptions</a><a href="#/rules">Rules</a><a href="#/terms">Terms</a>' +
+      '<a href="#/privacy">Privacy</a><a href="#/refund">Refunds &amp; cancellation</a></nav></div>',
     rules: '<h1>Rules — Connect without cheating</h1><div class="card">' +
       '<p><b>Platonic friendship only.</b> No romance, flirting, dating, sexual content, photos for attraction, meetings, or contact outside Cute Affections.</p>' +
       '<p><b>Not therapy.</b> CAFs are friends, not therapists, counsellors or medical professionals. No diagnosis or treatment. In crisis, call/text <b>988</b> (US) or emergency services.</p>' +
@@ -1119,6 +1148,7 @@
     '/messages': 'Messages | Cute Affections',
     '/subscriptions': 'My subscriptions | Cute Affections',
     '/admin': 'Admin | Cute Affections',
+    '/about': 'How it works | Cute Affections',
     '/rules': 'Rules | Cute Affections',
     '/terms': 'Terms | Cute Affections',
     '/privacy': 'Privacy | Cute Affections',
@@ -1135,7 +1165,18 @@
     if (path.length > 1) path = path.replace(/\/+$/, '');
     var seg = path.split('/').filter(Boolean).map(decodeURIComponent);
     document.title = TITLES[path] || (seg[0] === 'u' && seg[1] ? '@' + seg[1] + ' | Cute Affections' : 'Cute Affections');
-    window.scrollTo(0, 0);
+    document.body.setAttribute('data-route', path);
+    var tabFor = (path === '/' || path === '/chat') ? 'chat'
+      : path === '/cafs' ? 'cafs'
+      : path === '/feed' ? 'feed'
+      : path === '/subscriptions' ? 'subs'
+      : (path === '/login' || path === '/signup' || seg[0] === 'u' || seg[0] === 'messages' || path === '/admin') ? 'profile' : '';
+    document.querySelectorAll('.tabbar a').forEach(function (a) {
+      var on = a.getAttribute('data-tab') === tabFor;
+      a.classList.toggle('active', on);
+      if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    });
+    app.scrollTop = 0;
 
     if (path === '/') viewHome(seq);
     else if (path === '/chat') viewChat(seq);
@@ -1148,7 +1189,12 @@
     else if (seg[0] === 'messages' && seg[1]) viewThread(seq, seg[1]);
     else if (path === '/subscriptions') viewSubscriptions(seq);
     else if (path === '/admin') viewAdmin(seq);
-    else if (PAGES[seg[0]] && seg.length === 1) { app.innerHTML = PAGES[seg[0]]; reloadView = route; }
+    else if (PAGES[seg[0]] && seg.length === 1) {
+      app.innerHTML = PAGES[seg[0]] +
+        '<nav class="policy-links"><a href="#/rules">Rules</a><a href="#/terms">Terms</a><a href="#/privacy">Privacy</a><a href="#/refund">Refunds</a></nav>' +
+        '<p class="fineprint" style="color:var(--muted)">Connect without cheating. You have only one life to live, and you deserve to live it happily.</p>';
+      reloadView = route;
+    }
     else {
       app.innerHTML = '<div class="card"><h1>Not found</h1><p>That page does not exist. <a href="#/">Go home</a> or <a href="#/chat">start a kind conversation</a>.</p></div>';
       reloadView = route;

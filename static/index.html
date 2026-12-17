@@ -2,80 +2,75 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Cute Affections — Providing platonic companionship across the globe</title>
 <meta name="description" content="Providing platonic companionship across the globe. Start a kind random conversation without signing up, or subscribe to a Cute Affection Friend. Connect without cheating.">
 <meta name="robots" content="index,follow">
 <meta name="theme-color" content="#0b1533">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="canonical" href="/">
-<link rel="icon" href="cover.jpg">
-<link rel="apple-touch-icon" href="cover.jpg">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Cute Affections">
 <meta property="og:title" content="Cute Affections — Connect without cheating">
-<meta property="og:description" content="Platonic diary companionship for faithful spouses. Surprise check-ins and jokes, private diary DMs, real people.">
-<meta property="og:image" content="cover.jpg">
+<meta property="og:description" content="Platonic companionship for faithful spouses. Surprise check-ins and jokes, kind conversation, real people.">
+<meta property="og:image" content="logo-full.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Cute Affections — Connect without cheating">
-<meta name="twitter:description" content="Platonic diary companionship for faithful spouses.">
-<meta name="twitter:image" content="cover.jpg">
+<meta name="twitter:description" content="Platonic companionship for faithful spouses.">
+<meta name="twitter:image" content="logo-full.jpg">
+<link rel="preconnect" href="https://cute-affections-api.onrender.com">
 <link rel="stylesheet" href="style.css">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"WebSite","name":"Cute Affections","description":"Connect without cheating. Platonic diary companionship for married and committed people."}
+{"@context":"https://schema.org","@type":"WebApplication","name":"Cute Affections","applicationCategory":"SocialNetworkingApplication","description":"Connect without cheating. Platonic companionship for married and committed people."}
 </script>
 </head>
-<body>
-<header><nav class="nav" aria-label="Main">
-  <a class="logo" href="#/">♥ Cute Affections</a>
-  <a href="#/chat">Random chat</a><a href="#/feed">Feed</a><a href="#/cafs">Find a CAF</a><a href="#/rules">Rules</a>
-  <span class="spacer"></span>
-  <span id="nav-auth" class="row"><a href="#/login">Log in</a><a class="button" href="#/signup">Sign up</a></span>
-</nav></header>
+<body data-route="/">
+<div class="app-shell">
+  <header class="topbar">
+    <a class="brand" href="#/" aria-label="Cute Affections home">
+      <img src="logo.png" alt="" width="40" height="40">
+      <span><b>Cute</b> Affections</span>
+    </a>
+    <span class="spacer"></span>
+    <a class="menu-btn" href="#/about" aria-label="Menu — how it works, rules and policies">☰</a>
+    <span id="nav-auth" class="top-actions"></span>
+  </header>
 
-<main id="app">
-  <!-- Landing is static HTML: it paints instantly, before any API call.
-       app.js caches this markup and re-renders it for the #/ route,
-       then fills #caf-grid asynchronously. -->
-  <section class="hero"><div>
-    <p class="muted">Connect without cheating · for married &amp; committed people who intend to stay faithful</p>
-    <h1>Providing platonic companionship across the globe</h1>
-    <p>Start with a conversation, not a signup. We pair you with a random person for kind, platonic companionship — affectionate words that soothe and comfort, surprise check-ins and jokes, and someone who asks how you are, really.</p>
-    <div class="card form" style="max-width:520px">
-      <label class="radio"><input type="checkbox" id="start-adult">
-        <span>I am 18 or older. I understand this is platonic friendship only — no romance, dating or therapy — and admins can read messages for safety.</span></label>
-      <p class="error status-line" id="start-error" role="alert"></p>
-      <button id="start-chat" style="font-size:19px;padding:14px 22px">Start chatting — no signup needed</button>
-      <p class="muted" id="start-status">You will be paired with a random person. Logged-in friends with a username are paired first; subscribers are paired with their Friend first.</p>
-    </div>
-    <p class="muted">Prefer a known Friend? <a href="#/cafs">Browse CAFs</a> · <a href="#/feed">See public posts</a> · <a href="#/signup">Create an account</a> to get a username, profile and subscribers of your own.</p>
-  </div><img src="cover.jpg" alt="A quiet morning diary and coffee moment" width="640" height="640"></section>
+  <main id="app" class="screen" tabindex="-1">
+    <!-- Home is static HTML: paints instantly, before any API call.
+         app.js caches this markup for the #/ route. -->
+    <section class="home-screen">
+      <img class="home-logo" src="logo.png" alt="Cute Affections logo" width="104" height="104">
+      <h1>Providing platonic companionship across the globe</h1>
+      <p class="home-sub">Connect without cheating.</p>
 
-  <h2>How pairing works</h2>
-  <div class="grid">
-    <div class="card"><b>Subscribers first</b><p>If you subscribe to a Friend, coming online pairs you with them first when they are available.</p></div>
-    <div class="card"><b>Random meets a username</b><p>Visitors are paired with an available logged-in friend first — Cute Affection Friends (♥ CAF) ahead of others.</p></div>
-    <div class="card"><b>Everyone busy?</b><p>Two random visitors may be paired, or you wait briefly while we find a new friend for you. Tap <b>Next person</b> anytime.</p></div>
-  </div>
+      <div class="start-card">
+        <label class="consent">
+          <input type="checkbox" id="start-adult">
+          <span>I am 18+. Platonic only; admins can read messages for safety.</span>
+        </label>
+        <p class="error status-line" id="start-error" role="alert"></p>
+        <button id="start-chat" class="start-btn">Start chatting</button>
+        <p class="pairing-status" id="start-status" aria-live="polite"></p>
+      </div>
+      <p class="home-links"><a href="#/login">Log in</a> · <a href="#/signup">Sign up</a> · <a href="#/about">How it works</a></p>
+      <noscript><p class="card">Chat needs JavaScript. Platonic only, 18+. In crisis call/text 988 (US).</p></noscript>
+    </section>
+  </main>
 
-  <h2>Meet some Cute Affection Friends</h2>
-  <div id="caf-grid" class="grid" aria-live="polite">
-    <div class="card waking" style="grid-column:1/-1">
-      <div class="spinner" aria-hidden="true"></div>
-      <p><b>Waking up our little server…</b></p>
-      <p class="muted">Our chat server naps when nobody is around, so the first load can take up to a minute. This page is already here — Friend cards will appear in a moment.</p>
-    </div>
-    <div class="skeleton" aria-hidden="true"></div>
-    <div class="skeleton" aria-hidden="true"></div>
-    <div class="skeleton" aria-hidden="true"></div>
-  </div>
-  <p class="muted">Platonic friendship only. No romance, flirting, dating, sexual content, meetings, or therapy. Admins can read messages for safety; contact details are blocked. CAFs are self-registered, not screened or vetted.</p>
-  <noscript><p class="card">Cute Affections chat needs JavaScript enabled. The rules still apply: platonic friendship only, 18+, admins can read messages for safety. In crisis call/text 988 (US).</p></noscript>
-</main>
-
-<footer>Connect without cheating. You have only one life to live, and you deserve to live it happily.<br>
-  <a href="#/rules">Rules</a> · <a href="#/terms">Terms</a> · <a href="#/privacy">Privacy</a> · <a href="#/refund">Refunds</a><br>
-  Platonic friendship only — not dating, romance, or therapy. In crisis call/text 988 (US) or emergency services.</footer>
-
+  <nav class="tabbar" aria-label="Main">
+    <a href="#/" data-tab="chat"><span class="tab-ico" aria-hidden="true">♥</span><span>Chat</span></a>
+    <a href="#/cafs" data-tab="cafs"><span class="tab-ico" aria-hidden="true">◎</span><span>Find CAF</span></a>
+    <a href="#/feed" data-tab="feed"><span class="tab-ico" aria-hidden="true">▤</span><span>Feed</span></a>
+    <a href="#/subscriptions" data-tab="subs"><span class="tab-ico" aria-hidden="true">★</span><span>Subs</span></a>
+    <a href="#/login" data-tab="profile" id="tab-profile"><span class="tab-ico" aria-hidden="true">◉</span><span id="tab-profile-label">Profile</span></a>
+  </nav>
+</div>
 <script src="config.js"></script>
 <script src="app.js"></script>
 </body>
