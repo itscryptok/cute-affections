@@ -343,3 +343,10 @@ th{color:var(--navy);background:var(--lav2)}
   .brand span{display:none}
   .top-actions a[href="#/login"]{display:none}
 }
+
+/* approved overlapping-circles logo */
+.brand-mark{height:34px;width:auto}
+.home-logo{width:min(240px,68vw);height:auto;border-radius:0;box-shadow:none}
+.waiting-logo,.chat-empty img{border-radius:18px}
+@media(min-width:900px){.home-logo{width:264px;height:auto}}
+.brand img.brand-mark{width:auto;height:34px;border-radius:0;box-shadow:none}
