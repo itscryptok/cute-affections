@@ -51,6 +51,11 @@
   }
   function avatar(user, size) {
     size = size || 44;
+    var data = user && user.avatarData;
+    if (typeof data === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(data)) {
+      return '<img class="avatar avatar-img" src="' + data + '" alt="" width="' + size + '" height="' + size +
+        '" style="width:' + size + 'px;height:' + size + 'px">';
+    }
     var initials = String((user && (user.displayName || user.handle)) || '?').slice(0, 2).toUpperCase();
     return '<span class="avatar" style="width:' + size + 'px;height:' + size + 'px;font-size:' + Math.round(size * 0.36) + 'px" aria-hidden="true">' + esc(initials) + '</span>';
   }
@@ -678,6 +683,241 @@
     if (typeof v === 'number') return v;
     return null;
   }
+  /* ---------- onboarding checklist + edit profile (Batch 3) ---------- */
+  function timezoneOptions(current) {
+    var zones = null;
+    try { zones = Intl.supportedValuesOf('timeZone'); } catch (e) { zones = null; }
+    if (!zones || !zones.length) {
+      zones = ['America/New_York', 'America/Chicago', 'America/Denver', 'America/Phoenix', 'America/Los_Angeles',
+        'America/Anchorage', 'Pacific/Honolulu', 'America/Toronto', 'America/Mexico_City', 'America/Sao_Paulo',
+        'Europe/London', 'Europe/Paris', 'Europe/Berlin', 'Africa/Lagos', 'Africa/Nairobi', 'Africa/Johannesburg',
+        'Asia/Dubai', 'Asia/Karachi', 'Asia/Kolkata', 'Asia/Dhaka', 'Asia/Singapore', 'Asia/Manila',
+        'Asia/Tokyo', 'Australia/Sydney', 'Pacific/Auckland', 'UTC'];
+    }
+    if (current && zones.indexOf(current) < 0) zones = [current].concat(zones);
+    return zones.map(function (z) {
+      return '<option value="' + esc(z) + '"' + (z === current ? ' selected' : '') + '>' + esc(z.replace(/_/g, ' ')) + '</option>';
+    }).join('');
+  }
+  function checklistCard(self) {
+    var ob = self && self.onboarding;
+    if (!ob) return '';
+    var isCaf = ob.role === 'CAF';
+    var title = isCaf ? 'CAF onboarding' : 'Getting started';
+    var items = ob.items.map(function (it) {
+      var mark = it.done ? '✓' : (it.placeholder ? '◷' : '○');
+      var extra = '';
+      if (it.key === 'attestation' && !it.done) {
+        extra = '<div class="attest-box">' +
+          '<label class="radio"><input type="checkbox" id="attest-check"><span>I attest: my companionship here is <b>platonic only</b>; I will never share contact details or move chats off cuteyea; I understand <b>admins can read all messages</b> for safety; and if someone is in crisis I will point them to <b>988 / local emergency</b> help, not counsel them myself.</span></label>' +
+          '<p class="error status-line" data-attest-error></p>' +
+          '<button type="button" id="attest-btn">I attest</button></div>';
+      } else if (!it.done && !it.placeholder && it.key !== 'email') {
+        extra = ' <button type="button" class="ghost small-btn" data-action="scroll-to-edit">Edit profile ↓</button>';
+      }
+      return '<li class="check-item' + (it.done ? ' done' : '') + (it.placeholder ? ' placeholder' : '') + '">' +
+        '<span class="check-mark" aria-hidden="true">' + mark + '</span><span>' + esc(it.label) +
+        (it.detail ? '<span class="muted check-detail">' + esc(it.detail) + '</span>' : '') + extra + '</span></li>';
+    }).join('');
+    var footer = '';
+    if (isCaf && ob.complete) {
+      var avail = presence && presence.available;
+      footer = '<div class="checklist-ready"><p class="ok"><b>You are ready.</b> Go available so friends can be paired with you in random chat.</p>' +
+        '<button type="button" id="go-available-btn"' + (avail ? ' disabled' : '') + '>' +
+        (avail ? '● You are available' : 'Go available') + '</button>' +
+        '<p class="error status-line" data-available-error></p></div>';
+    } else if (!isCaf && ob.complete) {
+      footer = '<p class="ok"><b>All set ✓</b> — your profile is complete and your email is verified.</p>';
+    }
+    return '<section class="card checklist" id="onboarding-checklist" aria-label="' + title + ' checklist">' +
+      '<div class="row"><h3 style="margin:0">' + title + '</h3><span class="spacer"></span>' +
+      '<b class="checklist-pct">' + ob.percent + '%</b></div>' +
+      '<div class="progress-track" role="progressbar" aria-valuenow="' + ob.percent + '" aria-valuemin="0" aria-valuemax="100">' +
+      '<div class="progress-fill" style="width:' + ob.percent + '%"></div></div>' +
+      '<p class="muted">' + ob.doneCount + ' of ' + ob.total + ' steps done' +
+      (isCaf ? ' (Whop KYC comes later and does not count yet)' : '') + '</p>' +
+      '<ul class="check-list">' + items + '</ul>' + footer + '</section>';
+  }
+  function editProfileForm(u, self) {
+    var isCaf = u.role === 'CAF';
+    var avatarStatus = (self && self.avatarStatus) || 'NONE';
+    var avatarNote = avatarStatus === 'PENDING_REVIEW'
+      ? '<p class="muted field-note">Your current photo is visible and awaiting admin review.</p>'
+      : avatarStatus === 'APPROVED'
+        ? '<p class="muted field-note">Your current photo was approved by an admin.</p>'
+        : avatarStatus === 'REMOVED'
+          ? '<p class="muted field-note">A previous photo was removed by an admin. You may upload a different one.</p>' : '';
+    return '<form class="card form" id="edit-profile-form"><h3 style="margin-top:0">Edit profile</h3>' +
+      '<div class="edit-avatar-row"><span id="avatar-preview">' + avatar(u, 72) + '</span><div>' +
+      '<label>Profile photo<input type="file" id="avatar-file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"></label>' +
+      '<p class="muted field-note">JPG, PNG or WebP, max 2MB. We resize it and strip photo metadata (EXIF). ' +
+      'Your photo shows right away and is flagged for admin review — an admin can remove it.</p>' + avatarNote +
+      (u.avatarData ? '<button type="button" class="ghost" id="avatar-remove-btn">Remove photo</button>' : '') +
+      '<p class="error status-line" data-avatar-error></p></div></div>' +
+      '<label>Display name<input name="displayName" maxlength="60" required value="' + esc(u.displayName || '') + '"></label>' +
+      '<label>Bio<textarea name="bio" maxlength="500" rows="3" placeholder="Warm, platonic companionship… (no contact details)">' + esc(u.bio || '') + '</textarea></label>' +
+      '<label>Timezone<select name="timezone">' + timezoneOptions(u.timezone || 'America/Chicago') + '</select></label>' +
+      '<label>Language(s)<input name="languages" maxlength="120" required value="' + esc(u.languages || '') + '" placeholder="English, Spanish"></label>' +
+      '<label>Style tags<input name="styleTags" maxlength="160" value="' + esc(u.styleTags || '') + '" placeholder="warm, encouraging, funny"></label>' +
+      '<label>Availability<select name="availability">' +
+      ['Open', 'Limited', 'Waitlist'].map(function (a) {
+        return '<option' + (u.availability === a ? ' selected' : '') + '>' + a + '</option>';
+      }).join('') + '</select></label>' +
+      '<label>Reply windows<input name="replyWindows" maxlength="120" required value="' + esc(u.replyWindows || '') + '" placeholder="12:00 PM &amp; 8:00 PM Central"></label>' +
+      (isCaf
+        ? '<label>Capacity (max subscribers)<input name="capacity" type="number" min="1" max="200" step="1" value="' + esc(u.capacity || 20) + '"></label>' +
+          '<fieldset><legend>Preferred suggested subscription (optional — your access is always free)</legend>' +
+          '<p class="muted field-note">Pick a preferred tier to suggest to friends while chatting, or none — you can always suggest a different tier in chat.</p>' +
+          '<div class="price-options">' +
+          [1000, 2000, 3000, 4000].map(function (t) {
+            return '<label class="price-option"><input type="radio" name="priceCents" value="' + t + '"' + (u.priceCents === t ? ' checked' : '') + '><span>' + money(t) + '<small>/month</small></span></label>';
+          }).join('') +
+          '<label class="price-option"><input type="radio" name="priceCents" value=""' + (!u.priceCents ? ' checked' : '') + '><span>None<small>suggest in chat</small></span></label>' +
+          '</div></fieldset>'
+        : '') +
+      '<p class="error status-line" data-edit-error role="alert"></p>' +
+      '<p class="ok status-line" data-edit-ok aria-live="polite"></p>' +
+      '<button id="edit-save-btn">Save profile</button></form>';
+  }
+  // Client-side avatar resize/compress: max 512px JPEG (strips EXIF too).
+  // Server re-validates type/size and re-encodes — this is UX, not trust.
+  function processAvatarFile(file) {
+    return new Promise(function (resolve, reject) {
+      var okTypes = ['image/jpeg', 'image/png', 'image/webp'];
+      var okExt = /\.(jpe?g|png|webp)$/i.test(file.name || '');
+      if (okTypes.indexOf(file.type) < 0 && !okExt) {
+        reject(new Error('Avatar must be a JPG, PNG or WebP image.')); return;
+      }
+      if (file.size > 2 * 1024 * 1024) {
+        reject(new Error('Avatar image is too large — max 2MB. Please choose a smaller image.')); return;
+      }
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () {
+        try {
+          var scale = Math.min(1, 512 / Math.max(img.naturalWidth, img.naturalHeight));
+          var w = Math.max(1, Math.round(img.naturalWidth * scale));
+          var h = Math.max(1, Math.round(img.naturalHeight * scale));
+          var canvas = document.createElement('canvas');
+          canvas.width = w; canvas.height = h;
+          var ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          URL.revokeObjectURL(url);
+          resolve(canvas.toDataURL('image/jpeg', 0.85));
+        } catch (e) { URL.revokeObjectURL(url); reject(new Error('That image could not be read. Please try another JPG, PNG or WebP.')); }
+      };
+      img.onerror = function () {
+        URL.revokeObjectURL(url);
+        reject(new Error('That image could not be read. Please try another JPG, PNG or WebP.'));
+      };
+      img.src = url;
+    });
+  }
+  function wireProfileSelf(seq, handle) {
+    var attestBtn = document.getElementById('attest-btn');
+    if (attestBtn) attestBtn.addEventListener('click', function () {
+      var check = document.getElementById('attest-check');
+      var errEl = document.querySelector('[data-attest-error]');
+      if (!check || !check.checked) { if (errEl) errEl.textContent = 'Please tick the attestation box first.'; return; }
+      attestBtn.disabled = true;
+      api('/api/profile', { method: 'PATCH', body: { conductAttestation: true }, timeout: 75000 }).then(function (d) {
+        if (d && d.user) setMe(d.user);
+        viewProfile(seq, handle);
+      }).catch(function (err) {
+        attestBtn.disabled = false;
+        if (errEl) errEl.textContent = err.message;
+      });
+    });
+    var goBtn = document.getElementById('go-available-btn');
+    if (goBtn) goBtn.addEventListener('click', function () {
+      goBtn.disabled = true; goBtn.textContent = 'Going available…';
+      post('/api/presence', { available: true }, { timeout: 75000 }).then(function (d) {
+        presence = Object.assign({}, presence || {}, d, { available: true });
+        renderPresence();
+        goBtn.textContent = '● You are available';
+      }).catch(function (err) {
+        goBtn.disabled = false; goBtn.textContent = 'Go available';
+        var e2 = document.querySelector('[data-available-error]');
+        if (e2) e2.textContent = err.message;
+      });
+    });
+    var form = document.getElementById('edit-profile-form');
+    if (!form) return;
+    var pendingAvatar = null;
+    var removeAvatar = false;
+    var fileInput = document.getElementById('avatar-file');
+    var avatarErr = form.querySelector('[data-avatar-error]');
+    if (fileInput) fileInput.addEventListener('change', function () {
+      var file = fileInput.files && fileInput.files[0];
+      if (!file) return;
+      avatarErr.textContent = '';
+      processAvatarFile(file).then(function (dataUrl) {
+        pendingAvatar = dataUrl; removeAvatar = false;
+        document.getElementById('avatar-preview').innerHTML =
+          '<img class="avatar avatar-img" src="' + dataUrl + '" alt="" width="72" height="72" style="width:72px;height:72px">';
+      }).catch(function (err) {
+        pendingAvatar = null; fileInput.value = '';
+        avatarErr.textContent = err.message;
+      });
+    });
+    form.addEventListener('input', function () {
+      var e1 = form.querySelector('[data-edit-error]');
+      if (e1 && e1.textContent) e1.textContent = '';
+    });
+    var removeBtn = document.getElementById('avatar-remove-btn');
+    if (removeBtn) removeBtn.addEventListener('click', function () {
+      removeAvatar = true; pendingAvatar = null;
+      if (fileInput) fileInput.value = '';
+      document.getElementById('avatar-preview').innerHTML = avatar({ displayName: me && me.displayName, handle: handle }, 72);
+      avatarErr.textContent = '';
+    });
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var f = new FormData(form);
+      var errEl = form.querySelector('[data-edit-error]');
+      var okEl = form.querySelector('[data-edit-ok]');
+      var btn = document.getElementById('edit-save-btn');
+      errEl.textContent = ''; okEl.textContent = '';
+      var body = {
+        displayName: String(f.get('displayName') || '').trim(),
+        bio: String(f.get('bio') || '').trim(),
+        timezone: String(f.get('timezone') || ''),
+        languages: String(f.get('languages') || '').trim(),
+        styleTags: String(f.get('styleTags') || '').trim(),
+        availability: String(f.get('availability') || 'Open'),
+        replyWindows: String(f.get('replyWindows') || '').trim()
+      };
+      if (f.get('capacity') != null) body.capacity = Number(f.get('capacity'));
+      if (f.get('priceCents') != null) body.priceCents = f.get('priceCents') === '' ? null : Number(f.get('priceCents'));
+      // Contact filter mirror: offending field is deleted, save blocked.
+      var textFields = ['displayName', 'bio', 'languages', 'styleTags', 'replyWindows'];
+      for (var i = 0; i < textFields.length; i++) {
+        if (checkContactClient(body[textFields[i]])) {
+          var input = form.querySelector('[name="' + textFields[i] + '"]');
+          if (input) input.value = '';
+          errEl.textContent = DELETED_NOTICE;
+          return;
+        }
+      }
+      if (pendingAvatar) body.avatarDataUrl = pendingAvatar;
+      else if (removeAvatar) body.avatarRemove = true;
+      btn.disabled = true; btn.textContent = 'Saving…';
+      api('/api/profile', { method: 'PATCH', body: body, timeout: 75000 }).then(function (d) {
+        if (d && d.user) setMe(d.user);
+        okEl.textContent = 'Saved ✓ — your profile and the directory now show these details.';
+        btn.textContent = 'Saved ✓';
+        setTimeout(function () { if (seq === routeSeq) viewProfile(seq, handle); }, 800);
+      }).catch(function (err) {
+        btn.disabled = false; btn.textContent = 'Save profile';
+        if (err.status === 422 && err.data && err.data.field) {
+          var bad = form.querySelector('[name="' + err.data.field + '"]');
+          if (bad) bad.value = '';
+        }
+        errEl.textContent = err.message;
+      });
+    });
+  }
   function viewProfile(seq, handle) {
     app.innerHTML = '<div id="profile-body">' + wakingCard('@' + handle) + '</div>';
     reloadView = function () { viewProfile(seq, handle); };
@@ -694,6 +934,7 @@
       var subActive = data.subscribed === true || (sub && sub.status === 'ACTIVE');
       var subs = cafSubCount(u);
       var isSelf = me && me.handle === u.handle;
+      var self = (data && data.self) || (isSelf ? me : null);
       var subBox = '';
       if (u.role === 'CAF' && !isSelf) {
         if (!me) subBox = '<div style="margin-top:14px"><a class="button" href="#/login">' + (u.priceCents ? 'Log in to subscribe — ' + money(u.priceCents) + '/month suggested by ' + esc(u.displayName) : 'Log in and chat free — ask ' + esc(u.displayName) + ' to suggest a subscription') + '</a></div>';
@@ -715,10 +956,12 @@
         (followers != null ? ' · ' + followers + ' followers' : '') +
         (followingCount != null ? ' · ' + followingCount + ' following' : '') + '</div></div></div>' +
         '<p>' + esc(u.bio || '') + '</p>' +
+        '<p class="muted">' + esc(u.timezone || '') + ' · ' + esc(u.languages || '') +
+        (u.styleTags ? ' · ' + esc(u.styleTags) : '') +
         (u.role === 'CAF'
-          ? '<p class="muted">' + esc(u.timezone || '') + ' · ' + esc(u.languages || '') + ' · ' + esc(u.styleTags || '') +
-            '<br>Reply windows: ' + esc(u.replyWindows || '') + ' · ' + esc(u.availability || '') +
-            (subs != null && u.capacity ? ' · ' + subs + '/' + u.capacity + ' subscribers' : '') + '</p>' : '') +
+          ? '<br>Reply windows: ' + esc(u.replyWindows || '') + ' · ' + esc(u.availability || '') +
+            (subs != null && u.capacity ? ' · ' + subs + '/' + u.capacity + ' subscribers' : '')
+          : '') + '</p>' +
         (me && !isSelf ? '<div class="row">' + followBtn(u.handle, following) + reportBlock(u.handle) + '</div>' : '') +
         subBox + '</div>' +
         (isSelf
@@ -726,30 +969,11 @@
             '<span class="muted">Usernames you have chatted with in the past, stacked most recent first.</span>' +
             '<span aria-hidden="true">›</span></a>'
           : '') +
-        (isSelf && u.role === 'CAF'
-          ? '<form class="card form" id="price-form"><h3 style="margin-top:0">Your preferred suggested subscription (optional)</h3>' +
-            '<p class="muted">Your access is always free and no amount is required. Pick a preferred tier to suggest to friends while chatting, or none — you can always suggest a different tier in chat.</p>' +
-            '<fieldset><legend>Preferred suggestion — pick one</legend><div class="price-options">' +
-            [1000,2000,3000,4000].map(function (t) { return '<label class="price-option"><input type="radio" name="priceCents" value="' + t + '"' + (u.priceCents === t ? ' checked' : '') + '><span>' + money(t) + '<small>/month</small></span></label>'; }).join('') +
-            '<label class="price-option"><input type="radio" name="priceCents" value=""' + (!u.priceCents ? ' checked' : '') + '><span>None<small>suggest in chat</small></span></label>' +
-            '</div></fieldset><p class="error status-line" data-price-error></p><p class="ok status-line" data-price-ok></p>' +
-            '<button>Save preferred suggestion</button></form>'
-          : '') +
+        (isSelf ? checklistCard(self) + editProfileForm(u, self) : '') +
         '<h2>Posts</h2>' +
         (posts.length ? posts.map(function (p) { return postCard(Object.assign({ author: u }, p), false); }).join('')
           : '<p class="muted">No posts yet.</p>');
-      var priceForm = document.getElementById('price-form');
-      if (priceForm) priceForm.addEventListener('submit', function (e) {
-        e.preventDefault();
-        var cents = Number(new FormData(priceForm).get('priceCents'));
-        var errEl = priceForm.querySelector('[data-price-error]');
-        var okEl = priceForm.querySelector('[data-price-ok]');
-        errEl.textContent = ''; okEl.textContent = '';
-        api('/api/profile', { method: 'PATCH', body: { priceCents: cents } }).then(function (d) {
-          okEl.textContent = d.priceCents ? 'Saved — you will suggest ' + money(d.priceCents) + '/month.' : 'Saved — no preferred amount; suggest in chat when ready.';
-          if (me) { me.priceCents = d.priceCents; }
-        }).catch(function (err) { errEl.textContent = err.message; });
-      });
+      if (isSelf) wireProfileSelf(seq, handle);
     }).catch(function (e) {
       if (seq !== routeSeq) return;
       document.getElementById('profile-body').innerHTML = e.status === 404
@@ -1382,6 +1606,7 @@
         var tips = asArray(data, ['tips']);
         var anons = asArray(data, ['anons', 'anonSessions']);
         var randomReports = asArray(data, ['randomReports']);
+        var avatarQueue = asArray(data, ['avatarQueue']);
         var active = subs.filter(function (s) { return s.status === 'ACTIVE'; });
         var gross = active.reduce(function (a, s) { return a + (s.priceCents || 0); }, 0);
         var cut = active.reduce(function (a, s) { return a + (s.platformCutCents || 0); }, 0);
@@ -1411,6 +1636,14 @@
         if (!flaggedPosts.length && !attempts.length && !reports.length &&
             !messages.some(function (m) { return m.flagged; })) html += '<p class="muted">Nothing flagged.</p>';
 
+        html += '<h2>Avatar review queue</h2>';
+        html += avatarQueue.length ? avatarQueue.map(function (q) {
+          return '<div class="card row">' + avatar(q, 64) + '<div style="flex:1"><b>' + esc(q.displayName) + '</b> @' + esc(q.handle) + badge(q.role) +
+            '<div class="muted">Uploaded ' + esc(fmtDate(q.avatarUpdatedAt)) + ' · visible now, pending review</div></div>' +
+            '<button class="ghost" data-action="admin-avatar" data-avatar-action="approve" data-handle="' + esc(q.handle) + '">Approve</button>' +
+            '<button class="ghost danger" data-action="admin-avatar" data-avatar-action="remove" data-handle="' + esc(q.handle) + '">Remove</button></div>';
+        }).join('') : '<p class="muted">No avatars awaiting review.</p>';
+
         html += '<h2>Random-chat messages (all)</h2>' + table(['When', 'From', 'Message'], randomMsgs.map(function (m) {
           return '<tr><td>' + esc(fmtDate(m.createdAt)) + '</td><td>' + senderLabel(m) + '</td><td>' + esc(m.body) +
             (m.flagged ? '<div class="error">' + esc(m.flagReason || '') + '</div>' : '') + '</td></tr>';
@@ -1438,7 +1671,8 @@
         }));
 
         html += '<h2>Users</h2>' + table(['User', 'Role', 'Status', 'KYC / subaccount', 'Action'], users.map(function (u) {
-          return '<tr><td><a href="' + profileHref(u.handle) + '">' + esc(u.displayName) + '</a> @' + esc(u.handle) +
+          return '<tr><td>' + avatar(u, 36) + ' <a href="' + profileHref(u.handle) + '">' + esc(u.displayName) + '</a> @' + esc(u.handle) +
+            (u.avatarStatus && u.avatarStatus !== 'NONE' ? '<div class="muted">avatar: ' + esc(u.avatarStatus) + '</div>' : '') +
             (u.email ? '<div class="muted">' + esc(u.email) + '</div>' : '') + '</td><td>' + badge(u.role) + ' ' + esc(u.role === 'CAF' ? 'CAF' : u.role === 'CLIENT' ? 'friend' : u.role) +
             '</td><td>' + esc(u.status) + '</td><td class="muted">' + esc(u.kycStatus || '') +
             (u.whopSubaccountId ? ' · ' + esc(u.whopSubaccountId) : '') + '</td><td>' +
@@ -1558,6 +1792,14 @@
           var slot = btn.closest('.card') && btn.closest('.card').querySelector('[data-sub-error]');
           if (slot) slot.textContent = err.message;
         });
+    } else if (action === 'scroll-to-edit') {
+      var editForm = document.getElementById('edit-profile-form');
+      if (editForm) editForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else if (action === 'admin-avatar') {
+      btn.disabled = true;
+      post('/api/admin/avatar', { handle: handle, action: btn.getAttribute('data-avatar-action') })
+        .then(function () { if (reloadView) reloadView(); })
+        .catch(function () { btn.disabled = false; });
     } else if (action === 'admin-ban') {
       btn.disabled = true;
       post('/api/admin/ban', { handle: handle, status: btn.getAttribute('data-status') })
