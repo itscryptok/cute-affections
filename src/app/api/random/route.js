@@ -4,6 +4,7 @@ import { ensureParticipant, participantState, endChat, tryMatchAll } from '@/lib
 import { checkContact, flagCheck, crisisCheck, CRISIS_REASON, DELETED_NOTICE } from '@/lib/filter';
 import { createSubscription } from '@/lib/whop';
 import { notify } from '@/lib/notify';
+import { clientIp, checkLimits, LIMITS } from '@/lib/rate-limit';
 
 function shape(st, user, anonToken = null) {
   return {
@@ -36,6 +37,25 @@ export async function POST(req) {
   if (user && user.status !== 'ACTIVE') return NextResponse.json({ error: 'Account suspended.' }, { status: 403 });
   const action = body.action;
   let crisis = false; // sender-only crisis card signal (Batch 1); never in GET/poll shape
+
+  // Rate limiting (Batch 5, in-memory): anonymous start/next cycling and
+  // message bursts. Generous — normal chatting (incl. tapping Next) is
+  // unaffected; scripted churn/flooding gets a friendly 429 + retryAfter.
+  const ip = clientIp(req);
+  const actorKey = user ? `user:${user.id}` : `participant:${participant.id}`;
+  if (action === 'start' || action === 'next') {
+    const limited = checkLimits([
+      { ...LIMITS.randomStartActor, key: actorKey, message: 'You are cycling through chats very fast — please wait a bit and try again.' },
+      { ...LIMITS.randomStartIp, key: `ip:${ip}` },
+    ]);
+    if (limited) return limited;
+  } else if (action === 'message') {
+    const limited = checkLimits([
+      { ...LIMITS.randomMsgActor, key: actorKey, message: 'You are sending messages very fast — please wait a moment and try again.' },
+      { ...LIMITS.randomMsgIp, key: `ip:${ip}` },
+    ]);
+    if (limited) return limited;
+  }
 
   if (action === 'start') {
     if (!participant.currentChatId) {
