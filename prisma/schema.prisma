@@ -29,6 +29,14 @@ model User {
   whopSubaccountId String?
   emailVerifiedAt  DateTime? // null = unverified (soft gate: app still usable). Pre-Batch-2 accounts backfilled verified.
   sessionVersion   Int      @default(0) // bumped on password reset to revoke all existing session tokens
+  // Profile editing + CAF onboarding (Batch 3, Dec 18 2026).
+  avatarData       String?   // resized data URL (<=512px, EXIF stripped); null = initials avatar
+  avatarStatus     String    @default("NONE") // NONE | PENDING_REVIEW | APPROVED | REMOVED (shows immediately, admin can remove)
+  avatarUpdatedAt  DateTime?
+  profileSetupAt   DateTime? // set when edit-profile saved with bio+timezone+language (checklist step 1)
+  availabilitySetupAt DateTime? // set when availability+reply windows saved (checklist step 2)
+  priceChoiceMadeAt DateTime? // CAF chose a preferred tier OR explicitly none (checklist step 3)
+  conductAttestedAt DateTime? // CAF conduct attestation timestamp (checklist step 4)
   availableForRandom Boolean @default(false)
   lastSeenAt DateTime?
   kycStatus        String   @default("NOT_STARTED")
