@@ -449,3 +449,16 @@ body[data-route^="/messages/"] .site-footer{display:none}
   .app-shell{grid-template-rows:auto 1fr auto}
   .site-footer{grid-row:3;grid-column:2}
 }
+
+/* verify-email banner (Batch 2): in-flow under the topbar, soft gate.
+   Light card always carries explicit dark text. */
+.verify-banner{
+  flex:none;display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+  background:var(--lav);color:#141b3d;
+  border-bottom:1.5px solid var(--lilac);
+  padding:10px 16px;font-size:14px;line-height:1.4;
+}
+.verify-banner-text{flex:1;min-width:200px;color:#141b3d}
+.verify-banner .verify-resend{min-height:40px;padding:8px 16px;background:#fff;color:var(--navy);border:1.5px solid var(--purple)}
+.verify-banner-status{flex-basis:100%;color:var(--purple-dark);font-weight:650}
+.verify-banner-status:empty{display:none}
