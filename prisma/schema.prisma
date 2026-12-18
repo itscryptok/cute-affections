@@ -27,6 +27,8 @@ model User {
   capacity         Int      @default(20)
   replyWindows     String   @default("12:00 PM & 8:00 PM Central")
   whopSubaccountId String?
+  emailVerifiedAt  DateTime? // null = unverified (soft gate: app still usable). Pre-Batch-2 accounts backfilled verified.
+  sessionVersion   Int      @default(0) // bumped on password reset to revoke all existing session tokens
   availableForRandom Boolean @default(false)
   lastSeenAt DateTime?
   kycStatus        String   @default("NOT_STARTED")
@@ -45,6 +47,24 @@ model User {
   reportsAbout Report[]        @relation("reported")
   blocksMade   Block[]         @relation("blocker")
   blocksAbout  Block[]         @relation("blocked")
+  authTokens   AuthToken[]
+}
+
+// Email-verification / password-reset tokens (Batch 2, Dec 18 2026).
+// Only the SHA-256 hash of the raw token is stored; the raw token travels
+// solely in the emailed link. Single-use (usedAt) + expiry enforced in
+// src/lib/auth-tokens.js.
+model AuthToken {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  purpose   String    // VERIFY_EMAIL | RESET_PASSWORD
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, purpose])
 }
 
 model Post {
