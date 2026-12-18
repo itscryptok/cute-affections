@@ -207,7 +207,8 @@
     me = user || null; meLoaded = true;
     if (me) {
       store.set('ca_user', JSON.stringify({
-        id: me.id, handle: me.handle, displayName: me.displayName, role: me.role, status: me.status
+        id: me.id, handle: me.handle, displayName: me.displayName, role: me.role, status: me.status,
+        emailVerified: me.emailVerified
       }));
     } else store.set('ca_user', null);
     renderNav();
@@ -229,7 +230,51 @@
       return me;
     });
   }
+  /* Verify-email banner (Batch 2): soft gate — shown to signed-in users
+     whose email is unverified (emailVerified === false; older cached
+     sessions without the field wait for fetchMe). Never blocks the app. */
+  function renderVerifyBanner() {
+    var existing = document.getElementById('verify-banner');
+    if (!me || me.emailVerified !== false) { if (existing) existing.remove(); return; }
+    if (existing) {
+      var t = existing.querySelector('.verify-banner-text');
+      if (t && me.email && t.textContent.indexOf(me.email) < 0) {
+        t.innerHTML = 'Please verify your email (<b>' + esc(me.email) + '</b>) — tap Resend and open the link we send you. You can keep using cuteyea meanwhile.';
+      }
+      return;
+    }
+    var bar = document.createElement('div');
+    bar.id = 'verify-banner';
+    bar.className = 'verify-banner';
+    bar.setAttribute('role', 'status');
+    bar.innerHTML =
+      '<span class="verify-banner-text">Please verify your email' +
+      (me.email ? ' (<b>' + esc(me.email) + '</b>)' : '') +
+      ' — tap Resend and open the link we send you. You can keep using cuteyea meanwhile.</span>' +
+      '<button type="button" class="ghost verify-resend">Resend</button>' +
+      '<span class="verify-banner-status" aria-live="polite"></span>';
+    var shell = document.querySelector('.app-shell');
+    var topbar = document.querySelector('.topbar');
+    if (shell && topbar && topbar.parentNode === shell) shell.insertBefore(bar, topbar.nextSibling);
+    else document.body.insertBefore(bar, document.body.firstChild);
+    var btn = bar.querySelector('.verify-resend');
+    var status = bar.querySelector('.verify-banner-status');
+    btn.addEventListener('click', function () {
+      btn.disabled = true; status.textContent = 'Sending…';
+      post('/api/auth/resend-verification', {}, { timeout: 75000 }).then(function (d) {
+        status.textContent = d && d.alreadyVerified
+          ? 'Already verified — thank you!'
+          : 'Sent — check your inbox (and spam folder).';
+        if (d && d.alreadyVerified && me) { me.emailVerified = true; setMe(me); }
+        btn.disabled = false;
+      }).catch(function (err) {
+        status.textContent = err.message;
+        btn.disabled = false;
+      });
+    });
+  }
   function renderNav() {
+    renderVerifyBanner();
     var el = document.getElementById('nav-auth');
     var tab = document.getElementById('tab-profile');
     var tabLabel = document.getElementById('tab-profile-label');
@@ -509,7 +554,8 @@
       '<button>' + (signup ? 'Create account' : 'Log in') + '</button></form>' +
       (signup
         ? '<p class="muted">Already have an account? <a href="#/login">Log in</a></p>'
-        : '<p class="muted">New here? <a href="#/signup">Sign up</a></p>');
+        : '<p class="muted"><a href="#/forgot-password">Forgot your password?</a></p>' +
+          '<p class="muted">New here? <a href="#/signup">Sign up</a></p>');
     reloadView = function () { viewAuth(seq, mode); };
     var form = document.getElementById('auth-form');
     form.addEventListener('submit', function (e) {
@@ -533,6 +579,96 @@
         btn.disabled = false; btn.textContent = signup ? 'Create account' : 'Log in';
         statusEl.textContent = ''; errEl.textContent = err.message;
       });
+    });
+  }
+
+  /* ---------- email verification / password reset (Batch 2) ---------- */
+  function authShell(title, sub) {
+    return '<div style="text-align:center;margin:10px 0 16px"><img src="logo.png" alt="cuteyea logo" width="84" height="84" style="border-radius:22px"><p class="brand-wordmark">cuteyea</p></div>' +
+      '<div class="screen-head" style="text-align:center"><h1>' + title + '</h1><p>' + sub + '</p></div>';
+  }
+  function viewForgotPassword(seq) {
+    app.innerHTML = authShell('Forgot your password?', 'Enter the email you signed up with and we will send you a reset link (valid for 1 hour).') +
+      '<form class="card form" id="forgot-form">' +
+      '<label>Email<input name="email" type="email" required autocomplete="email"></label>' +
+      '<p class="error status-line" data-form-error role="alert"></p>' +
+      '<p class="ok status-line" data-form-status aria-live="polite"></p>' +
+      '<button>Send reset link</button></form>' +
+      '<p class="muted">Remembered it? <a href="#/login">Log in</a></p>';
+    reloadView = function () { viewForgotPassword(seq); };
+    var form = document.getElementById('forgot-form');
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var email = new FormData(form).get('email');
+      var btn = form.querySelector('button');
+      var statusEl = form.querySelector('[data-form-status]');
+      var errEl = form.querySelector('[data-form-error]');
+      errEl.textContent = ''; statusEl.textContent = ''; btn.disabled = true; btn.textContent = 'Sending…';
+      post('/api/auth/forgot-password', { email: email }, { timeout: 75000 }).then(function (d) {
+        // Generic by design: same message whether or not the account exists.
+        statusEl.textContent = (d && d.message) || 'If an account exists for that email, a password reset link is on its way.';
+        btn.disabled = false; btn.textContent = 'Send reset link';
+      }).catch(function (err) {
+        btn.disabled = false; btn.textContent = 'Send reset link';
+        errEl.textContent = err.message;
+      });
+    });
+  }
+  function viewResetPassword(seq, query) {
+    var token = query.get('token') || '';
+    app.innerHTML = authShell('Choose a new password', 'At least 8 characters. Resetting signs you out everywhere else.') +
+      (token
+        ? '<form class="card form" id="reset-form">' +
+          '<label>New password<input name="password" type="password" required minlength="8" autocomplete="new-password"></label>' +
+          '<label>Repeat new password<input name="confirm" type="password" required minlength="8" autocomplete="new-password"></label>' +
+          '<p class="error status-line" data-form-error role="alert"></p>' +
+          '<p class="ok status-line" data-form-status aria-live="polite"></p>' +
+          '<button>Reset password</button></form>'
+        : '<div class="card"><p>This reset link is missing its token. Request a fresh one:</p><p><a class="button" href="#/forgot-password">Forgot your password?</a></p></div>') +
+      '<p class="muted"><a href="#/login">Back to log in</a></p>';
+    reloadView = function () { viewResetPassword(seq, query); };
+    var form = document.getElementById('reset-form');
+    if (!form) return;
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var f = new FormData(form);
+      var btn = form.querySelector('button');
+      var statusEl = form.querySelector('[data-form-status]');
+      var errEl = form.querySelector('[data-form-error]');
+      errEl.textContent = ''; statusEl.textContent = '';
+      if (f.get('password') !== f.get('confirm')) { errEl.textContent = 'The two passwords do not match.'; return; }
+      btn.disabled = true; btn.textContent = 'Resetting…';
+      post('/api/auth/reset-password', { token: token, password: f.get('password') }, { timeout: 75000 }).then(function () {
+        clearAuth(); // server revoked all sessions, including this one
+        try { history.replaceState(null, '', location.pathname + location.search + '#/reset-password'); } catch (e2) {}
+        app.innerHTML = authShell('Password reset', 'Your new password is set and other sessions were signed out.') +
+          '<div class="card" style="text-align:center"><p><a class="button" href="#/login">Log in with your new password</a></p></div>';
+      }).catch(function (err) {
+        btn.disabled = false; btn.textContent = 'Reset password';
+        errEl.textContent = err.message;
+      });
+    });
+  }
+  function viewVerify(seq, query) {
+    var token = query.get('token') || '';
+    app.innerHTML = authShell('Verify your email', token ? 'One moment while we verify…' : 'This verification link is missing its token.') +
+      '<div class="card" id="verify-body" style="text-align:center"><p class="muted">' +
+      (token ? 'Verifying…' : 'Log in and tap <b>Resend</b> on the verify banner to get a fresh link.') +
+      '</p></div>';
+    reloadView = function () { viewVerify(seq, query); };
+    if (!token) return;
+    post('/api/auth/verify-email', { token: token }, { timeout: 75000 }).then(function () {
+      if (seq !== routeSeq) return;
+      try { history.replaceState(null, '', location.pathname + location.search + '#/verify'); } catch (e2) {}
+      if (me) { me.emailVerified = true; setMe(me); }
+      document.getElementById('verify-body').innerHTML =
+        '<p class="ok" style="font-size:17px"><b>Email verified — thank you!</b></p>' +
+        '<p><a class="button" href="#/feed">Continue to cuteyea</a></p>';
+    }).catch(function (err) {
+      if (seq !== routeSeq) return;
+      document.getElementById('verify-body').innerHTML =
+        '<p class="error">' + esc(err.message) + '</p>' +
+        '<p><a class="button" href="#/login">Log in</a></p>';
     });
   }
 
@@ -1441,6 +1577,9 @@
     '/feed': 'Feed | cuteyea',
     '/login': 'Log in | cuteyea',
     '/signup': 'Sign up | cuteyea',
+    '/forgot-password': 'Forgot password | cuteyea',
+    '/reset-password': 'Reset password | cuteyea',
+    '/verify': 'Verify email | cuteyea',
     '/messages': 'Messages | cuteyea',
     '/conversations': 'Conversations | cuteyea',
     '/subscriptions': 'My subscriptions | cuteyea',
@@ -1483,6 +1622,9 @@
     else if (path === '/feed') viewFeed(seq);
     else if (path === '/login') viewAuth(seq, 'login');
     else if (path === '/signup') viewAuth(seq, 'signup');
+    else if (path === '/forgot-password') viewForgotPassword(seq);
+    else if (path === '/reset-password') viewResetPassword(seq, query);
+    else if (path === '/verify') viewVerify(seq, query);
     else if (seg[0] === 'u' && seg[1]) viewProfile(seq, seg[1]);
     else if (path === '/conversations') viewConversations(seq);
     else if (path === '/messages') viewMessages(seq);
