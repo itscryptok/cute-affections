@@ -87,15 +87,15 @@ export async function POST(req) {
         await db.randomMessage.update({ where: { id: offer.id }, data: { offerStatus: 'DECLINED' } });
       } else {
         if (!user) return NextResponse.json({ error: 'Sign up or log in as a CAF to accept this subscription.' }, { status: 401 });
-        const capUser = await db.user.findUnique({ where: { id: st0.partner.userId || '' } });
-        if (!capUser) return NextResponse.json({ error: 'Provider not found.' }, { status: 404 });
-        const s = await createSubscription({ client: user, caf: capUser, priceCents: offer.offerPriceCents });
-        const ex = await db.subscription.findUnique({ where: { clientId_cafId: { clientId: user.id, cafId: capUser.id } } });
+        const cafUser = await db.user.findUnique({ where: { id: st0.partner.userId || '' } });
+        if (!cafUser) return NextResponse.json({ error: 'CAF not found.' }, { status: 404 });
+        const s = await createSubscription({ client: user, caf: cafUser, priceCents: offer.offerPriceCents });
+        const ex = await db.subscription.findUnique({ where: { clientId_cafId: { clientId: user.id, cafId: cafUser.id } } });
         const data = { status: 'ACTIVE', priceCents: s.priceCents, platformCutCents: s.platformCutCents,
           whopSubscriptionId: s.subscriptionId, cancelledAt: null, cancelAtPeriodEnd: false,
           currentPeriodEnd: new Date(Date.now() + 30 * 864e5) };
         if (ex) await db.subscription.update({ where: { id: ex.id }, data });
-        else await db.subscription.create({ data: { clientId: user.id, cafId: capUser.id, ...data } });
+        else await db.subscription.create({ data: { clientId: user.id, cafId: cafUser.id, ...data } });
         await db.randomMessage.update({ where: { id: offer.id }, data: { offerStatus: 'ACCEPTED' } });
       }
     }
