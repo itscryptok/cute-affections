@@ -2,20 +2,30 @@ import './globals.css';
 import { currentUser } from '@/lib/auth';
 import { Badge, Logout } from '@/components/ui';
 import { AvailabilityToggle } from '@/components/random-ui';
-const site = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
+// SEO mirror (Batch 7, Dec 18 2026): the public site is the static
+// frontend; these Next pages on the API origin carry the same canonical /
+// OG / JSON-LD pointing at the public origin (NEXT_PUBLIC_SITE_URL, set on
+// the API service; fallback is the current live static origin until a real
+// domain is connected — human loop). Hash routes in the static app are
+// unindexable, so the landing page is the one indexable URL.
+const site = (process.env.NEXT_PUBLIC_SITE_URL || 'https://cute-affections.onrender.com').replace(/\/+$/, '');
+const DESCRIPTION = 'Cuteyea (Cute Affections) lets you connect with random friends without the pressure of cheating on your partner or the stress of its outcome.';
 export const metadata = {
   metadataBase: new URL(site),
-  title: { default:'Cute Affections — Providing platonic companionship across the globe', template:'%s | Cute Affections' },
-  description:'Cuteyea (Cute Affections) lets you connect with random friends without the pressure of cheating on your partner or the stress of its outcome.',
+  title: { default:'cuteyea — Platonic companionship across the globe', template:'%s | cuteyea' },
+  description:'Platonic companionship across the globe: ' + DESCRIPTION,
   alternates:{ canonical:'/' },
-  icons:{ icon:'/cover.jpg', apple:'/cover.jpg' },
-  openGraph:{ title:'Cute Affections — Connect without cheating', description:'Cuteyea (Cute Affections) lets you connect with random friends without the pressure of cheating on your partner or the stress of its outcome.', images:['/cover.jpg'], type:'website' },
-  twitter:{ card:'summary_large_image', title:'Cute Affections — Connect without cheating', description:'Cuteyea (Cute Affections) lets you connect with random friends without the pressure of cheating on your partner or the stress of its outcome.', images:['/cover.jpg'] },
+  icons:{ icon:'/icon-192.png', apple:'/icon-192.png' },
+  openGraph:{ title:'cuteyea — Platonic companionship across the globe', description:DESCRIPTION, url:'/', siteName:'cuteyea', locale:'en_US', images:[{url:'/logo-full.jpg', width:800, height:800, alt:'cuteyea logo'}], type:'website' },
+  twitter:{ card:'summary_large_image', title:'cuteyea — Platonic companionship across the globe', description:DESCRIPTION, images:['/logo-full.jpg'] },
 };
 export default async function RootLayout({children}){
   const u = await currentUser().catch(()=>null);
-  const jsonLd = {'@context':'https://schema.org','@type':'WebSite',name:'Cute Affections',url:site,
-    description:'Cuteyea (Cute Affections) lets you connect with random friends without the pressure of cheating on your partner or the stress of its outcome.'};
+  const jsonLd = {'@context':'https://schema.org','@graph':[
+    {'@type':'Organization','@id':site+'/#organization',name:'cuteyea',alternateName:'Cute Affections',url:site+'/',logo:site+'/icon-512.png',description:DESCRIPTION},
+    {'@type':'WebSite','@id':site+'/#website',name:'cuteyea',alternateName:'Cute Affections',url:site+'/',description:DESCRIPTION,publisher:{'@id':site+'/#organization'}},
+    {'@type':'WebPage','@id':site+'/#webpage',url:site+'/',name:'cuteyea — Platonic companionship across the globe',headline:'Platonic companionship across the globe',description:DESCRIPTION,isPartOf:{'@id':site+'/#website'},about:{'@id':site+'/#organization'},primaryImageOfPage:site+'/logo-full.jpg'},
+  ]};
   return <html lang="en"><body>
     <script type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify(jsonLd)}}/>
     <header><nav className="nav">
