@@ -151,8 +151,15 @@ model Post {
   body       String
   flagged    Boolean  @default(false)
   flagReason String?
+  // Moderation (Batch 5): VISIBLE | HIDDEN | REMOVED. Hide/remove are soft
+  // (row kept for admin review + restore); feed serves VISIBLE only.
+  moderationStatus String @default("VISIBLE")
+  moderatedAt DateTime?
+  moderatedBy String? // admin handle snapshot
   createdAt  DateTime @default(now())
   likes      Like[]
+
+  @@index([moderationStatus, createdAt])
 }
 
 model Like {
@@ -225,7 +232,15 @@ model Report {
   reporter   User     @relation("reporter", fields: [reporterId], references: [id])
   reported   User     @relation("reported", fields: [reportedId], references: [id])
   reason     String
+  // Moderation queue (Batch 5): OPEN | RESOLVED | DISMISSED + admin notes.
+  status     String   @default("OPEN")
+  adminNote  String?
+  resolvedBy String? // admin handle snapshot
+  resolvedAt DateTime?
   createdAt  DateTime @default(now())
+
+  @@index([status, createdAt])
+  @@index([reportedId])
 }
 
 model Block {
@@ -319,5 +334,63 @@ model RandomReport {
   reportedParticipantId String
   chatId             String?
   reason             String
+  // Moderation queue (Batch 5): OPEN | RESOLVED | DISMISSED + admin notes.
+  status             String   @default("OPEN")
+  adminNote          String?
+  resolvedBy         String? // admin handle snapshot
+  resolvedAt         DateTime?
   createdAt          DateTime @default(now())
+
+  @@index([status, createdAt])
+  @@index([reportedParticipantId])
+}
+
+// Admin audit log (Batch 5): every moderation action — ban/unban/suspend/
+// reinstate, avatar approve/remove, report resolve/dismiss/reopen/note,
+// post hide/remove/restore, flag clear. Handles are snapshots (no FK) so
+// the log survives account changes.
+model AdminAuditLog {
+  id           String   @id @default(cuid())
+  adminId      String
+  adminHandle  String
+  action       String // BAN|UNBAN|SUSPEND|REINSTATE|AVATAR_APPROVE|AVATAR_REMOVE|REPORT_RESOLVE|REPORT_DISMISS|REPORT_REOPEN|REPORT_NOTE|POST_HIDE|POST_REMOVE|POST_RESTORE|FLAG_CLEAR
+  targetType   String // USER|ANON|REPORT|RANDOM_REPORT|POST|MESSAGE|RANDOM_MESSAGE
+  targetId     String
+  targetHandle String?
+  detail       String   @default("")
+  note         String?
+  createdAt    DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([targetType, targetId])
+}
+
+// DB-backed rate-limit events (Batch 5) for auth-critical buckets (signup,
+// login failures/lockout, forgot, resend) so limits survive API restarts.
+// `key` is a hashed identifier (IP / account) — never a raw email or IP.
+// High-volume buckets (messages, posts, tips) use the in-memory limiter;
+// the free API is a single instance, so in-memory state is authoritative
+// until the service scales out (documented limitation).
+model RateLimitEvent {
+  id        String   @id @default(cuid())
+  bucket    String
+  key       String
+  createdAt DateTime @default(now())
+
+  @@index([bucket, key, createdAt])
+  @@index([createdAt])
+}
+
+// Session denylist (Batch 5): logout revokes the current token by storing
+// the SHA-256 hash of its jti (legacy tokens: hash of the whole token).
+// Password change/reset revoke everything via User.sessionVersion instead.
+// Rows are pruned opportunistically once past the token expiry.
+model RevokedToken {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([expiresAt])
 }
