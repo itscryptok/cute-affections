@@ -376,3 +376,11 @@ th{color:var(--navy);background:var(--lav2)}
 .topbar .brand{flex:none}
 .topbar .brand-mark{height:30px}
 @media(max-width:760px){.brand span.brand-name{display:inline !important}}
+
+/* larger landing logo + cuteyea wordmark (owner Dec 18) */
+.home-logo{width:min(360px,94vw);height:auto}
+.home-brand{font-size:36px;margin:0;line-height:1.1}
+.home-screen h1{margin-top:14px}
+.home-sub{margin:10px 0 4px}
+.home-links{margin-top:14px}
+@media(min-width:900px){.home-logo{width:500px}.home-brand{font-size:44px}}
