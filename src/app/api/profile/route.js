@@ -115,6 +115,12 @@ export async function PATCH(req) {
     data.priceCents = priceCents;
     data.priceChoiceMadeAt = now; // tier chosen OR explicitly none: checklist step done
   }
+  if (has('checkinsOptIn')) {
+    if (typeof b.checkinsOptIn !== 'boolean') {
+      return NextResponse.json({ error: 'checkinsOptIn must be true or false.', field: 'checkinsOptIn' }, { status: 400 });
+    }
+    data.checkinsOptIn = b.checkinsOptIn; // surprise check-ins/jokes opt-in/out (default ON)
+  }
   if (b.conductAttestation === true && me.role === 'CAF') {
     data.conductAttestedAt = me.conductAttestedAt || now; // idempotent; first timestamp kept
   }
