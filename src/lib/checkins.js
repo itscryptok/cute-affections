@@ -64,7 +64,7 @@ export async function eligibleRecipients(cafId, onlyIds = null) {
 // retry after a partial failure never double-sends.
 export async function deliverCheckin(checkin) {
   const caf = await db.user.findUnique({ where: { id: checkin.cafId } });
-  if (!caf) {
+  if (!caf || caf.status !== 'ACTIVE') { // Batch 6: deleted CAF check-ins never send
     await db.checkin.update({ where: { id: checkin.id }, data: { status: 'CANCELLED' } }).catch(() => {});
     return { delivered: 0, skipped: 0 };
   }
