@@ -26,6 +26,7 @@ export async function POST(req){
     await recordLoginFailure(addr, ip);
     return NextResponse.json({error:'Wrong email or password.'},{status:401});
   }
+  if(u.status==='DELETED') return NextResponse.json({error:'Wrong email or password.'},{status:401});
   if(u.status==='BANNED') return NextResponse.json({error:'This account is banned.'},{status:403});
   await clearLoginFailures(addr, ip);
   await setSession(u.id, u.sessionVersion || 0);
