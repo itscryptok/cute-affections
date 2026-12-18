@@ -4,6 +4,7 @@ import { currentUser, publicUser } from '@/lib/auth';
 import { checkContact, flagCheck, crisisCheck, CRISIS_REASON, DELETED_NOTICE } from '@/lib/filter';
 import { notify, markThreadRead, unreadByOther } from '@/lib/notify';
 import { processDueCheckins } from '@/lib/checkins';
+import { clientIp, checkLimits, LIMITS } from '@/lib/rate-limit';
 async function dmAllowed(a,b){
   const sub = await db.subscription.findFirst({where:{status:'ACTIVE',OR:[{clientId:a,cafId:b},{clientId:b,cafId:a}]}});
   return !!sub;
@@ -11,6 +12,11 @@ async function dmAllowed(a,b){
 export async function POST(req){
   const u = await currentUser(); if(!u) return NextResponse.json({error:'Log in first.'},{status:401});
   if(u.status!=='ACTIVE') return NextResponse.json({error:'Account suspended.'},{status:403});
+  const limited = checkLimits([
+    { ...LIMITS.dmAccount, key: `user:${u.id}`, message: 'You are sending messages very fast — please wait a moment and try again.' },
+    { ...LIMITS.dmIp, key: `ip:${clientIp(req)}` },
+  ]);
+  if (limited) return limited;
   const {handle,body} = await req.json().catch(()=>({}));
   const other = await db.user.findUnique({where:{handle:String(handle||'').toLowerCase()}});
   if(!other) return NextResponse.json({error:'User not found.'},{status:404});
