@@ -437,3 +437,15 @@ th{color:var(--navy);background:var(--lav2)}
 .crisis-call{flex:1;min-height:52px;font-size:16px;font-weight:800;background:linear-gradient(135deg,var(--purple),var(--purple-dark));color:#fff}
 .crisis-call:hover{background:var(--purple-dark)}
 .crisis-dismiss{min-height:52px}
+
+/* copyright footer (owner Dec 18 2026): content screens only —
+   hidden on homepage and inside full-height chat screens */
+.site-footer{flex:none;text-align:center;font-size:12px;color:var(--muted);padding:8px 16px 10px}
+.site-footer a{color:var(--purple-dark);font-weight:650}
+body[data-route="/"] .site-footer,
+body[data-route="/chat"] .site-footer,
+body[data-route^="/messages/"] .site-footer{display:none}
+@media(min-width:900px){
+  .app-shell{grid-template-rows:auto 1fr auto}
+  .site-footer{grid-row:3;grid-column:2}
+}
