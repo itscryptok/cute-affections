@@ -29,10 +29,50 @@ export function checkContact(text) {
   if (mixed.join(' ').split(/\s+/).filter(Boolean).length >= 10) return {blocked:true, reason:'phone number (mixed)'};
   return {blocked:false};
 }
+// Crisis language (owner order Dec 18 2026, Batch 1): when a sender uses
+// self-harm language, the message is still delivered (unless the contact
+// filter deletes it), the message is admin-flagged, and the SENDER instantly
+// sees a gentle card with 988/emergency help. No diagnosis or counselling.
+// Patterns are first-person / explicit so everyday phrases do NOT trigger:
+// "this traffic is killing me", "die laughing", "kill time", "dead tired"
+// must stay silent. Mirrored client-side in static/app.js (checkCrisisClient);
+// the server also returns crisis:true so the card shows even if lists differ.
+export const CRISIS_REASON = 'crisis language — redirect to 988/emergency';
+const CRISIS_PATTERNS = [
+  /\bkill(ing)? myself\b/,
+  /\bend(ing)? my (own )?life\b/,
+  /\btak(e|ing) my own life\b/,
+  /\bsuicid(e|al)\b/,
+  /\b(want|wishing|wish) (to die|i (was|were) dead)\b/,
+  /\bwant(ed)? to die\b/,
+  /\bwanna die\b/,
+  /\bdon'?t want to (live|be alive)\b/,
+  /\bdo not want to (live|be alive)\b/,
+  /\bhurt(ing)? myself\b/,
+  /\bharm(ing)? myself\b/,
+  /\bself[-\s]?harm(ing)?\b/,
+  /\bno reason to live\b/,
+  /\bnothing to live for\b/,
+  /\bbetter off dead\b/,
+  /\bbetter off without me\b/,
+  /\bend(ing)? it all(?![-\w])/,
+  /\bwant to end it\b/,
+  /\bcan'?t go on(?!\s+stage\b)/,
+  /\bcan ?not go on(?!\s+stage\b)/,
+];
+export function crisisCheck(text) {
+  const t = String(text || '').toLowerCase()
+    .replace(/[‘’ʼ]/g, "'")
+    .replace(/\s+/g, ' ');
+  return CRISIS_PATTERNS.some((re) => re.test(t));
+}
 const FLAG_PATTERNS = [
   [/\b(sex|sexual|nude|naked|horny|kiss me|sleep with|affair with me|be my (girl|boy)friend|date me|meet me|hotel|come over)\b/i,'romantic/sexual language'],
   [/\b(therapy|therapist|counsell?ing|diagnos|depression treatment|mental health treatment|heal you|healing)\b/i,'therapy/healing claim'],
-  [/\b(kill myself|suicide|self[- ]harm|end my life|want to die)\b/i,'crisis language — redirect to 988/emergency'],
   [/\b(send money|gift card|wire transfer|crypto|bitcoin|investment opportunity|guaranteed returns)\b/i,'possible scam'],
 ];
-export function flagCheck(text){ for (const [re,reason] of FLAG_PATTERNS) if (re.test(text)) return reason; return null; }
+export function flagCheck(text){
+  if (crisisCheck(text)) return CRISIS_REASON;
+  for (const [re,reason] of FLAG_PATTERNS) if (re.test(text)) return reason;
+  return null;
+}
