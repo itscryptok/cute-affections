@@ -75,9 +75,16 @@ check('tip passes (mock)', tip.status === 200, `status ${tip.status}`);
 const post = await call('POST', '/api/posts', { token: cafT, body: { body: 'A kind word for today.' } });
 check('normal post passes, unflagged', post.status === 200 && !post.data.post?.flagged);
 // Flagged post (scam pattern) + contact-filter attempt for offender counts.
-const flaggedPost = await call('POST', '/api/posts', { token: badT, body: { body: 'send money by gift card please' } });
-check('flagged post created + flagged', flaggedPost.status === 200 && flaggedPost.data.post?.flagged === true);
-const flaggedPostId = flaggedPost.data.post?.id;
+// QA_LIVE_SAFE=1 (live runs): do not leave a flagged scam-pattern post in
+// the public feed; the flagged-post flow is covered locally with admin.
+let flaggedPostId = null;
+if (process.env.QA_LIVE_SAFE === '1') {
+  skip('flagged post creation', 'QA_LIVE_SAFE=1 (covered locally)');
+} else {
+  const flaggedPost = await call('POST', '/api/posts', { token: badT, body: { body: 'send money by gift card please' } });
+  check('flagged post created + flagged', flaggedPost.status === 200 && flaggedPost.data.post?.flagged === true);
+  flaggedPostId = flaggedPost.data.post?.id;
+}
 const attempt = await call('POST', '/api/posts', { token: badT, body: { body: 'find me on whatsapp' } });
 check('contact-filter attempt blocked 422', attempt.status === 422);
 
