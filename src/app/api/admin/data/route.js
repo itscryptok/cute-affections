@@ -51,7 +51,13 @@ export async function GET() {
       grossCents: active.reduce((a, s) => a + s.priceCents, 0),
       platformCutCents: active.reduce((a, s) => a + s.platformCutCents, 0),
     },
-    users: users.map(u => ({ ...publicUser(u), email: u.email, whopSubaccountId: u.whopSubaccountId })),
+    users: users.map(u => ({ ...publicUser(u), email: u.email, whopSubaccountId: u.whopSubaccountId, avatarStatus: u.avatarStatus || 'NONE' })),
+    // Avatar moderation queue (Batch 3): new avatars show immediately and
+    // wait here for approve/remove.
+    avatarQueue: users.filter(u => u.avatarStatus === 'PENDING_REVIEW' && u.avatarData).map(u => ({
+      handle: u.handle, displayName: u.displayName, role: u.role,
+      avatarData: u.avatarData, avatarUpdatedAt: u.avatarUpdatedAt,
+    })),
     messages,
     dmMessages: dm,
     randomMessages: random,
