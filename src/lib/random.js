@@ -104,9 +104,22 @@ export async function tryMatchAll() {
       where: { state: 'WAITING', wantsChat: true, lastSeenAt: { gt: new Date(Date.now() - FRESH_MS) } },
       orderBy: { queueSince: 'asc' } });
     if (waiting.length < 2) return;
+    // Block enforcement (Batch 1, Dec 18 2026): a registered pair with a
+    // Block row in EITHER direction is never matched in random chat — this
+    // covers in-chat blocks and DM/profile blocks alike, and outlives the
+    // 24h avoid window. Anonymous participants have no userId, so they are
+    // covered by the 24h avoid only.
+    const waitingUserIds = waiting.map(w => w.userId).filter(Boolean);
+    const blocks = waitingUserIds.length > 1
+      ? await db.block.findMany({ where: { blockerId: { in: waitingUserIds }, blockedId: { in: waitingUserIds } } })
+      : [];
+    const blockedPair = (a, b) => !!(a.userId && b.userId &&
+      blocks.some(bl => (bl.blockerId === a.userId && bl.blockedId === b.userId) ||
+                        (bl.blockerId === b.userId && bl.blockedId === a.userId)));
     let best = null;
     for (let i = 0; i < waiting.length; i++) for (let j = i + 1; j < waiting.length; j++) {
       const a = waiting[i], b = waiting[j];
+      if (blockedPair(a, b)) continue;
       if (a.avoidId === b.id && a.avoidUntil && a.avoidUntil > new Date()) continue;
       if (b.avoidId === a.id && b.avoidUntil && b.avoidUntil > new Date()) continue;
       const score = pairScore(a, b, subs);
