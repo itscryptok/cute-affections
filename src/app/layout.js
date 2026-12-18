@@ -20,7 +20,7 @@ export default async function RootLayout({children}){
     <script type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify(jsonLd)}}/>
     <header><nav className="nav">
       <a className="logo" href="/">♥ Cute Affections</a>
-      <a href="/chat">Random chat</a><a href="/feed">Feed</a><a href="/cafs">CAP</a><a href="/rules">Rules</a>
+      <a href="/chat">Random chat</a><a href="/feed">Feed</a><a href="/cafs">CAF</a><a href="/rules">Rules</a>
       <span className="spacer"/>
       {u ? <><AvailabilityToggle/><a href="/subscriptions">Subscriptions</a><a href="/messages">Messages</a>{u.role==='ADMIN' && <a href="/admin">Admin</a>}
         <a href={`/u/${u.handle}`}>@{u.handle}</a><Badge role={u.role}/><Logout/></>

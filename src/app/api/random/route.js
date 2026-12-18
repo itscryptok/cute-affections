@@ -64,12 +64,12 @@ export async function POST(req) {
     await db.randomMessage.create({ data: { chatId: participant.currentChatId, senderId: participant.id, body: text.slice(0, 2000), flagged: !!reason, flagReason: reason } });
 
   } else if (action === 'suggest' || action === 'accept-offer' || action === 'decline-offer') {
-    // CAP suggests a subscription tier inside the chat; CAF accepts/declines.
+    // CAF suggests a subscription tier inside the chat; friend accepts/declines.
     if (!participant.currentChatId) return NextResponse.json({ error: 'You are not in a chat yet.' }, { status: 409 });
     const st0 = await participantState(participant);
     if (!st0.partner) return NextResponse.json({ error: 'No partner in this chat yet.' }, { status: 409 });
     if (action === 'suggest') {
-      if (!user || user.role !== 'CAF') return NextResponse.json({ error: 'Only CAPs can suggest a subscription.' }, { status: 403 });
+      if (!user || user.role !== 'CAF') return NextResponse.json({ error: 'Only CAFs can suggest a subscription.' }, { status: 403 });
       const TIERS = [1000, 2000, 3000, 4000];
       const priceCents = Number(body.priceCents);
       if (!TIERS.includes(priceCents)) return NextResponse.json({ error: 'Suggest $10, $20, $30 or $40/month.' }, { status: 400 });

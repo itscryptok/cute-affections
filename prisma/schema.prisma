@@ -19,7 +19,7 @@ model User {
   role             String   @default("CLIENT")
   status           String   @default("ACTIVE")
   isAdult          Boolean  @default(false)
-  priceCents       Int?     // CAP preferred suggested tier: 1000|2000|3000|4000, null = none set (free access, suggest in chat)
+  priceCents       Int?     // CAF preferred suggested tier: 1000|2000|3000|4000, null = none set (free access, suggest in chat)
   timezone         String   @default("America/Chicago")
   languages        String   @default("English")
   styleTags        String   @default("warm,encouraging")

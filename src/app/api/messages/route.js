@@ -12,7 +12,7 @@ export async function POST(req){
   const {handle,body} = await req.json().catch(()=>({}));
   const other = await db.user.findUnique({where:{handle:String(handle||'').toLowerCase()}});
   if(!other) return NextResponse.json({error:'User not found.'},{status:404});
-  if(!(await dmAllowed(u.id,other.id))) return NextResponse.json({error:'DMs unlock with an active subscription to this CAP.'},{status:403});
+  if(!(await dmAllowed(u.id,other.id))) return NextResponse.json({error:'DMs unlock with an active subscription to this CAF.'},{status:403});
   const blocked = await db.block.findFirst({where:{OR:[{blockerId:u.id,blockedId:other.id},{blockerId:other.id,blockedId:u.id}]}});
   if(blocked) return NextResponse.json({error:'Messaging blocked between these accounts.'},{status:403});
   if(!body?.trim()) return NextResponse.json({error:'Write something first.'},{status:400});

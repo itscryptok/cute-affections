@@ -3,11 +3,11 @@
    thing talks to the separate API service (window.CA_API_BASE, see config.js;
    override per-load with ?api=http://localhost:3000 for local testing).
    Auth: Authorization: Bearer <localStorage ca_token>.
-   Terminology (Dec 18 2026): providers are CAP (Cute Affection Providers),
+   Terminology (Dec 18 2026): providers are CAF (registered Cute Affection Friends),
    clients are CAF (Cute Affection Friends). Internal DB role values are
-   unchanged: role 'CAF' = provider CAP, role 'CLIENT' = client CAF.
-   CAP access is always free; amount at signup is optional (skip/decide later). In chat a CAP suggests
-   a $10/$20/$30/$40 tier as an offer card; CAF accepts/declines.
+   unchanged: role 'CAF' = provider CAF, role 'CLIENT' = client CAF.
+   CAF access is always free; amount at signup is optional (skip/decide later). In chat a CAF suggests
+   a $10/$20/$30/$40 tier as an offer card; friend accepts/declines.
    Anonymous random chat: x-anon-token <localStorage ca_anon>, persisted from
    the anonToken field (or x-anon-token header) returned by /api/random. */
 (function () {
@@ -45,7 +45,7 @@
   function fmtDay(v) { var d = new Date(v); return isNaN(d) ? '' : d.toLocaleDateString(); }
   function fmtTime(v) { var d = new Date(v); return isNaN(d) ? '' : d.toLocaleTimeString(); }
   function badge(role) {
-    if (role === 'CAF') return ' <span class="badge" title="Cute Affection Provider">♥ CAP</span>';
+    if (role === 'CAF') return ' <span class="badge" title="registered Cute Affection Friend">♥ CAF</span>';
     if (role === 'ADMIN') return ' <span class="badge admin">ADMIN</span>';
     return '';
   }
@@ -292,7 +292,7 @@
       var cafs = asArray(data, ['cafs', 'users', 'items']).slice(0, 6);
       grid.innerHTML = cafs.length
         ? cafs.map(function (c) { return cafCard(c, false); }).join('')
-        : '<div class="card" style="grid-column:1/-1">No Cute Affection Providers yet — be the first: <a href="#/signup">sign up as a CAP</a>.</div>';
+        : '<div class="card" style="grid-column:1/-1">No registered Cute Affection Friends yet — be the first: <a href="#/signup">sign up as a CAF</a>.</div>';
     }).catch(function (e) {
       if (seq !== routeSeq) return;
       grid.innerHTML = '<div class="card waking" style="grid-column:1/-1"><p class="error">' + esc(e.message) + '</p>' +
@@ -327,12 +327,12 @@
     });
   }
 
-  /* ---------- CAP directory (route #/cafs kept; internal role 'CAF' = provider CAP) ---------- */
+  /* ---------- CAF directory (route #/cafs kept; internal role 'CAF' = provider CAF) ---------- */
   function viewCafs(seq, query) {
-    app.innerHTML = '<div class="screen-head"><h1>CAP ♥</h1>' +
-      '<p>Connect with emotional support friends without cheating on your partner.</p><p>CAPs (Cute Affection Providers) are self-registered with the ♥ CAP badge — not screened or vetted. Chat is free — a CAP may suggest a subscription ($10/$20/$30/$40) while you chat. Admins monitor messages and enforce the platonic rules.</p></div>' +
+    app.innerHTML = '<div class="screen-head"><h1>CAF ♥</h1>' +
+      '<p>Connect with emotional support friends without cheating on your partner.</p><p>CAFs (registered Cute Affection Friends) are self-registered with the ♥ CAF badge — not screened or vetted. Chat is free — a CAF may suggest a subscription ($10/$20/$30/$40) while you chat. Admins monitor messages and enforce the platonic rules.</p></div>' +
       '<img class="cover-small" src="cover.jpg" alt="A quiet morning diary and coffee moment">' +
-      '<div id="cafs-body">' + wakingCard('Cute Affection Providers') + '</div>';
+      '<div id="cafs-body">' + wakingCard('registered Cute Affection Friends') + '</div>';
     reloadView = function () { viewCafs(seq, query); };
     loadApi('/api/cafs').then(function (data) {
       if (seq !== routeSeq) return;
@@ -369,10 +369,10 @@
             (!max || c.priceCents <= max * 100) &&
             (!avail || c.availability === avail);
         });
-        document.getElementById('caf-count').textContent = list.length + ' CAP(s) found';
+        document.getElementById('caf-count').textContent = list.length + ' CAF(s) found';
         document.getElementById('caf-results').innerHTML = list.length
           ? list.map(function (c) { return cafCard(c, true); }).join('')
-          : '<div class="card">No CAPs match those filters yet.</div>';
+          : '<div class="card">No CAFs match those filters yet.</div>';
       }
       form.addEventListener('submit', function (e) { e.preventDefault(); apply(); });
       form.addEventListener('input', apply);
@@ -386,7 +386,7 @@
 
   /* ---------- feed ---------- */
   function viewFeed(seq) {
-    app.innerHTML = '<div class="screen-head"><h1>Feed</h1><p>Kind posts from CAPs and CAFs.</p></div><div id="feed-body">' + wakingCard('the feed') + '</div>';
+    app.innerHTML = '<div class="screen-head"><h1>Feed</h1><p>Kind posts from CAFs and friends.</p></div><div id="feed-body">' + wakingCard('the feed') + '</div>';
     reloadView = function () { viewFeed(seq); };
     loadApi('/api/feed').then(function (data) {
       if (seq !== routeSeq) return;
@@ -396,7 +396,7 @@
         (me
           ? '<form class="card form" id="composer"><textarea name="body" maxlength="500" placeholder="Share encouragement, a small win, a kind word… (no contact details)"></textarea>' +
             '<p class="error status-line" data-form-error></p><button>Post</button></form>'
-          : '<p class="card"><a href="#/signup">Sign up</a> to post and follow CAPs.</p>') +
+          : '<p class="card"><a href="#/signup">Sign up</a> to post and follow CAFs.</p>') +
         (posts.length ? posts.map(function (p) { return postCard(p, true); }).join('')
           : '<p class="card">No posts yet.</p>');
       var form = document.getElementById('composer');
@@ -418,15 +418,15 @@
     if (me) { location.hash = '#/feed'; return; }
     var signup = mode === 'signup';
     app.innerHTML = '<div style="text-align:center;margin:10px 0 16px"><img src="logo.png" alt="cuteyea logo" width="84" height="84" style="border-radius:22px"><p class="brand-wordmark">cuteyea</p></div>' + (signup
-      ? '<div class="screen-head" style="text-align:center"><h1>Join Cute Affections</h1><p>Choose CAF or CAP. CAFs are Cute Affection Friends who subscribe; CAPs are Cute Affection Providers who self-select and receive the ♥ CAP badge. CAP access is always free. A CAP may optionally pick a preferred suggested amount at signup, or skip and suggest a subscription ($10/$20/$30/$40) later, while chatting. CAPs are not screened or vetted. Admins can read all messages for safety — see <a href="#/rules">Rules</a>.</p></div>'
-      : '<div class="screen-head" style="text-align:center"><h1>Welcome back</h1><p>Log in to your CAPs, diary DMs and subscriptions.</p></div>') +
+      ? '<div class="screen-head" style="text-align:center"><h1>Join Cute Affections</h1><p>Choose friend or CAF. Friends subscribe; CAFs are registered Cute Affection Friends who self-select and receive the ♥ CAF badge. CAF access is always free. A CAF may optionally pick a preferred suggested amount at signup, or skip and suggest a subscription ($10/$20/$30/$40) later, while chatting. CAFs are not screened or vetted. Admins can read all messages for safety — see <a href="#/rules">Rules</a>.</p></div>'
+      : '<div class="screen-head" style="text-align:center"><h1>Welcome back</h1><p>Log in to your CAFs, diary DMs and subscriptions.</p></div>') +
       '<form class="card form" id="auth-form">' +
       (signup
         ? '<label>Display name<input name="displayName" required placeholder="Your name or nickname"></label>' +
           '<label>Handle<input name="handle" required placeholder="nickname123"></label>' +
           '<fieldset><legend>I am joining as</legend>' +
-          '<label class="radio"><input type="radio" name="role" value="CLIENT" checked> CAF — I am a Cute Affection Friend, I want to subscribe to a CAP</label>' +
-          '<label class="radio"><input type="radio" name="role" value="CAP"> CAP — I am a Cute Affection Provider ♥ (free access, badge on my profile; I suggest subscriptions in chat)</label><fieldset><legend>Preferred suggested subscription (optional, CAPs only)</legend><div class="price-options"><label class="price-option"><input type="radio" name="priceCents" value="1000"><span>$10<small>/month</small></span></label><label class="price-option"><input type="radio" name="priceCents" value="2000"><span>$20<small>/month</small></span></label><label class="price-option"><input type="radio" name="priceCents" value="3000"><span>$30<small>/month</small></span></label><label class="price-option"><input type="radio" name="priceCents" value="4000"><span>$40<small>/month</small></span></label><label class="price-option"><input type="radio" name="priceCents" value="" checked><span>Skip<small>decide later</small></span></label></div><p class="muted">Optional — signup completes either way. This only sets the amount you prefer to suggest; you can change it later or suggest a different amount in chat.</p></fieldset></fieldset>'
+          '<label class="radio"><input type="radio" name="role" value="CLIENT" checked> Friend — I want to subscribe to a CAF</label>' +
+          '<label class="radio"><input type="radio" name="role" value="CAF"> CAF — I am a registered Cute Affection Friend ♥ (free access, badge on my profile; I suggest subscriptions in chat)</label><fieldset><legend>Preferred suggested subscription (optional, CAFs only)</legend><div class="price-options"><label class="price-option"><input type="radio" name="priceCents" value="1000"><span>$10<small>/month</small></span></label><label class="price-option"><input type="radio" name="priceCents" value="2000"><span>$20<small>/month</small></span></label><label class="price-option"><input type="radio" name="priceCents" value="3000"><span>$30<small>/month</small></span></label><label class="price-option"><input type="radio" name="priceCents" value="4000"><span>$40<small>/month</small></span></label><label class="price-option"><input type="radio" name="priceCents" value="" checked><span>Skip<small>decide later</small></span></label></div><p class="muted">Optional — signup completes either way. This only sets the amount you prefer to suggest; you can change it later or suggest a different amount in chat.</p></fieldset></fieldset>'
         : '') +
       '<label>Email<input name="email" type="email" required autocomplete="email"></label>' +
       '<label>Password<input name="password" type="password" required minlength="8" autocomplete="' + (signup ? 'new-password' : 'current-password') + '"></label>' +
@@ -517,7 +517,7 @@
         subBox + '</div>' +
         (isSelf && u.role === 'CAF'
           ? '<form class="card form" id="price-form"><h3 style="margin-top:0">Your preferred suggested subscription (optional)</h3>' +
-            '<p class="muted">Your access is always free and no amount is required. Pick a preferred tier to suggest to CAFs while chatting, or none — you can always suggest a different tier in chat.</p>' +
+            '<p class="muted">Your access is always free and no amount is required. Pick a preferred tier to suggest to friends while chatting, or none — you can always suggest a different tier in chat.</p>' +
             '<fieldset><legend>Preferred suggestion — pick one</legend><div class="price-options">' +
             [1000,2000,3000,4000].map(function (t) { return '<label class="price-option"><input type="radio" name="priceCents" value="' + t + '"' + (u.priceCents === t ? ' checked' : '') + '><span>' + money(t) + '<small>/month</small></span></label>'; }).join('') +
             '<label class="price-option"><input type="radio" name="priceCents" value=""' + (!u.priceCents ? ' checked' : '') + '><span>None<small>suggest in chat</small></span></label>' +
@@ -542,7 +542,7 @@
     }).catch(function (e) {
       if (seq !== routeSeq) return;
       document.getElementById('profile-body').innerHTML = e.status === 404
-        ? '<div class="card"><h1>Not found</h1><p>No one here by that handle. <a href="#/cafs">Browse CAPs</a></p></div>'
+        ? '<div class="card"><h1>Not found</h1><p>No one here by that handle. <a href="#/cafs">Browse CAFs</a></p></div>'
         : errorCard(e.message);
     });
   }
@@ -565,7 +565,7 @@
       if (!threads.length && Array.isArray(data && data.messages)) threads = data.messages;
       var el = document.getElementById('threads-body');
       if (!threads.length) {
-        el.innerHTML = '<p class="card">No threads yet. <a href="#/cafs">CAP</a> — subscribe to unlock a diary DM.</p>';
+        el.innerHTML = '<p class="card">No threads yet. <a href="#/cafs">CAF</a> — subscribe to unlock a diary DM.</p>';
         return;
       }
       el.innerHTML = threads.map(function (t) {
@@ -670,7 +670,7 @@
       var subs = asArray(data, ['subscriptions', 'subs', 'items']);
       var tips = asArray(data, ['tips']);
       var html = '';
-      if (!subs.length) html += '<p class="muted">No subscriptions yet. <a href="#/chat">Start a random chat</a> or <a href="#/cafs">browse CAPs</a>.</p>';
+      if (!subs.length) html += '<p class="muted">No subscriptions yet. <a href="#/chat">Start a random chat</a> or <a href="#/cafs">browse CAFs</a>.</p>';
       html += subs.map(function (s) {
         var caf = s.caf || s.user || s.other || {};
         return '<div class="card"><div class="row"><b>' + esc(caf.displayName) + '</b>' + badge(caf.role) +
@@ -678,7 +678,7 @@
           '<p>' + money(s.priceCents) + '/month · status ' + esc(s.status) +
           (s.currentPeriodEnd ? ' · current period ends ' + esc(fmtDay(s.currentPeriodEnd)) : '') +
           (s.cancelAtPeriodEnd ? '<span class="error"> · cancelling at period end — access and priority pairing continue until then</span>' : '') + '</p>' +
-          '<p class="muted">When you come online, you are paired with this CAP first when they are available.</p>' +
+          '<p class="muted">When you come online, you are paired with this CAF first when they are available.</p>' +
           (s.status === 'ACTIVE'
             ? '<span class="row">' + (s.cancelAtPeriodEnd
                 ? '<button data-action="sub-action" data-sub="undo-cancel" data-handle="' + esc(caf.handle) + '">Keep subscription (undo cancel)</button>'
@@ -751,7 +751,7 @@
       renderedKey = 'waiting'; lastMsgSig = '';
       root.innerHTML = '<div class="waiting-screen"><div class="pulse-rings"><img class="waiting-logo" src="logo.png" alt="cuteyea logo"></div>' +
         '<h2>Finding a new friend for you…</h2>' +
-        '<p>You are <b id="chat-me-name"></b>. Subscribers meet their CAP first; then random visitors meet available logged-in friends (♥ CAP first).</p>' +
+        '<p>You are <b id="chat-me-name"></b>. Subscribers meet their CAF first; then random visitors meet available logged-in friends (♥ CAF first).</p>' +
         '<p>Platonic friendship only. Admins can read messages for safety. Contact details are blocked.</p>' +
         '<span class="typing-dots" aria-hidden="true"><i></i><i></i><i></i></span>' +
         '<p class="error status-line" id="chat-error"></p><p class="ok" id="chat-notice"></p>' +
@@ -920,7 +920,7 @@
     onCleanup(function () { stopped = true; clearInterval(timer); closeTipModal(); });
   }
 
-  /* ---------- CAP suggest-subscription modal (in chat) ---------- */
+  /* ---------- CAF suggest-subscription modal (in chat) ---------- */
   var suggestBackdrop = null;
   function closeSuggestModal() { if (suggestBackdrop) { suggestBackdrop.remove(); suggestBackdrop = null; } }
   function openSuggestModal(onPick) {
@@ -929,7 +929,7 @@
     suggestBackdrop.className = 'modal-backdrop';
     suggestBackdrop.innerHTML = '<div class="modal card" role="dialog" aria-modal="true" aria-label="Suggest subscription">' +
       '<h3 style="margin-top:0">Suggest a subscription</h3>' +
-      '<p class="muted">Your access is always free. Pick an amount to suggest to this CAF — they will see an offer card in this chat and can accept or decline.</p>' +
+      '<p class="muted">Your access is always free. Pick an amount to suggest to this friend — they will see an offer card in this chat and can accept or decline.</p>' +
       '<div class="price-options">' +
       [1000,2000,3000,4000].map(function (t) {
         return '<label class="price-option"><input type="radio" name="suggestTier" value="' + t + '"' + (me && me.priceCents === t ? ' checked' : '') + '><span>' + money(t) + '<small>/month</small></span></label>';
@@ -951,7 +951,7 @@
   }
 
   /* ---------- subscribe confirmation modal ----------
-     CAP sets the price (tier $10/$20/$30/$40); the CAF sees that exact
+     CAF sets the price (tier $10/$20/$30/$40); the CAF sees that exact
      price and confirms before any subscribe POST is sent. */
   var subBackdrop = null;
   function closeSubscribeModal() { if (subBackdrop) { subBackdrop.remove(); subBackdrop = null; } }
@@ -963,7 +963,7 @@
     subBackdrop.innerHTML = '<div class="modal card" role="dialog" aria-modal="true" aria-label="Confirm subscription">' +
       '<h3 style="margin-top:0">Subscribe to ' + esc(name) + '</h3><div data-sub-body>' +
       '<p style="font-size:22px"><b>' + money(partner.priceCents) + '/month</b></p>' +
-      '<p class="muted">Suggested by ' + esc(name) + ' (CAP). Unlocks their private diary DM and priority pairing when you come online. Cancel anytime — access continues to the end of the paid period. Mock checkout — no real card is charged yet.</p>' +
+      '<p class="muted">Suggested by ' + esc(name) + ' (CAF). Unlocks their private diary DM and priority pairing when you come online. Cancel anytime — access continues to the end of the paid period. Mock checkout — no real card is charged yet.</p>' +
       '<p class="error status-line" data-sub-modal-error></p>' +
       '<div class="row"><button data-sub-confirm>Confirm — subscribe ' + money(partner.priceCents) + '/month</button>' +
       '<button type="button" class="ghost" data-sub-cancel>Not now</button></div></div></div>';
@@ -1091,7 +1091,7 @@
         var gross = active.reduce(function (a, s) { return a + (s.priceCents || 0); }, 0);
         var cut = active.reduce(function (a, s) { return a + (s.platformCutCents || 0); }, 0);
         var html = '<div class="stat-grid">' +
-          '<div class="card"><b>' + users.length + '</b><p class="muted">users (' + users.filter(function (u) { return u.role === 'CAF'; }).length + ' CAPs)</p></div>' +
+          '<div class="card"><b>' + users.length + '</b><p class="muted">users (' + users.filter(function (u) { return u.role === 'CAF'; }).length + ' CAFs)</p></div>' +
           '<div class="card"><b>' + active.length + '</b><p class="muted">active subscriptions</p></div>' +
           '<div class="card"><b>' + money(gross) + '/mo</b><p class="muted">gross subscription value</p></div>' +
           '<div class="card"><b>' + money(cut) + '/mo</b><p class="muted">platform cut</p></div></div>';
@@ -1144,13 +1144,13 @@
 
         html += '<h2>Users</h2>' + table(['User', 'Role', 'Status', 'KYC / subaccount', 'Action'], users.map(function (u) {
           return '<tr><td><a href="' + profileHref(u.handle) + '">' + esc(u.displayName) + '</a> @' + esc(u.handle) +
-            (u.email ? '<div class="muted">' + esc(u.email) + '</div>' : '') + '</td><td>' + badge(u.role) + ' ' + esc(u.role === 'CAF' ? 'CAP' : u.role === 'CLIENT' ? 'CAF' : u.role) +
+            (u.email ? '<div class="muted">' + esc(u.email) + '</div>' : '') + '</td><td>' + badge(u.role) + ' ' + esc(u.role === 'CAF' ? 'CAF' : u.role === 'CLIENT' ? 'friend' : u.role) +
             '</td><td>' + esc(u.status) + '</td><td class="muted">' + esc(u.kycStatus || '') +
             (u.whopSubaccountId ? ' · ' + esc(u.whopSubaccountId) : '') + '</td><td>' +
             (u.role !== 'ADMIN' ? banButtons(u.handle, u.status) : '') + '</td></tr>';
         }));
 
-        html += '<h2>Subscriptions</h2>' + table(['CAF → CAP', 'Status', 'Price', 'Platform cut', 'Whop ID'], subs.map(function (s) {
+        html += '<h2>Subscriptions</h2>' + table(['Friend → CAF', 'Status', 'Price', 'Platform cut', 'Whop ID'], subs.map(function (s) {
           return '<tr><td>@' + esc(s.client && s.client.handle) + ' → @' + esc(s.caf && s.caf.handle) +
             '</td><td>' + esc(s.status) + '</td><td>' + money(s.priceCents) + '</td><td>' + money(s.platformCutCents) +
             '</td><td class="muted">' + esc(s.whopSubscriptionId || '') + '</td></tr>';
@@ -1171,35 +1171,35 @@
       '<img class="cover-small" src="cover.jpg" alt="A quiet morning diary and coffee moment">' +
       '<div class="card"><h3 style="margin-top:0">Start with a conversation</h3>' +
       '<p>Tap <b>Start chatting</b> — no signup needed. You are paired with a random person for kind, platonic companionship: affectionate words that soothe and comfort, surprise check-ins and jokes, and someone who asks how you are, really.</p>' +
-      '<p><b>Pairing order:</b> subscribers are paired with their CAP first when they come online; random visitors meet an available logged-in friend next (♥ CAP badge first); two random visitors may be paired; if everyone is busy, you wait briefly while we find a new friend. Tap <b>Next person</b> anytime.</p>' +
-      '<p><b>Tip &amp; subscribe:</b> beside a logged-in username in chat, <b>Tip my time</b> sends them a tip and <b>Subscribe</b> unlocks their private diary DM plus priority pairing. <b>CAP access is always free</b> — picking a preferred amount at signup is optional — while chatting, a CAP may <b>suggest</b> a subscription ($10/$20/$30/$40) and the CAF accepts or declines the offer card in chat. Cancel anytime — access continues to the end of the paid period and cancelling can be undone.</p></div>' +
+      '<p><b>Pairing order:</b> subscribers are paired with their CAF first when they come online; random visitors meet an available logged-in friend next (♥ CAF badge first); two random visitors may be paired; if everyone is busy, you wait briefly while we find a new friend. Tap <b>Next person</b> anytime.</p>' +
+      '<p><b>Tip &amp; subscribe:</b> beside a logged-in username in chat, <b>Tip my time</b> sends them a tip and <b>Subscribe</b> unlocks their private diary DM plus priority pairing. <b>CAF access is always free</b> — picking a preferred amount at signup is optional — while chatting, a CAF may <b>suggest</b> a subscription ($10/$20/$30/$40) and the friend accepts or declines the offer card in chat. Cancel anytime — access continues to the end of the paid period and cancelling can be undone.</p></div>' +
       '<div class="card"><h3 style="margin-top:0">The boundaries</h3>' +
       '<p>Platonic friendship only — no romance, flirting, dating, sexual content, meetings, or therapy. For married &amp; committed people who intend to stay faithful. Connect without cheating.</p>' +
-      '<p>Admins can read all messages for safety. Phone numbers (digits or spelled out), emails, handles and links are blocked. CAPs are self-registered and are <b>not screened or vetted</b>.</p>' +
+      '<p>Admins can read all messages for safety. Phone numbers (digits or spelled out), emails, handles and links are blocked. CAFs are self-registered and are <b>not screened or vetted</b>.</p>' +
       '<p>In crisis call/text <b>988</b> (US) or emergency services.</p>' +
       '<p>You have only one life to live, and you deserve to live it happily.</p></div>' +
       '<div class="card"><h3 style="margin-top:0">Menu</h3><nav class="menu-list">' +
-      '<a href="#/cafs">♥ CAP</a><a href="#/feed">Feed</a><a href="#/messages">Messages</a>' +
+      '<a href="#/cafs">♥ CAF</a><a href="#/feed">Feed</a><a href="#/messages">Messages</a>' +
       '<a href="#/subscriptions">My subscriptions</a><a href="#/rules">Rules</a><a href="#/terms">Terms</a>' +
       '<a href="#/privacy">Privacy</a><a href="#/refund">Refunds &amp; cancellation</a></nav></div>',
     rules: '<h1>Rules — Connect without cheating</h1><div class="card">' +
       '<p><b>Platonic friendship only.</b> No romance, flirting, dating, sexual content, photos for attraction, meetings, or contact outside Cute Affections.</p>' +
-      '<p><b>Not therapy.</b> CAPs are providers of platonic companionship, not therapists, counsellors or medical professionals. No diagnosis or treatment. In crisis, call/text <b>988</b> (US) or emergency services.</p>' +
+      '<p><b>Not therapy.</b> CAFs are providers of platonic companionship, not therapists, counsellors or medical professionals. No diagnosis or treatment. In crisis, call/text <b>988</b> (US) or emergency services.</p>' +
       '<p><b>Admins can read all messages.</b> Diary DMs are private from other members, but platform admins monitor messages for safety and rule enforcement. Do not share anything you need kept from the platform.</p>' +
       '<p><b>No contact details.</b> Phone numbers (digits or spelled out), emails, social handles and links are blocked in posts and DMs. Attempts are logged; repeat attempts can suspend or ban your account.</p>' +
       '<p><b>Random chat:</b> visitors may chat without an account as a Stranger. The same platonic rules, admin visibility and contact-detail blocking apply. Anonymous sessions can be banned.</p>' +
       '<p><b>18+ only.</b> Married or committed adults who want to stay faithful. Nickname or first name only.</p>' +
-      '<p><b>CAPs are self-registered</b> and are not screened or vetted by Cute Affections. Report or block anyone who breaks these rules.</p>' +
+      '<p><b>CAFs are self-registered</b> and are not screened or vetted by Cute Affections. Report or block anyone who breaks these rules.</p>' +
       '<p>Surprise check-ins and jokes are part of the friendship. You have only one life to live, and you deserve to live it happily.</p></div>',
     terms: '<h1>Terms (prototype draft)</h1><div class="card">' +
-      '<p>Cute Affections is a platonic companionship marketplace. CAPs (Cute Affection Providers) access the app free and suggest a subscription amount ($10/$20/$30/$40) to a CAF (Cute Affection Friend/client) while chatting; the CAF accepts or declines in chat, or subscribes at a CAP&rsquo;s preferred suggested tier where one is set; Cute Affections takes a platform cut via Whop subaccounts. Subscriptions renew monthly until cancelled; cancelling keeps access and priority pairing until the end of the current paid period, and can be undone before then in Subscriptions.</p>' +
-      '<p>By using the service you agree to the <a href="#/rules">Rules</a>, attest you are 18+, and consent to admin review of all messages (including random chats) for safety; messages are stored and are not unread by the platform. Accounts breaking rules may be suspended or banned. CAPs are independent, self-registered users, not employees, therapists or vetted professionals.</p>' +
+      '<p>Cute Affections is a platonic companionship marketplace. CAFs (registered Cute Affection Friends) access the app free and suggest a subscription amount ($10/$20/$30/$40) to a friend while chatting; the friend accepts or declines in chat, or subscribes at a CAF&rsquo;s preferred suggested tier where one is set; Cute Affections takes a platform cut via Whop subaccounts. Subscriptions renew monthly until cancelled; cancelling keeps access and priority pairing until the end of the current paid period, and can be undone before then in Subscriptions.</p>' +
+      '<p>By using the service you agree to the <a href="#/rules">Rules</a>, attest you are 18+, and consent to admin review of all messages (including random chats) for safety; messages are stored and are not unread by the platform. Accounts breaking rules may be suspended or banned. CAFs are independent, self-registered users, not employees, therapists or vetted professionals.</p>' +
       '<p>Final legal terms require owner/legal review before launch.</p></div>',
     privacy: '<h1>Privacy (prototype draft)</h1><div class="card">' +
       '<p>We store account, profile, post, subscription and message data on our server to operate the service. <b>Admins can read all messages</b> for safety and moderation; messages are not end-to-end encrypted and are not private from the platform.</p>' +
-      '<p>Payments and CAP identity verification are handled by Whop; we do not store card or bank details. Blocked contact-detail attempts are logged. Final privacy policy, retention and deletion process require owner/legal review before launch.</p></div>',
+      '<p>Payments and CAF identity verification are handled by Whop; we do not store card or bank details. Blocked contact-detail attempts are logged. Final privacy policy, retention and deletion process require owner/legal review before launch.</p></div>',
     refund: '<h1>Refunds &amp; cancellation (prototype draft)</h1><div class="card">' +
-      '<p>Cancel anytime from the CAP profile or in <a href="#/subscriptions">Subscriptions</a>. Cancelling keeps diary DM access and priority pairing until the end of the current paid period, and can be undone before then; access locks when the period ends. Final refund policy (pro-rating, exceptions, chargeback handling) is an open owner decision and must be published before real payments.</p></div>'
+      '<p>Cancel anytime from the CAF profile or in <a href="#/subscriptions">Subscriptions</a>. Cancelling keeps diary DM access and priority pairing until the end of the current paid period, and can be undone before then; access locks when the period ends. Final refund policy (pro-rating, exceptions, chargeback handling) is an open owner decision and must be published before real payments.</p></div>'
   };
 
   /* ---------- global click delegation ---------- */
@@ -1272,7 +1272,7 @@
   var TITLES = {
     '/': 'cuteyea — Connect with emotional support friends without cheating on your partner',
     '/chat': 'Random chat | cuteyea',
-    '/cafs': 'CAP | cuteyea',
+    '/cafs': 'CAF | cuteyea',
     '/feed': 'Feed | cuteyea',
     '/login': 'Log in | cuteyea',
     '/signup': 'Sign up | cuteyea',

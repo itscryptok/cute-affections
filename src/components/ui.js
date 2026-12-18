@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-export const Badge = ({role}) => role==='CAF' ? <span className="badge" title="Cute Affection Provider">♥ CAP</span> : role==='ADMIN' ? <span className="badge admin">ADMIN</span> : null;
+export const Badge = ({role}) => role==='CAF' ? <span className="badge" title="Cute Affection Provider">♥ CAF</span> : role==='ADMIN' ? <span className="badge admin">ADMIN</span> : null;
 import { money } from '@/lib/format';
 export function Avatar({user,size=44}){ const initials=(user.displayName||user.handle).slice(0,2).toUpperCase();
   return <span className="avatar" style={{width:size,height:size,fontSize:size*0.36}}>{initials}</span>; }
@@ -18,8 +18,8 @@ export function AuthForm({mode}){
     {mode==='signup' && <><label>Display name<input name="displayName" required placeholder="Your name or nickname"/></label>
     <label>Handle<input name="handle" required placeholder="nickname123"/></label>
     <fieldset><legend>I am joining as</legend>
-      <label className="radio"><input type="radio" name="role" value="CLIENT" defaultChecked/> CAF — I am a Cute Affection Friend, I want to subscribe to a CAP</label>
-      <label className="radio"><input type="radio" name="role" value="CAP"/> CAP — I am a Cute Affection Provider ♥ (free access, badge on my profile; I suggest subscriptions in chat)</label>
+      <label className="radio"><input type="radio" name="role" value="CLIENT" defaultChecked/> Friend — I want to subscribe to a CAF</label>
+      <label className="radio"><input type="radio" name="role" value="CAF"/> CAF — I am a registered Cute Affection Friend ♥ (free access, badge on my profile; I suggest subscriptions in chat)</label>
     </fieldset></>}
     <label>Email<input name="email" type="email" required/></label>
     <label>Password<input name="password" type="password" required minLength={8}/></label>

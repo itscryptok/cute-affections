@@ -20,9 +20,9 @@ export async function POST(req){
     await db.subscription.update({where:{id:ex.id},data:{cancelAtPeriodEnd:false,cancelledAt:null}});
     return NextResponse.json({status:'ACTIVE',cancelAtPeriodEnd:false,dmUnlocked:true});
   }
-  if(caf.status!=='ACTIVE') return NextResponse.json({error:'This CAP is not accepting subscriptions.'},{status:403});
+  if(caf.status!=='ACTIVE') return NextResponse.json({error:'This CAF is not accepting subscriptions.'},{status:403});
   const activeCount = await db.subscription.count({where:{cafId:caf.id,status:'ACTIVE'}});
-  if(activeCount>=caf.capacity && ex?.status!=='ACTIVE') return NextResponse.json({error:'This CAP is at capacity.'},{status:409});
+  if(activeCount>=caf.capacity && ex?.status!=='ACTIVE') return NextResponse.json({error:'This CAF is at capacity.'},{status:409});
   if (!caf.priceCents) return NextResponse.json({error:`Ask ${caf.displayName} to suggest a subscription amount in chat first.`},{status:409});
   const s = await createSubscription({client:u,caf});
   const sub = ex

@@ -24,7 +24,7 @@ export default async function Admin(){
   const gross=active.reduce((a,s)=>a+s.priceCents,0), cut=active.reduce((a,s)=>a+s.platformCutCents,0);
   return <><h1>Admin dashboard</h1>
     <div className="grid">
-      <div className="card"><b>{users.length}</b><p className="muted">users ({users.filter(u=>u.role==='CAF').length} CAPs)</p></div>
+      <div className="card"><b>{users.length}</b><p className="muted">users ({users.filter(u=>u.role==='CAF').length} CAFs)</p></div>
       <div className="card"><b>{active.length}</b><p className="muted">active subscriptions</p></div>
       <div className="card"><b>{money(gross)}/mo</b><p className="muted">gross subscription value</p></div>
       <div className="card"><b>{money(cut)}/mo</b><p className="muted">platform cut</p></div>
@@ -67,7 +67,7 @@ export default async function Admin(){
         <td>{u.role!=='ADMIN' && <AdminBan handle={u.handle} status={u.status}/>}</td></tr>)}
     </tbody></table>
     <h2>Subscriptions</h2>
-    <table><thead><tr><th>CAF → CAP</th><th>Status</th><th>Price</th><th>Platform cut</th><th>Whop ID</th></tr></thead><tbody>
+    <table><thead><tr><th>CAF → CAF</th><th>Status</th><th>Price</th><th>Platform cut</th><th>Whop ID</th></tr></thead><tbody>
       {subs.map(s=><tr key={s.id}><td>@{s.client.handle} → @{s.caf.handle}</td><td>{s.status}</td>
         <td>{money(s.priceCents)}</td><td>{money(s.platformCutCents)}</td><td className="muted">{s.whopSubscriptionId}</td></tr>)}
     </tbody></table>

@@ -2,7 +2,7 @@
 
 Vanilla HTML/CSS/JS SPA, no build step. Deploy this folder as a static site;
 the API runs as a separate service. The landing page is static HTML and paints
-instantly even while the API service is asleep; CAP cards and chat connect
+instantly even while the API service is asleep; CAF cards and chat connect
 asynchronously with "waking up" states and retry/backoff.
 
 - `index.html` — shell + instant landing + SEO/OG meta
@@ -24,7 +24,7 @@ allow those headers from the static origin.
 
 - `POST /api/auth/login|signup` → `{user, token}` (token persisted to
   `ca_token`; `sessionToken`/`accessToken` also accepted). Signup body:
-  `{displayName, handle, role: CLIENT (CAF) | CAP, email, password, adult, consent}`.
+  `{displayName, handle, role: CLIENT (CAF) | CAF, email, password, adult, consent}`.
 - `POST /api/auth/logout` → `{ok:true}`
 - `GET /api/me` → `{user: <publicUser>|null}` (bare user object also accepted)
 - `GET /api/cafs` → `{cafs: [<publicUser + subscriberCount>]}` (bare array OK)

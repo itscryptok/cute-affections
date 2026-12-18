@@ -351,7 +351,7 @@ th{color:var(--navy);background:var(--lav2)}
 @media(min-width:900px){.home-logo{width:264px;height:auto}}
 .brand img.brand-mark{width:auto;height:34px;border-radius:0;box-shadow:none}
 
-/* CAP subscription price tiers ($10/$20/$30/$40) — selectable option cards */
+/* CAF subscription price tiers ($10/$20/$30/$40) — selectable option cards */
 .price-options{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:8px 0}
 .price-option{display:block;cursor:pointer}
 .price-option input{position:absolute;opacity:0;pointer-events:none}
@@ -362,7 +362,7 @@ th{color:var(--navy);background:var(--lav2)}
 .price-option input:focus-visible + span{outline:3px solid #c9b8ff;outline-offset:2px}
 @media (max-width:420px){.price-options{grid-template-columns:repeat(2,1fr)}}
 
-/* In-chat subscription offer card (CAP suggests, CAF accepts/declines) */
+/* In-chat subscription offer card (CAF suggests, friend accepts/declines) */
 .offer-card{background:linear-gradient(160deg,#f4f1ff,#e9e4fb);border:2px solid var(--purple);border-radius:20px;padding:16px;margin:10px auto;max-width:92%;color:var(--navy);box-shadow:var(--shadow)}
 .offer-card .row{gap:10px;flex-wrap:wrap}
 

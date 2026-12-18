@@ -16,6 +16,6 @@ export default async function Messages(){
       <Avatar user={other}/><div style={{flex:1}}><a href={`/messages/${other.handle}`}><b>{other.displayName}</b></a> <Badge role={other.role}/>
       <div className="muted">@{other.handle} · subscription {sub.status}</div></div>
       <a className="button" href={`/messages/${other.handle}`}>{sub.status==='ACTIVE'?'Open':'Locked'}</a></div>)}
-    {seen.size===0 && <p className="card">No threads yet. <a href="/cafs">CAP</a> and subscribe to unlock a diary DM.</p>}
+    {seen.size===0 && <p className="card">No threads yet. <a href="/cafs">CAF</a> and subscribe to unlock a diary DM.</p>}
   </>;
 }
