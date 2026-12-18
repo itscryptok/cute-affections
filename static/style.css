@@ -317,8 +317,16 @@ th{color:var(--navy);background:var(--lav2)}
 }
 
 /* clean breathable landing + menu */
-.menu-btn{color:#fff;font-size:22px;min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;border-radius:12px}
+.menu-btn{color:#fff;background:transparent;font-size:22px;min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;border-radius:12px;padding:0}
 .menu-btn:hover{background:rgba(201,184,255,.18)}
+.site-menu{position:absolute;top:calc(66px + env(safe-area-inset-top,0px));right:12px;z-index:60;width:min(280px,calc(100% - 24px));background:#fff;border:1px solid var(--line);border-radius:18px;box-shadow:0 18px 44px rgba(11,21,51,.35);padding:8px;display:grid}
+.site-menu[hidden]{display:none}
+.site-menu a{padding:13px 14px;border-radius:12px;font-weight:650;color:var(--navy);min-height:48px;display:flex;align-items:center}
+.site-menu a:hover,.site-menu a:focus-visible{background:var(--lav2)}
+.about-top{display:flex;justify-content:flex-end;margin:0 2px 4px}
+.about-menu-link{background:transparent;color:var(--purple-dark,#5b3fc4);font-weight:750;font-size:15px;min-height:44px;padding:10px 6px;text-decoration:underline;text-underline-offset:3px}
+.about-menu-link:hover{background:transparent;color:var(--navy)}
+#about-menu{scroll-margin-top:14px}
 .home-screen{justify-content:center;gap:0;padding-bottom:18px}
 .home-logo{width:104px;height:104px;border-radius:26px}
 .home-screen h1{margin-top:22px;font-size:30px}
