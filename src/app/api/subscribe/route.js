@@ -20,12 +20,13 @@ export async function POST(req){
     await db.subscription.update({where:{id:ex.id},data:{cancelAtPeriodEnd:false,cancelledAt:null}});
     return NextResponse.json({status:'ACTIVE',cancelAtPeriodEnd:false,dmUnlocked:true});
   }
-  if(caf.status!=='ACTIVE') return NextResponse.json({error:'This CAF is not accepting subscriptions.'},{status:403});
+  if(caf.status!=='ACTIVE') return NextResponse.json({error:'This CAP is not accepting subscriptions.'},{status:403});
   const activeCount = await db.subscription.count({where:{cafId:caf.id,status:'ACTIVE'}});
-  if(activeCount>=caf.capacity && ex?.status!=='ACTIVE') return NextResponse.json({error:'This CAF is at capacity.'},{status:409});
+  if(activeCount>=caf.capacity && ex?.status!=='ACTIVE') return NextResponse.json({error:'This CAP is at capacity.'},{status:409});
+  if (!caf.priceCents) return NextResponse.json({error:`Ask ${caf.displayName} to suggest a subscription amount in chat first.`},{status:409});
   const s = await createSubscription({client:u,caf});
   const sub = ex
     ? await db.subscription.update({where:{id:ex.id},data:{status:'ACTIVE',priceCents:s.priceCents,platformCutCents:s.platformCutCents,whopSubscriptionId:s.subscriptionId,cancelledAt:null,cancelAtPeriodEnd:false,currentPeriodEnd:new Date(Date.now()+30*864e5)}})
     : await db.subscription.create({data:{clientId:u.id,cafId:caf.id,status:'ACTIVE',priceCents:s.priceCents,platformCutCents:s.platformCutCents,whopSubscriptionId:s.subscriptionId,currentPeriodEnd:new Date(Date.now()+30*864e5)}});
-  return NextResponse.json({status:'ACTIVE',dmUnlocked:true,priceCents:sub.priceCents,platformCutCents:sub.platformCutCents,mock:true});
+  return NextResponse.json({status:'ACTIVE',dmUnlocked:true,priceCents:sub.priceCents,platformCutCents:sub.platformCutCents,mock:true,provider:{handle:caf.handle,displayName:caf.displayName}});
 }

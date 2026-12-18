@@ -27,6 +27,7 @@ export async function GET(req) {
   const me = await currentUser().catch(() => null);
   return NextResponse.json({
     cafs: cafs.map(c => ({ ...publicUser(c), subscriberCount: c.subsAsCaf.length })),
+    caps: cafs.map(c => ({ ...publicUser(c), subscriberCount: c.subsAsCaf.length })),
     zones,
     me: publicUser(me),
   });

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { ensureParticipant, participantState, endChat, tryMatchAll } from '@/lib/random';
 import { checkContact, flagCheck } from '@/lib/filter';
+import { createSubscription } from '@/lib/whop';
 
 function shape(st, user, anonToken = null) {
   return {
@@ -61,6 +62,43 @@ export async function POST(req) {
     }
     const reason = flagCheck(text);
     await db.randomMessage.create({ data: { chatId: participant.currentChatId, senderId: participant.id, body: text.slice(0, 2000), flagged: !!reason, flagReason: reason } });
+
+  } else if (action === 'suggest' || action === 'accept-offer' || action === 'decline-offer') {
+    // CAP suggests a subscription tier inside the chat; CAF accepts/declines.
+    if (!participant.currentChatId) return NextResponse.json({ error: 'You are not in a chat yet.' }, { status: 409 });
+    const st0 = await participantState(participant);
+    if (!st0.partner) return NextResponse.json({ error: 'No partner in this chat yet.' }, { status: 409 });
+    if (action === 'suggest') {
+      if (!user || user.role !== 'CAF') return NextResponse.json({ error: 'Only CAPs can suggest a subscription.' }, { status: 403 });
+      const TIERS = [1000, 2000, 3000, 4000];
+      const priceCents = Number(body.priceCents);
+      if (!TIERS.includes(priceCents)) return NextResponse.json({ error: 'Suggest $10, $20, $30 or $40/month.' }, { status: 400 });
+      const pending = await db.randomMessage.findFirst({ where: { chatId: participant.currentChatId, kind: 'OFFER', offerStatus: 'PENDING' } });
+      if (pending) return NextResponse.json({ error: 'An offer is already pending in this conversation.' }, { status: 409 });
+      await db.randomMessage.create({ data: { chatId: participant.currentChatId, senderId: participant.id,
+        kind: 'OFFER', offerPriceCents: priceCents, offerStatus: 'PENDING',
+        body: `${user.displayName} suggests subscribing for $${priceCents / 100}/month` } });
+      await db.user.update({ where: { id: user.id }, data: { priceCents } }).catch(() => {}); // remember preferred tier
+    } else {
+      const offer = await db.randomMessage.findUnique({ where: { id: String(body.offerId || '') } });
+      if (!offer || offer.chatId !== participant.currentChatId || offer.kind !== 'OFFER' || offer.offerStatus !== 'PENDING' || offer.senderId === participant.id)
+        return NextResponse.json({ error: 'That offer is no longer pending.' }, { status: 409 });
+      if (action === 'decline-offer') {
+        await db.randomMessage.update({ where: { id: offer.id }, data: { offerStatus: 'DECLINED' } });
+      } else {
+        if (!user) return NextResponse.json({ error: 'Sign up or log in as a CAF to accept this subscription.' }, { status: 401 });
+        const capUser = await db.user.findUnique({ where: { id: st0.partner.userId || '' } });
+        if (!capUser) return NextResponse.json({ error: 'Provider not found.' }, { status: 404 });
+        const s = await createSubscription({ client: user, caf: capUser, priceCents: offer.offerPriceCents });
+        const ex = await db.subscription.findUnique({ where: { clientId_cafId: { clientId: user.id, cafId: capUser.id } } });
+        const data = { status: 'ACTIVE', priceCents: s.priceCents, platformCutCents: s.platformCutCents,
+          whopSubscriptionId: s.subscriptionId, cancelledAt: null, cancelAtPeriodEnd: false,
+          currentPeriodEnd: new Date(Date.now() + 30 * 864e5) };
+        if (ex) await db.subscription.update({ where: { id: ex.id }, data });
+        else await db.subscription.create({ data: { clientId: user.id, cafId: capUser.id, ...data } });
+        await db.randomMessage.update({ where: { id: offer.id }, data: { offerStatus: 'ACCEPTED' } });
+      }
+    }
   } else if (action === 'report' || action === 'block') {
     const st = await participantState(participant);
     if (st.partner) {

@@ -3,6 +3,11 @@
    thing talks to the separate API service (window.CA_API_BASE, see config.js;
    override per-load with ?api=http://localhost:3000 for local testing).
    Auth: Authorization: Bearer <localStorage ca_token>.
+   Terminology (Dec 18 2026): providers are CAP (Cute Affection Providers),
+   clients are CAF (Cute Affection Friends). Internal DB role values are
+   unchanged: role 'CAF' = provider CAP, role 'CLIENT' = client CAF.
+   CAP access is always free; amount at signup is optional (skip/decide later). In chat a CAP suggests
+   a $10/$20/$30/$40 tier as an offer card; CAF accepts/declines.
    Anonymous random chat: x-anon-token <localStorage ca_anon>, persisted from
    the anonToken field (or x-anon-token header) returned by /api/random. */
 (function () {
@@ -40,7 +45,7 @@
   function fmtDay(v) { var d = new Date(v); return isNaN(d) ? '' : d.toLocaleDateString(); }
   function fmtTime(v) { var d = new Date(v); return isNaN(d) ? '' : d.toLocaleTimeString(); }
   function badge(role) {
-    if (role === 'CAF') return ' <span class="badge" title="Cute Affection Friend">♥ CAF</span>';
+    if (role === 'CAF') return ' <span class="badge" title="Cute Affection Provider">♥ CAP</span>';
     if (role === 'ADMIN') return ' <span class="badge admin">ADMIN</span>';
     return '';
   }
@@ -231,10 +236,10 @@
         ? '<p class="muted">' + esc(c.timezone || '') + ' · ' + esc(c.languages || '') + '<br>' + esc(c.styleTags || '') +
           '<br>Replies: ' + esc(c.replyWindows || '') + '<br>' + esc(c.availability || '') +
           (subs != null && c.capacity ? ' · ' + subs + '/' + c.capacity + ' subscribers' : '') + '</p>' +
-          '<p><b>' + money(c.priceCents) + '/month</b></p>' +
+          (c.priceCents ? '<p><b>Free to chat</b> · ' + esc(c.displayName) + ' suggests subscribing for <b>' + money(c.priceCents) + '/month</b></p>' : '<p><b>Free to chat</b> · subscription by suggestion in chat</p>') +
           '<a class="button" href="' + profileHref(c.handle) + '">View profile</a>'
         : '<p class="muted">' + esc(c.styleTags || '') + ' · ' + esc(c.languages || '') + '</p>' +
-          '<p><b>' + money(c.priceCents) + '/month</b> · replies ' + esc(c.replyWindows || '') + '</p>') +
+          '<p><b>Free to chat</b>' + (c.priceCents ? ' · suggests ' + money(c.priceCents) + '/month' : ' · subscription by suggestion') + ' · replies ' + esc(c.replyWindows || '') + '</p>') +
       '</div>';
   }
   function likeCount(p) {
@@ -287,7 +292,7 @@
       var cafs = asArray(data, ['cafs', 'users', 'items']).slice(0, 6);
       grid.innerHTML = cafs.length
         ? cafs.map(function (c) { return cafCard(c, false); }).join('')
-        : '<div class="card" style="grid-column:1/-1">No Cute Affection Friends yet — be the first: <a href="#/signup">sign up as a CAF</a>.</div>';
+        : '<div class="card" style="grid-column:1/-1">No Cute Affection Providers yet — be the first: <a href="#/signup">sign up as a CAP</a>.</div>';
     }).catch(function (e) {
       if (seq !== routeSeq) return;
       grid.innerHTML = '<div class="card waking" style="grid-column:1/-1"><p class="error">' + esc(e.message) + '</p>' +
@@ -322,12 +327,12 @@
     });
   }
 
-  /* ---------- CAF directory ---------- */
+  /* ---------- CAP directory (route #/cafs kept; internal role 'CAF' = provider CAP) ---------- */
   function viewCafs(seq, query) {
-    app.innerHTML = '<div class="screen-head"><h1>CAF ♥</h1>' +
-      '<p>CAFs are self-registered with the ♥ CAF badge — not screened or vetted. Admins monitor messages and enforce the platonic rules.</p></div>' +
+    app.innerHTML = '<div class="screen-head"><h1>CAP ♥</h1>' +
+      '<p>CAPs (Cute Affection Providers) are self-registered with the ♥ CAP badge — not screened or vetted. Chat is free — a CAP may suggest a subscription ($10/$20/$30/$40) while you chat. Admins monitor messages and enforce the platonic rules.</p></div>' +
       '<img class="cover-small" src="cover.jpg" alt="A quiet morning diary and coffee moment">' +
-      '<div id="cafs-body">' + wakingCard('Cute Affection Friends') + '</div>';
+      '<div id="cafs-body">' + wakingCard('Cute Affection Providers') + '</div>';
     reloadView = function () { viewCafs(seq, query); };
     loadApi('/api/cafs').then(function (data) {
       if (seq !== routeSeq) return;
@@ -342,7 +347,8 @@
         zones.map(function (z) { return '<option' + (query.get('tz') === z ? ' selected' : '') + '>' + esc(z) + '</option>'; }).join('') + '</select>' +
         '<input name="lang" placeholder="Language" value="' + esc(query.get('lang') || '') + '">' +
         '<input name="style" placeholder="Style (warm, funny…)" value="' + esc(query.get('style') || '') + '">' +
-        '<input name="max" type="number" min="0" placeholder="Max $/month" value="' + esc(query.get('max') || '') + '">' +
+        '<select name="max"><option value="">Any price tier</option>' +
+        [10,20,30,40].map(function (t) { return '<option value="' + t + '"' + (query.get('max') == t ? ' selected' : '') + '>Up to $' + t + '/month</option>'; }).join('') + '</select>' +
         '<select name="avail"><option value="">Any availability</option>' +
         ['Open', 'Limited', 'Waitlist'].map(function (a) {
           return '<option' + (query.get('avail') === a ? ' selected' : '') + '>' + a + '</option>';
@@ -363,10 +369,10 @@
             (!max || c.priceCents <= max * 100) &&
             (!avail || c.availability === avail);
         });
-        document.getElementById('caf-count').textContent = list.length + ' CAF(s) found';
+        document.getElementById('caf-count').textContent = list.length + ' CAP(s) found';
         document.getElementById('caf-results').innerHTML = list.length
           ? list.map(function (c) { return cafCard(c, true); }).join('')
-          : '<div class="card">No CAFs match those filters yet.</div>';
+          : '<div class="card">No CAPs match those filters yet.</div>';
       }
       form.addEventListener('submit', function (e) { e.preventDefault(); apply(); });
       form.addEventListener('input', apply);
@@ -380,7 +386,7 @@
 
   /* ---------- feed ---------- */
   function viewFeed(seq) {
-    app.innerHTML = '<div class="screen-head"><h1>Feed</h1><p>Kind posts from Friends and clients.</p></div><div id="feed-body">' + wakingCard('the feed') + '</div>';
+    app.innerHTML = '<div class="screen-head"><h1>Feed</h1><p>Kind posts from CAPs and CAFs.</p></div><div id="feed-body">' + wakingCard('the feed') + '</div>';
     reloadView = function () { viewFeed(seq); };
     loadApi('/api/feed').then(function (data) {
       if (seq !== routeSeq) return;
@@ -390,7 +396,7 @@
         (me
           ? '<form class="card form" id="composer"><textarea name="body" maxlength="500" placeholder="Share encouragement, a small win, a kind word… (no contact details)"></textarea>' +
             '<p class="error status-line" data-form-error></p><button>Post</button></form>'
-          : '<p class="card"><a href="#/signup">Sign up</a> to post and follow CAFs.</p>') +
+          : '<p class="card"><a href="#/signup">Sign up</a> to post and follow CAPs.</p>') +
         (posts.length ? posts.map(function (p) { return postCard(p, true); }).join('')
           : '<p class="card">No posts yet.</p>');
       var form = document.getElementById('composer');
@@ -412,15 +418,15 @@
     if (me) { location.hash = '#/feed'; return; }
     var signup = mode === 'signup';
     app.innerHTML = '<div style="text-align:center;margin:10px 0 16px"><img src="logo.png" alt="" width="84" height="84" style="border-radius:22px"></div>' + (signup
-      ? '<div class="screen-head" style="text-align:center"><h1>Join Cute Affections</h1><p>Choose Client or CAF. CAFs self-select and receive the ♥ CAF badge; CAFs are not screened or vetted. Admins can read all messages for safety — see <a href="#/rules">Rules</a>.</p></div>'
-      : '<div class="screen-head" style="text-align:center"><h1>Welcome back</h1><p>Log in to your Friends, diary DMs and subscriptions.</p></div>') +
+      ? '<div class="screen-head" style="text-align:center"><h1>Join Cute Affections</h1><p>Choose CAF or CAP. CAFs are Cute Affection Friends who subscribe; CAPs are Cute Affection Providers who self-select and receive the ♥ CAP badge. CAP access is always free. A CAP may optionally pick a preferred suggested amount at signup, or skip and suggest a subscription ($10/$20/$30/$40) later, while chatting. CAPs are not screened or vetted. Admins can read all messages for safety — see <a href="#/rules">Rules</a>.</p></div>'
+      : '<div class="screen-head" style="text-align:center"><h1>Welcome back</h1><p>Log in to your CAPs, diary DMs and subscriptions.</p></div>') +
       '<form class="card form" id="auth-form">' +
       (signup
         ? '<label>Display name<input name="displayName" required placeholder="Your name or nickname"></label>' +
           '<label>Handle<input name="handle" required placeholder="nickname123"></label>' +
           '<fieldset><legend>I am joining as</legend>' +
-          '<label class="radio"><input type="radio" name="role" value="CLIENT" checked> Client — I want a Cute Affection Friend</label>' +
-          '<label class="radio"><input type="radio" name="role" value="CAF"> CAF — I am a Cute Affection Friend ♥ (badge on my profile)</label></fieldset>'
+          '<label class="radio"><input type="radio" name="role" value="CLIENT" checked> CAF — I am a Cute Affection Friend, I want to subscribe to a CAP</label>' +
+          '<label class="radio"><input type="radio" name="role" value="CAP"> CAP — I am a Cute Affection Provider ♥ (free access, badge on my profile; I suggest subscriptions in chat)</label><fieldset><legend>Preferred suggested subscription (optional, CAPs only)</legend><div class="price-options"><label class="price-option"><input type="radio" name="priceCents" value="1000"><span>$10<small>/month</small></span></label><label class="price-option"><input type="radio" name="priceCents" value="2000"><span>$20<small>/month</small></span></label><label class="price-option"><input type="radio" name="priceCents" value="3000"><span>$30<small>/month</small></span></label><label class="price-option"><input type="radio" name="priceCents" value="4000"><span>$40<small>/month</small></span></label><label class="price-option"><input type="radio" name="priceCents" value="" checked><span>Skip<small>decide later</small></span></label></div><p class="muted">Optional — signup completes either way. This only sets the amount you prefer to suggest; you can change it later or suggest a different amount in chat.</p></fieldset></fieldset>'
         : '') +
       '<label>Email<input name="email" type="email" required autocomplete="email"></label>' +
       '<label>Password<input name="password" type="password" required minlength="8" autocomplete="' + (signup ? 'new-password' : 'current-password') + '"></label>' +
@@ -484,14 +490,16 @@
       var isSelf = me && me.handle === u.handle;
       var subBox = '';
       if (u.role === 'CAF' && !isSelf) {
-        if (!me) subBox = '<div style="margin-top:14px"><a class="button" href="#/login">Log in to subscribe — ' + money(u.priceCents) + '/month</a></div>';
+        if (!me) subBox = '<div style="margin-top:14px"><a class="button" href="#/login">' + (u.priceCents ? 'Log in to subscribe — ' + money(u.priceCents) + '/month suggested by ' + esc(u.displayName) : 'Log in and chat free — ask ' + esc(u.displayName) + ' to suggest a subscription') + '</a></div>';
         else if (subActive) subBox = '<div style="margin-top:14px"><p class="ok">Subscription active — private diary DM unlocked.</p>' +
           '<a class="button" href="#/messages/' + encodeURIComponent(u.handle) + '">Open diary DM</a> ' +
           '<button class="ghost" data-action="sub-action" data-sub="cancel" data-handle="' + esc(u.handle) + '">Cancel at period end</button>' +
           '<span class="muted"> Access continues to period end; undo in <a href="#/subscriptions">Subscriptions</a>.</span>' +
           '<p class="error status-line" data-sub-error></p></div>';
-        else subBox = '<div style="margin-top:14px"><button data-action="sub-action" data-sub="subscribe" data-handle="' + esc(u.handle) + '">' +
-          'Subscribe ' + money(u.priceCents) + '/month — unlock private diary DM (mock checkout)</button>' +
+        else if (!u.priceCents) subBox = '<div style="margin-top:14px"><p class="muted">Chat with ' + esc(u.displayName) + ' free. They have not set a suggested subscription amount yet.</p>' +
+          '<a class="button" href="#/chat">Ask ' + esc(u.displayName) + ' to suggest a subscription</a></div>';
+        else subBox = '<div style="margin-top:14px"><button data-action="subscribe-open" data-handle="' + esc(u.handle) + '" data-name="' + esc(u.displayName) + '" data-price="' + esc(u.priceCents) + '">' +
+          'Subscribe ' + money(u.priceCents) + '/month — suggested by ' + esc(u.displayName) + '</button>' +
           '<p class="error status-line" data-sub-error></p></div>';
       }
       document.getElementById('profile-body').innerHTML =
@@ -507,13 +515,34 @@
             (subs != null && u.capacity ? ' · ' + subs + '/' + u.capacity + ' subscribers' : '') + '</p>' : '') +
         (me && !isSelf ? '<div class="row">' + followBtn(u.handle, following) + reportBlock(u.handle) + '</div>' : '') +
         subBox + '</div>' +
+        (isSelf && u.role === 'CAF'
+          ? '<form class="card form" id="price-form"><h3 style="margin-top:0">Your preferred suggested subscription (optional)</h3>' +
+            '<p class="muted">Your access is always free and no amount is required. Pick a preferred tier to suggest to CAFs while chatting, or none — you can always suggest a different tier in chat.</p>' +
+            '<fieldset><legend>Preferred suggestion — pick one</legend><div class="price-options">' +
+            [1000,2000,3000,4000].map(function (t) { return '<label class="price-option"><input type="radio" name="priceCents" value="' + t + '"' + (u.priceCents === t ? ' checked' : '') + '><span>' + money(t) + '<small>/month</small></span></label>'; }).join('') +
+            '<label class="price-option"><input type="radio" name="priceCents" value=""' + (!u.priceCents ? ' checked' : '') + '><span>None<small>suggest in chat</small></span></label>' +
+            '</div></fieldset><p class="error status-line" data-price-error></p><p class="ok status-line" data-price-ok></p>' +
+            '<button>Save preferred suggestion</button></form>'
+          : '') +
         '<h2>Posts</h2>' +
         (posts.length ? posts.map(function (p) { return postCard(Object.assign({ author: u }, p), false); }).join('')
           : '<p class="muted">No posts yet.</p>');
+      var priceForm = document.getElementById('price-form');
+      if (priceForm) priceForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var cents = Number(new FormData(priceForm).get('priceCents'));
+        var errEl = priceForm.querySelector('[data-price-error]');
+        var okEl = priceForm.querySelector('[data-price-ok]');
+        errEl.textContent = ''; okEl.textContent = '';
+        api('/api/profile', { method: 'PATCH', body: { priceCents: cents } }).then(function (d) {
+          okEl.textContent = d.priceCents ? 'Saved — you will suggest ' + money(d.priceCents) + '/month.' : 'Saved — no preferred amount; suggest in chat when ready.';
+          if (me) { me.priceCents = d.priceCents; }
+        }).catch(function (err) { errEl.textContent = err.message; });
+      });
     }).catch(function (e) {
       if (seq !== routeSeq) return;
       document.getElementById('profile-body').innerHTML = e.status === 404
-        ? '<div class="card"><h1>Not found</h1><p>No one here by that handle. <a href="#/cafs">Browse CAFs</a></p></div>'
+        ? '<div class="card"><h1>Not found</h1><p>No one here by that handle. <a href="#/cafs">Browse CAPs</a></p></div>'
         : errorCard(e.message);
     });
   }
@@ -536,7 +565,7 @@
       if (!threads.length && Array.isArray(data && data.messages)) threads = data.messages;
       var el = document.getElementById('threads-body');
       if (!threads.length) {
-        el.innerHTML = '<p class="card">No threads yet. <a href="#/cafs">CAF</a> — subscribe to unlock a diary DM.</p>';
+        el.innerHTML = '<p class="card">No threads yet. <a href="#/cafs">CAP</a> — subscribe to unlock a diary DM.</p>';
         return;
       }
       el.innerHTML = threads.map(function (t) {
@@ -641,7 +670,7 @@
       var subs = asArray(data, ['subscriptions', 'subs', 'items']);
       var tips = asArray(data, ['tips']);
       var html = '';
-      if (!subs.length) html += '<p class="muted">No subscriptions yet. <a href="#/chat">Start a random chat</a> or <a href="#/cafs">browse CAFs</a>.</p>';
+      if (!subs.length) html += '<p class="muted">No subscriptions yet. <a href="#/chat">Start a random chat</a> or <a href="#/cafs">browse CAPs</a>.</p>';
       html += subs.map(function (s) {
         var caf = s.caf || s.user || s.other || {};
         return '<div class="card"><div class="row"><b>' + esc(caf.displayName) + '</b>' + badge(caf.role) +
@@ -649,7 +678,7 @@
           '<p>' + money(s.priceCents) + '/month · status ' + esc(s.status) +
           (s.currentPeriodEnd ? ' · current period ends ' + esc(fmtDay(s.currentPeriodEnd)) : '') +
           (s.cancelAtPeriodEnd ? '<span class="error"> · cancelling at period end — access and priority pairing continue until then</span>' : '') + '</p>' +
-          '<p class="muted">When you come online, you are paired with this Friend first when they are available.</p>' +
+          '<p class="muted">When you come online, you are paired with this CAP first when they are available.</p>' +
           (s.status === 'ACTIVE'
             ? '<span class="row">' + (s.cancelAtPeriodEnd
                 ? '<button data-action="sub-action" data-sub="undo-cancel" data-handle="' + esc(caf.handle) + '">Keep subscription (undo cancel)</button>'
@@ -722,18 +751,24 @@
       renderedKey = 'waiting'; lastMsgSig = '';
       root.innerHTML = '<div class="waiting-screen"><div class="pulse-rings"><img class="waiting-logo" src="logo.png" alt=""></div>' +
         '<h2>Finding a new friend for you…</h2>' +
-        '<p>You are <b id="chat-me-name"></b>. Subscribers meet their Friend first; then random visitors meet available logged-in friends.</p>' +
+        '<p>You are <b id="chat-me-name"></b>. Subscribers meet their CAP first; then random visitors meet available logged-in friends (♥ CAP first).</p>' +
         '<p>Platonic friendship only. Admins can read messages for safety. Contact details are blocked.</p>' +
         '<span class="typing-dots" aria-hidden="true"><i></i><i></i><i></i></span>' +
         '<p class="error status-line" id="chat-error"></p><p class="ok" id="chat-notice"></p>' +
         '<button class="ghost" data-chat-action="leave" style="min-width:180px">Stop waiting</button></div>';
     }
     function partnerActions(p) {
+      var iAmCap = me && me.role === 'CAF';
+      if (iAmCap) {
+        return '<button class="tip-btn" data-chat-action="suggest">Suggest subscription</button>';
+      }
       if (!p.handle) return '';
       return '<button class="tip-btn" data-chat-action="tip">Tip my time</button>' +
         (p.subscribed
           ? '<a class="button ghost-link" href="#/subscriptions">Subscribed ✓ Manage</a>'
-          : '<button class="ghost" data-chat-action="subscribe">Subscribe' + (p.priceCents ? ' ' + money(p.priceCents) + '/mo' : '') + '</button>');
+          : p.priceCents
+            ? '<button class="ghost" data-chat-action="subscribe">Subscribe ' + money(p.priceCents) + '/mo</button>'
+            : '<button class="ghost" data-chat-action="ask-suggest">Ask ' + esc(p.displayName) + ' to suggest a subscription</button>');
     }
     function renderChat(p) {
       renderedKey = 'chat:' + (st.chatId || '') + ':' + (p.handle || p.displayName);
@@ -786,6 +821,15 @@
             var nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 120;
             box.innerHTML = msgs.length
               ? msgs.map(function (m) {
+                  if (m.kind === 'OFFER') {
+                    return '<div class="offer-card"><b>' + esc(m.body) + '</b>' +
+                      '<p class="muted">Accepting subscribes you at ' + money(m.offerPriceCents) + '/month (mock checkout — no real card charged yet), unlocks the private diary DM and priority pairing. Cancel anytime.</p>' +
+                      (m.offerStatus === 'PENDING' && !m.mine
+                        ? '<div class="row"><button data-chat-action="accept-offer" data-offer="' + esc(m.id) + '">Accept — ' + money(m.offerPriceCents) + '/month</button>' +
+                          '<button class="ghost" data-chat-action="decline-offer" data-offer="' + esc(m.id) + '">Not now</button></div>'
+                        : '<p class="muted">' + (m.offerStatus === 'ACCEPTED' ? 'Accepted ✓ Subscription active.' : m.offerStatus === 'DECLINED' ? 'Declined — chat stays free.' : 'Offer sent — waiting for their reply.') + '</p>') +
+                      '<div class="msg-time">' + esc(fmtTime(m.at || m.createdAt)) + '</div></div>';
+                  }
                   return '<div class="msg ' + (m.mine ? 'mine' : '') + '">' + esc(m.body) +
                     '<div class="msg-time">' + esc(fmtTime(m.at || m.createdAt)) + '</div></div>';
                 }).join('')
@@ -830,15 +874,34 @@
         act('report').then(function () { setNotice('Reported. Admins will review this chat.'); });
       } else if (action === 'block') {
         act('block').then(function () { setNotice('Blocked. Finding someone new…'); });
+      } else if (action === 'suggest') {
+        openSuggestModal(function (cents) {
+          post('/api/random', { action: 'suggest', priceCents: cents }).then(function (d) {
+            setNotice('Suggestion sent — ' + money(cents) + '/month. They can accept or decline; chat stays free either way.');
+            if (d && d.status) applyState(d);
+          }).catch(function (err) { setError(err.message); });
+        });
+      } else if (action === 'ask-suggest') {
+        post('/api/random', { action: 'message', body: 'Hi! Please suggest a subscription amount for me — $10, $20, $30 or $40/month?' })
+          .then(function (d) { setNotice('Asked — they can suggest an amount right here in chat.'); if (d && d.status) applyState(d); })
+          .catch(function (err) { setError(err.message); });
+      } else if (action === 'accept-offer' || action === 'decline-offer') {
+        var offerId = btn.getAttribute('data-offer');
+        post('/api/random', { action: action, offerId: offerId }).then(function (d) {
+          setNotice(action === 'accept-offer' ? 'Subscribed ✓ Diary DM unlocked — manage or cancel anytime in Subscriptions.' : 'No problem — chat stays free.');
+          if (d && d.status) applyState(d);
+        }).catch(function (err) {
+          if (err.status === 401) { setError('Sign up or log in as a CAF to accept.'); }
+          else setError(err.message);
+        });
       } else if (action === 'tip' && st.partner && st.partner.handle) {
         openTipModal(st.partner);
       } else if (action === 'subscribe' && st.partner && st.partner.handle) {
         if (!st.loggedIn && !me) { location.hash = '#/signup'; return; }
-        var handle = st.partner.handle;
-        post('/api/subscribe', { handle: handle, action: 'subscribe' }).then(function () {
-          setNotice('Subscribed to @' + handle + '. When you come online, you will be paired with them first. Manage or cancel anytime in Subscriptions — cancelling keeps access until the end of the paid period.');
+        openSubscribeModal(st.partner, function (d) {
+          setNotice('Subscribed to ' + st.partner.displayName + ' — ' + money(d.priceCents) + '/month, suggested by ' + st.partner.displayName + '. When you come online, you will be paired with them first. Manage or cancel anytime in Subscriptions — cancelling keeps access until the end of the paid period.');
           poll();
-        }).catch(function (err) { setError(err.message); });
+        }, setError);
       }
     });
 
@@ -855,6 +918,71 @@
     });
     var timer = setInterval(poll, 1500);
     onCleanup(function () { stopped = true; clearInterval(timer); closeTipModal(); });
+  }
+
+  /* ---------- CAP suggest-subscription modal (in chat) ---------- */
+  var suggestBackdrop = null;
+  function closeSuggestModal() { if (suggestBackdrop) { suggestBackdrop.remove(); suggestBackdrop = null; } }
+  function openSuggestModal(onPick) {
+    closeSuggestModal();
+    suggestBackdrop = document.createElement('div');
+    suggestBackdrop.className = 'modal-backdrop';
+    suggestBackdrop.innerHTML = '<div class="modal card" role="dialog" aria-modal="true" aria-label="Suggest subscription">' +
+      '<h3 style="margin-top:0">Suggest a subscription</h3>' +
+      '<p class="muted">Your access is always free. Pick an amount to suggest to this CAF — they will see an offer card in this chat and can accept or decline.</p>' +
+      '<div class="price-options">' +
+      [1000,2000,3000,4000].map(function (t) {
+        return '<label class="price-option"><input type="radio" name="suggestTier" value="' + t + '"' + (me && me.priceCents === t ? ' checked' : '') + '><span>' + money(t) + '<small>/month</small></span></label>';
+      }).join('') + '</div>' +
+      '<p class="error status-line" data-suggest-error></p>' +
+      '<div class="row"><button data-suggest-send>Send suggestion</button>' +
+      '<button type="button" class="ghost" data-suggest-cancel>Cancel</button></div></div>';
+    document.body.appendChild(suggestBackdrop);
+    suggestBackdrop.addEventListener('click', function (e) {
+      if (e.target === suggestBackdrop || e.target.closest('[data-suggest-cancel]')) { closeSuggestModal(); return; }
+      if (!e.target.closest('[data-suggest-send]')) return;
+      var picked = suggestBackdrop.querySelector('input[name=suggestTier]:checked');
+      if (!picked) { suggestBackdrop.querySelector('[data-suggest-error]').textContent = 'Pick $10, $20, $30 or $40 first.'; return; }
+      var cents = Number(picked.value);
+      closeSuggestModal();
+      if (me) me.priceCents = cents;
+      onPick(cents);
+    });
+  }
+
+  /* ---------- subscribe confirmation modal ----------
+     CAP sets the price (tier $10/$20/$30/$40); the CAF sees that exact
+     price and confirms before any subscribe POST is sent. */
+  var subBackdrop = null;
+  function closeSubscribeModal() { if (subBackdrop) { subBackdrop.remove(); subBackdrop = null; } }
+  function openSubscribeModal(partner, onDone, onError) {
+    closeSubscribeModal();
+    var name = partner.displayName || partner.handle;
+    subBackdrop = document.createElement('div');
+    subBackdrop.className = 'modal-backdrop';
+    subBackdrop.innerHTML = '<div class="modal card" role="dialog" aria-modal="true" aria-label="Confirm subscription">' +
+      '<h3 style="margin-top:0">Subscribe to ' + esc(name) + '</h3><div data-sub-body>' +
+      '<p style="font-size:22px"><b>' + money(partner.priceCents) + '/month</b></p>' +
+      '<p class="muted">Suggested by ' + esc(name) + ' (CAP). Unlocks their private diary DM and priority pairing when you come online. Cancel anytime — access continues to the end of the paid period. Mock checkout — no real card is charged yet.</p>' +
+      '<p class="error status-line" data-sub-modal-error></p>' +
+      '<div class="row"><button data-sub-confirm>Confirm — subscribe ' + money(partner.priceCents) + '/month</button>' +
+      '<button type="button" class="ghost" data-sub-cancel>Not now</button></div></div></div>';
+    document.body.appendChild(subBackdrop);
+    subBackdrop.addEventListener('click', function (e) {
+      if (e.target === subBackdrop || e.target.closest('[data-sub-cancel]')) { closeSubscribeModal(); return; }
+      if (!e.target.closest('[data-sub-confirm]')) return;
+      var btn = subBackdrop.querySelector('[data-sub-confirm]');
+      var errEl = subBackdrop.querySelector('[data-sub-modal-error]');
+      btn.disabled = true; btn.textContent = 'Subscribing…'; errEl.textContent = '';
+      post('/api/subscribe', { handle: partner.handle, action: 'subscribe' }).then(function (d) {
+        closeSubscribeModal();
+        if (onDone) onDone(d);
+      }).catch(function (err) {
+        btn.disabled = false; btn.textContent = 'Confirm — subscribe ' + money(partner.priceCents) + '/month';
+        errEl.textContent = err.message;
+        if (onError) onError(err.message);
+      });
+    });
   }
 
   /* ---------- tip modal ---------- */
@@ -963,7 +1091,7 @@
         var gross = active.reduce(function (a, s) { return a + (s.priceCents || 0); }, 0);
         var cut = active.reduce(function (a, s) { return a + (s.platformCutCents || 0); }, 0);
         var html = '<div class="stat-grid">' +
-          '<div class="card"><b>' + users.length + '</b><p class="muted">users (' + users.filter(function (u) { return u.role === 'CAF'; }).length + ' CAFs)</p></div>' +
+          '<div class="card"><b>' + users.length + '</b><p class="muted">users (' + users.filter(function (u) { return u.role === 'CAF'; }).length + ' CAPs)</p></div>' +
           '<div class="card"><b>' + active.length + '</b><p class="muted">active subscriptions</p></div>' +
           '<div class="card"><b>' + money(gross) + '/mo</b><p class="muted">gross subscription value</p></div>' +
           '<div class="card"><b>' + money(cut) + '/mo</b><p class="muted">platform cut</p></div></div>';
@@ -1016,13 +1144,13 @@
 
         html += '<h2>Users</h2>' + table(['User', 'Role', 'Status', 'KYC / subaccount', 'Action'], users.map(function (u) {
           return '<tr><td><a href="' + profileHref(u.handle) + '">' + esc(u.displayName) + '</a> @' + esc(u.handle) +
-            (u.email ? '<div class="muted">' + esc(u.email) + '</div>' : '') + '</td><td>' + badge(u.role) + ' ' + esc(u.role) +
+            (u.email ? '<div class="muted">' + esc(u.email) + '</div>' : '') + '</td><td>' + badge(u.role) + ' ' + esc(u.role === 'CAF' ? 'CAP' : u.role === 'CLIENT' ? 'CAF' : u.role) +
             '</td><td>' + esc(u.status) + '</td><td class="muted">' + esc(u.kycStatus || '') +
             (u.whopSubaccountId ? ' · ' + esc(u.whopSubaccountId) : '') + '</td><td>' +
             (u.role !== 'ADMIN' ? banButtons(u.handle, u.status) : '') + '</td></tr>';
         }));
 
-        html += '<h2>Subscriptions</h2>' + table(['Client → CAF', 'Status', 'Price', 'Platform cut', 'Whop ID'], subs.map(function (s) {
+        html += '<h2>Subscriptions</h2>' + table(['CAF → CAP', 'Status', 'Price', 'Platform cut', 'Whop ID'], subs.map(function (s) {
           return '<tr><td>@' + esc(s.client && s.client.handle) + ' → @' + esc(s.caf && s.caf.handle) +
             '</td><td>' + esc(s.status) + '</td><td>' + money(s.priceCents) + '</td><td>' + money(s.platformCutCents) +
             '</td><td class="muted">' + esc(s.whopSubscriptionId || '') + '</td></tr>';
@@ -1043,35 +1171,35 @@
       '<img class="cover-small" src="cover.jpg" alt="A quiet morning diary and coffee moment">' +
       '<div class="card"><h3 style="margin-top:0">Start with a conversation</h3>' +
       '<p>Tap <b>Start chatting</b> — no signup needed. You are paired with a random person for kind, platonic companionship: affectionate words that soothe and comfort, surprise check-ins and jokes, and someone who asks how you are, really.</p>' +
-      '<p><b>Pairing order:</b> subscribers are paired with their Friend first when they come online; random visitors meet an available logged-in friend next (♥ CAF badge first); two random visitors may be paired; if everyone is busy, you wait briefly while we find a new friend. Tap <b>Next person</b> anytime.</p>' +
-      '<p><b>Tip &amp; subscribe:</b> beside a logged-in username in chat, <b>Tip my time</b> sends them a tip and <b>Subscribe</b> unlocks their private diary DM plus priority pairing. Cancel anytime — access continues to the end of the paid period and cancelling can be undone.</p></div>' +
+      '<p><b>Pairing order:</b> subscribers are paired with their CAP first when they come online; random visitors meet an available logged-in friend next (♥ CAP badge first); two random visitors may be paired; if everyone is busy, you wait briefly while we find a new friend. Tap <b>Next person</b> anytime.</p>' +
+      '<p><b>Tip &amp; subscribe:</b> beside a logged-in username in chat, <b>Tip my time</b> sends them a tip and <b>Subscribe</b> unlocks their private diary DM plus priority pairing. <b>CAP access is always free</b> — picking a preferred amount at signup is optional — while chatting, a CAP may <b>suggest</b> a subscription ($10/$20/$30/$40) and the CAF accepts or declines the offer card in chat. Cancel anytime — access continues to the end of the paid period and cancelling can be undone.</p></div>' +
       '<div class="card"><h3 style="margin-top:0">The boundaries</h3>' +
       '<p>Platonic friendship only — no romance, flirting, dating, sexual content, meetings, or therapy. For married &amp; committed people who intend to stay faithful. Connect without cheating.</p>' +
-      '<p>Admins can read all messages for safety. Phone numbers (digits or spelled out), emails, handles and links are blocked. CAFs are self-registered and are <b>not screened or vetted</b>.</p>' +
+      '<p>Admins can read all messages for safety. Phone numbers (digits or spelled out), emails, handles and links are blocked. CAPs are self-registered and are <b>not screened or vetted</b>.</p>' +
       '<p>In crisis call/text <b>988</b> (US) or emergency services.</p>' +
       '<p>You have only one life to live, and you deserve to live it happily.</p></div>' +
       '<div class="card"><h3 style="margin-top:0">Menu</h3><nav class="menu-list">' +
-      '<a href="#/cafs">♥ CAF</a><a href="#/feed">Feed</a><a href="#/messages">Messages</a>' +
+      '<a href="#/cafs">♥ CAP</a><a href="#/feed">Feed</a><a href="#/messages">Messages</a>' +
       '<a href="#/subscriptions">My subscriptions</a><a href="#/rules">Rules</a><a href="#/terms">Terms</a>' +
       '<a href="#/privacy">Privacy</a><a href="#/refund">Refunds &amp; cancellation</a></nav></div>',
     rules: '<h1>Rules — Connect without cheating</h1><div class="card">' +
       '<p><b>Platonic friendship only.</b> No romance, flirting, dating, sexual content, photos for attraction, meetings, or contact outside Cute Affections.</p>' +
-      '<p><b>Not therapy.</b> CAFs are friends, not therapists, counsellors or medical professionals. No diagnosis or treatment. In crisis, call/text <b>988</b> (US) or emergency services.</p>' +
+      '<p><b>Not therapy.</b> CAPs are providers of platonic companionship, not therapists, counsellors or medical professionals. No diagnosis or treatment. In crisis, call/text <b>988</b> (US) or emergency services.</p>' +
       '<p><b>Admins can read all messages.</b> Diary DMs are private from other members, but platform admins monitor messages for safety and rule enforcement. Do not share anything you need kept from the platform.</p>' +
       '<p><b>No contact details.</b> Phone numbers (digits or spelled out), emails, social handles and links are blocked in posts and DMs. Attempts are logged; repeat attempts can suspend or ban your account.</p>' +
       '<p><b>Random chat:</b> visitors may chat without an account as a Stranger. The same platonic rules, admin visibility and contact-detail blocking apply. Anonymous sessions can be banned.</p>' +
       '<p><b>18+ only.</b> Married or committed adults who want to stay faithful. Nickname or first name only.</p>' +
-      '<p><b>CAFs are self-registered</b> and are not screened or vetted by Cute Affections. Report or block anyone who breaks these rules.</p>' +
+      '<p><b>CAPs are self-registered</b> and are not screened or vetted by Cute Affections. Report or block anyone who breaks these rules.</p>' +
       '<p>Surprise check-ins and jokes are part of the friendship. You have only one life to live, and you deserve to live it happily.</p></div>',
     terms: '<h1>Terms (prototype draft)</h1><div class="card">' +
-      '<p>Cute Affections is a platonic companionship marketplace. CAFs set their own subscription prices; Cute Affections takes a platform cut via Whop subaccounts. Subscriptions renew monthly until cancelled; cancelling keeps access and priority pairing until the end of the current paid period, and can be undone before then in Subscriptions.</p>' +
-      '<p>By using the service you agree to the <a href="#/rules">Rules</a>, attest you are 18+, and consent to admin review of all messages (including random chats) for safety; messages are stored and are not unread by the platform. Accounts breaking rules may be suspended or banned. CAFs are independent, self-registered users, not employees, therapists or vetted professionals.</p>' +
+      '<p>Cute Affections is a platonic companionship marketplace. CAPs (Cute Affection Providers) access the app free and suggest a subscription amount ($10/$20/$30/$40) to a CAF (Cute Affection Friend/client) while chatting; the CAF accepts or declines in chat, or subscribes at a CAP&rsquo;s preferred suggested tier where one is set; Cute Affections takes a platform cut via Whop subaccounts. Subscriptions renew monthly until cancelled; cancelling keeps access and priority pairing until the end of the current paid period, and can be undone before then in Subscriptions.</p>' +
+      '<p>By using the service you agree to the <a href="#/rules">Rules</a>, attest you are 18+, and consent to admin review of all messages (including random chats) for safety; messages are stored and are not unread by the platform. Accounts breaking rules may be suspended or banned. CAPs are independent, self-registered users, not employees, therapists or vetted professionals.</p>' +
       '<p>Final legal terms require owner/legal review before launch.</p></div>',
     privacy: '<h1>Privacy (prototype draft)</h1><div class="card">' +
       '<p>We store account, profile, post, subscription and message data on our server to operate the service. <b>Admins can read all messages</b> for safety and moderation; messages are not end-to-end encrypted and are not private from the platform.</p>' +
-      '<p>Payments and CAF identity verification are handled by Whop; we do not store card or bank details. Blocked contact-detail attempts are logged. Final privacy policy, retention and deletion process require owner/legal review before launch.</p></div>',
+      '<p>Payments and CAP identity verification are handled by Whop; we do not store card or bank details. Blocked contact-detail attempts are logged. Final privacy policy, retention and deletion process require owner/legal review before launch.</p></div>',
     refund: '<h1>Refunds &amp; cancellation (prototype draft)</h1><div class="card">' +
-      '<p>Cancel anytime from the CAF profile or in <a href="#/subscriptions">Subscriptions</a>. Cancelling keeps diary DM access and priority pairing until the end of the current paid period, and can be undone before then; access locks when the period ends. Final refund policy (pro-rating, exceptions, chargeback handling) is an open owner decision and must be published before real payments.</p></div>'
+      '<p>Cancel anytime from the CAP profile or in <a href="#/subscriptions">Subscriptions</a>. Cancelling keeps diary DM access and priority pairing until the end of the current paid period, and can be undone before then; access locks when the period ends. Final refund policy (pro-rating, exceptions, chargeback handling) is an open owner decision and must be published before real payments.</p></div>'
   };
 
   /* ---------- global click delegation ---------- */
@@ -1117,6 +1245,9 @@
       }).catch(function (err) {
         if (err.status === 401) location.hash = '#/login';
       });
+    } else if (action === 'subscribe-open') {
+      openSubscribeModal({ handle: handle, displayName: btn.getAttribute('data-name'), priceCents: Number(btn.getAttribute('data-price')) },
+        function () { if (reloadView) reloadView(); });
     } else if (action === 'sub-action') {
       btn.disabled = true;
       post('/api/subscribe', { handle: handle, action: btn.getAttribute('data-sub') })
@@ -1134,14 +1265,14 @@
     }
   });
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape') closeTipModal();
+    if (e.key === 'Escape') { closeTipModal(); closeSubscribeModal(); closeSuggestModal(); }
   });
 
   /* ---------- router ---------- */
   var TITLES = {
     '/': 'Cute Affections — Providing platonic companionship across the globe',
     '/chat': 'Random chat | Cute Affections',
-    '/cafs': 'CAF | Cute Affections',
+    '/cafs': 'CAP | Cute Affections',
     '/feed': 'Feed | Cute Affections',
     '/login': 'Log in | Cute Affections',
     '/signup': 'Sign up | Cute Affections',
@@ -1156,7 +1287,7 @@
   };
   function route() {
     runCleanups();
-    closeTipModal();
+    closeTipModal(); closeSubscribeModal(); closeSuggestModal();
     var seq = ++routeSeq;
     var raw = location.hash.replace(/^#/, '') || '/';
     var qIndex = raw.indexOf('?');

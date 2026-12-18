@@ -15,7 +15,7 @@ export async function GET() {
       id: s.id, status: s.status, priceCents: s.priceCents,
       platformCutCents: s.platformCutCents,
       cancelAtPeriodEnd: s.cancelAtPeriodEnd, currentPeriodEnd: s.currentPeriodEnd,
-      createdAt: s.createdAt, caf: publicUser(s.caf),
+      createdAt: s.createdAt, caf: publicUser(s.caf), cap: publicUser(s.caf),
     })),
     tips: tips.map(t => ({
       id: t.id, amountCents: t.amountCents, platformCutCents: t.platformCutCents,

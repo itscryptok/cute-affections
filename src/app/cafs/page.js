@@ -1,7 +1,7 @@
 import { db } from '@/lib/db';
 import { Badge, Avatar } from '@/components/ui';
 import { money } from '@/lib/format';
-export const metadata={title:'Find a Cute Affection Friend',description:'Browse and filter Cute Affection Friends by price, timezone, language and style. Platonic diary companionship — connect without cheating.'};
+export const metadata={title:'CAP — Cute Affection Providers',description:'Browse and filter Cute Affection Providers (CAPs) by price, timezone, language and style. Platonic diary companionship — connect without cheating.'};
 export const dynamic='force-dynamic';
 export default async function Cafs({searchParams}){
   const sp = await searchParams;
@@ -15,8 +15,8 @@ export default async function Cafs({searchParams}){
     (!style || c.styleTags.toLowerCase().includes(style)) &&
     (!max || c.priceCents<=max*100) && (!avail || c.availability===avail));
   const zones=[...new Set(cafs.map(c=>c.timezone))];
-  return <><h1>Find a Cute Affection Friend</h1>
-    <p className="muted">CAFs are self-registered community members with the ♥ CAF badge; they are not screened or vetted by Cute Affections. Admins monitor messages and enforce the platonic rules.</p>
+  return <><h1>CAP — Cute Affection Providers</h1>
+    <p className="muted">CAPs are self-registered community members with the ♥ CAP badge. Chat is free; a CAP may suggest a subscription ($10/$20/$30/$40) in chat; they are not screened or vetted by Cute Affections. Admins monitor messages and enforce the platonic rules.</p>
     <form className="filters card" method="get">
       <input name="q" placeholder="Search name, bio, style…" defaultValue={sp.q||''}/>
       <select name="tz" defaultValue={tz}><option value="">Any timezone</option>{zones.map(z=><option key={z}>{z}</option>)}</select>
@@ -26,7 +26,7 @@ export default async function Cafs({searchParams}){
       <select name="avail" defaultValue={avail}><option value="">Any availability</option><option>Open</option><option>Limited</option><option>Waitlist</option></select>
       <button>Filter</button>
     </form>
-    <p className="muted">{cafs.length} CAF(s) found</p>
+    <p className="muted">{cafs.length} CAP(s) found</p>
     <div className="grid">{cafs.map(c=><div className="card" key={c.id}>
       <div className="row"><Avatar user={c}/><div><a href={`/u/${c.handle}`}><b>{c.displayName}</b></a> <Badge role={c.role}/>
       <div className="muted">@{c.handle}</div></div></div>

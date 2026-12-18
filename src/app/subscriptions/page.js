@@ -11,7 +11,7 @@ export default async function Page(){
   const subs = await db.subscription.findMany({where:{clientId:me.id},include:{caf:true},orderBy:{createdAt:'desc'}});
   const tips = await db.tip.findMany({where:{payerUserId:me.id},orderBy:{createdAt:'desc'},take:20});
   return <><h1>My subscriptions</h1>
-  {subs.length===0 && <p className="muted">No subscriptions yet. <a href="/chat">Start a random chat</a> or <a href="/cafs">browse CAFs</a>.</p>}
+  {subs.length===0 && <p className="muted">No subscriptions yet. <a href="/chat">Start a random chat</a> or <a href="/cafs">browse CAPs</a>.</p>}
   {subs.map(s=><div className="card" key={s.id}>
     <div className="row"><b>{s.caf.displayName}</b> <Badge role={s.caf.role}/> <span className="muted">@{s.caf.handle}</span></div>
     <p>{money(s.priceCents)}/month · status {s.status}

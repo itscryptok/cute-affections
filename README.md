@@ -1,7 +1,8 @@
 # Cute Affections Marketplace (prototype, mock Whop)
 
-X-like marketplace: CAF + client self-signup, CAF badge self-selected at signup,
-profiles, public posts/feed, CAF directory + filters, subscriptions gating private
+X-like marketplace: CAP (Cute Affection Provider) + CAF (Cute Affection Friend/client)
+self-signup, ♥ CAP badge self-selected at signup, profiles, public posts/feed,
+CAP directory + filters, subscriptions gating private
 diary DMs, admin sees all messages, contact-detail filter (phone digits/spaced/
 spelled-out, emails, handles, links) in posts and DMs.
 
@@ -30,12 +31,29 @@ To go sandbox: set WHOP_API_KEY, WHOP_COMPANY_ID, WHOP_ENV=sandbox in env
 ## Production path (Render)
 - Switch prisma datasource provider to postgresql, DATABASE_URL = Render Postgres.
 - Set SESSION_SECRET, NEXT_PUBLIC_SITE_URL (real domain), PLATFORM_CUT_PERCENT.
-- Owner decisions pending: Render tier, domain, platform cut %, CAF price floor,
+- Owner decisions pending: Render tier, domain, platform cut %,
   refund policy, owner payout/identity verification, Whop sandbox keys.
 
 ## V2 random chat (Dec 16, 2026)
 Landing starts a random conversation (no signup, 18+ attestation, Stranger #xxxx).
-Matching priority: subscriber<->subscribed, random->available logged-in (CAF first),
+Matching priority: subscriber<->subscribed, random->available logged-in (CAP first),
 random<->random, else waiting queue. Tip my time + Subscribe beside logged-in
 username; Next person at bottom. Palette: light purple + deep navy.
 Screenshots: screenshots-v2/ (landing, waiting, chat).
+
+## Terminology + pricing (Dec 18, 2026)
+Providers are **CAP** (Cute Affection Providers); clients are **CAF** (Cute
+Affection Friends). Internal DB role values are unchanged to avoid breaking
+accounts: role `CAF` = provider CAP, role `CLIENT` = client CAF. Route
+`#/cafs` and API `/api/cafs` are kept (response also carries `caps` alias).
+CAP access is always free. At signup a CAP may **optionally** pick a
+preferred suggested amount ($10/$20/$30/$40 option buttons) or Skip/decide
+later; it is editable in profile settings. While chatting, a CAP taps
+**Suggest subscription**, picks a tier, and an offer card appears in the
+conversation; the CAF accepts (subscription created at that amount, mock
+payment, platform cut recorded, diary DM + priority pairing unlocked) or
+declines (chat stays free, one pending offer per conversation). If a CAP has
+a preferred tier, the CAF Subscribe button subscribes at that tier after a
+confirmation showing it; if none, it shows "Ask [CAP] to suggest a
+subscription" instead of inventing a price. Directory: "Free to chat ·
+subscription by suggestion" or the preferred tier labelled as a suggestion.

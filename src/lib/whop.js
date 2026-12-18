@@ -9,8 +9,8 @@ export async function createSubaccount(user) {
   if (whopMode() === 'mock') return { subaccountId: `mock_sub_${user.handle}`, kycStatus: 'MOCK_VERIFIED', kycUrl: null };
   throw new Error('Whop sandbox keys configured but live adapter not wired yet — implement createSubaccount() in src/lib/whop.js');
 }
-export async function createSubscription({ client, caf }) {
-  const priceCents = caf.priceCents;
+export async function createSubscription({ client, caf, priceCents: offered }) {
+  const priceCents = offered ?? caf.priceCents;
   const platformCutCents = Math.round(priceCents * cutPercent() / 100);
   if (whopMode() === 'mock') return { subscriptionId: `mock_subscr_${client.handle}_${caf.handle}_${Date.now()}`, priceCents, platformCutCents, checkoutUrl: null };
   throw new Error('Whop sandbox keys configured but live adapter not wired yet — implement createSubscription() in src/lib/whop.js');

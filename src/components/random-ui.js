@@ -140,7 +140,7 @@ export function RandomChat() {
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <div>
           <b style={{ fontSize: 20 }}>{p.displayName}</b>{' '}
-          {p.role === 'CAF' && <span className="badge">♥ CAF</span>}
+          {p.role === 'CAF' && <span className="badge">♥ CAP</span>}
           {p.handle && <span className="muted"> @{p.handle}</span>}
           {!p.handle && <span className="muted"> (random visitor)</span>}
         </div>

@@ -6,17 +6,17 @@ const adminHash = await bcrypt.hash(process.env.SEED_ADMIN_PASSWORD || 'change-m
 async function user(data){ return db.user.upsert({where:{email:data.email},update:{},create:data}); }
 const admin = await user({email:'admin@cuteaffections.local',passwordHash:adminHash,handle:'admin',displayName:'Cute Affections Admin',role:'ADMIN',isAdult:true,bio:'Platform admin. We monitor messages for safety.'});
 const cafData=[
- ['maya_warm','Maya','Warm diary friend for faithful hearts. I remember the small details and cheer your small wins.',2999,'America/Chicago','English','warm,encouraging,gentle','Open'],
- ['june_sunny','June','Sunny check-ins and jokes, honest encouragement, zero judgement. Connect without cheating.',2499,'America/New_York','English,Spanish','funny,sunny,upbeat','Open'],
- ['ruth_calm','Ruth','Calm evening reflections and steady friendship for busy spouses and parents.',3499,'America/Los_Angeles','English','calm,reflective,steady','Limited'],
- ['tola_kind','Tola','Kind words that soothe and comfort. Career, family, faith and everyday life — diary it here.',2999,'America/Chicago','English,Yoruba','kind,faith-friendly,encouraging','Open'],
- ['grace_notes','Grace','Weekly reflections, gratitude prompts, and surprise check-ins to brighten ordinary days.',1999,'Europe/London','English,French','gentle,gratitude,poetic','Open'],
- ['sam_steady','Sam','Steady platonic friendship for men and women who miss being asked: how are you, really?',2799,'America/Denver','English','steady,practical,encouraging','Waitlist'],
+ ['maya_warm','Maya','Warm diary friend for faithful hearts. I remember the small details and cheer your small wins.',3000,'America/Chicago','English','warm,encouraging,gentle','Open'],
+ ['june_sunny','June','Sunny check-ins and jokes, honest encouragement, zero judgement. Connect without cheating.',null,'America/New_York','English,Spanish','funny,sunny,upbeat','Open'],
+ ['ruth_calm','Ruth','Calm evening reflections and steady friendship for busy spouses and parents.',null,'America/Los_Angeles','English','calm,reflective,steady','Limited'],
+ ['tola_kind','Tola','Kind words that soothe and comfort. Career, family, faith and everyday life — diary it here.',null,'America/Chicago','English,Yoruba','kind,faith-friendly,encouraging','Open'],
+ ['grace_notes','Grace','Weekly reflections, gratitude prompts, and surprise check-ins to brighten ordinary days.',null,'Europe/London','English,French','gentle,gratitude,poetic','Open'],
+ ['sam_steady','Sam','Steady platonic friendship for men and women who miss being asked: how are you, really?',null,'America/Denver','English','steady,practical,encouraging','Waitlist'],
 ];
 const cafs=[];
 for(const [handle,displayName,bio,priceCents,timezone,languages,styleTags,availability] of cafData){
-  cafs.push(await user({email:`${handle}@demo.local`,passwordHash:hash,handle,displayName,bio,priceCents,timezone,languages,styleTags,availability,
-    role:'CAF',isAdult:true,kycStatus:'MOCK_VERIFIED',whopSubaccountId:`mock_sub_${handle}`}));
+  cafs.push(await db.user.upsert({where:{email:`${handle}@demo.local`},update:{priceCents},create:{email:`${handle}@demo.local`,passwordHash:hash,handle,displayName,bio,priceCents,timezone,languages,styleTags,availability,
+    role:'CAF',isAdult:true,kycStatus:'MOCK_VERIFIED',whopSubaccountId:`mock_sub_${handle}`}}));
 }
 const clients=[];
 for(const [handle,displayName] of [['faithful_heart','Faithful Heart'],['quiet_evenings','Quiet Evenings'],['hopeful_dad','Hopeful Dad']]){
@@ -38,11 +38,11 @@ for(const [author,body] of posts){
 for(const c of clients) for(const caf of cafs.slice(0,3))
   await db.follow.upsert({where:{followerId_followingId:{followerId:c.id,followingId:caf.id}},create:{followerId:c.id,followingId:caf.id},update:{}});
 const sub=await db.subscription.upsert({where:{clientId_cafId:{clientId:clients[0].id,cafId:cafs[0].id}},
-  create:{clientId:clients[0].id,cafId:cafs[0].id,status:'ACTIVE',priceCents:cafs[0].priceCents,
-    platformCutCents:Math.round(cafs[0].priceCents*0.3),whopSubscriptionId:'mock_seed_sub'},update:{status:'ACTIVE'}});
+  create:{clientId:clients[0].id,cafId:cafs[0].id,status:'ACTIVE',priceCents:cafs[0].priceCents || 3000,
+    platformCutCents:Math.round((cafs[0].priceCents || 3000)*0.3),whopSubscriptionId:'mock_seed_sub'},update:{status:'ACTIVE'}});
 const seedMsgs=[[clients[0],cafs[0],'Diary day one: work was long, home was quiet. I just wanted someone to ask how I am.'],
  [cafs[0],clients[0],'I am asking now: how are you, really? I remembered — quiet evenings are the hard part. One small faithful step tonight.']];
 for(const [s,r,body] of seedMsgs){ const ex=await db.message.findFirst({where:{senderId:s.id,receiverId:r.id,body}});
   if(!ex) await db.message.create({data:{senderId:s.id,receiverId:r.id,body}}); }
-console.log('Seeded admin,',cafs.length,'CAFs,',clients.length,'clients, posts, 1 active subscription');
+console.log('Seeded admin,',cafs.length,'CAPs,',clients.length,'CAFs (clients), posts, 1 active subscription');
 await db.$disconnect();

@@ -19,7 +19,7 @@ model User {
   role             String   @default("CLIENT")
   status           String   @default("ACTIVE")
   isAdult          Boolean  @default(false)
-  priceCents       Int      @default(2999)
+  priceCents       Int?     // CAP preferred suggested tier: 1000|2000|3000|4000, null = none set (free access, suggest in chat)
   timezone         String   @default("America/Chicago")
   languages        String   @default("English")
   styleTags        String   @default("warm,encouraging")
@@ -189,6 +189,9 @@ model RandomMessage {
   id            String @id @default(cuid())
   chatId        String
   senderId      String
+  kind          String @default("TEXT") // TEXT | OFFER
+  offerPriceCents Int?
+  offerStatus   String? // PENDING | ACCEPTED | DECLINED
   chat          ChatSession @relation(fields:[chatId],references:[id])
   sender        Participant @relation(fields:[senderId],references:[id])
   body          String

@@ -6,7 +6,7 @@ const site = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
 export const metadata = {
   metadataBase: new URL(site),
   title: { default:'Cute Affections — Providing platonic companionship across the globe', template:'%s | Cute Affections' },
-  description:'Connect without cheating. Platonic diary companionship for married and committed people who feel short on affection but want to stay faithful. A real Cute Affection Friend whose affectionate words soothe and comfort.',
+  description:'Connect without cheating. Platonic diary companionship for married and committed people who feel short on affection but want to stay faithful. A real Cute Affection Provider (CAP) whose affectionate words soothe and comfort.',
   alternates:{ canonical:'/' },
   icons:{ icon:'/cover.jpg', apple:'/cover.jpg' },
   openGraph:{ title:'Cute Affections — Connect without cheating', description:'Platonic diary companionship for faithful spouses. Surprise check-ins and jokes, private diary DMs, real people.', images:['/cover.jpg'], type:'website' },
@@ -20,7 +20,7 @@ export default async function RootLayout({children}){
     <script type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify(jsonLd)}}/>
     <header><nav className="nav">
       <a className="logo" href="/">♥ Cute Affections</a>
-      <a href="/chat">Random chat</a><a href="/feed">Feed</a><a href="/cafs">Find a CAF</a><a href="/rules">Rules</a>
+      <a href="/chat">Random chat</a><a href="/feed">Feed</a><a href="/cafs">CAP</a><a href="/rules">Rules</a>
       <span className="spacer"/>
       {u ? <><AvailabilityToggle/><a href="/subscriptions">Subscriptions</a><a href="/messages">Messages</a>{u.role==='ADMIN' && <a href="/admin">Admin</a>}
         <a href={`/u/${u.handle}`}>@{u.handle}</a><Badge role={u.role}/><Logout/></>

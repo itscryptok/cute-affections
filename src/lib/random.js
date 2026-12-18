@@ -90,7 +90,10 @@ function pairScore(a, b, subs) {
   if (a.kind === 'ANON' && b.kind === 'USER') return b.role === 'CAF' ? 1 : 2; // 2 random -> logged-in (CAF first)
   if (b.kind === 'ANON' && a.kind === 'USER') return a.role === 'CAF' ? 1 : 2;
   if (a.kind === 'ANON' && b.kind === 'ANON') return 3;       // 3 random <-> random
-  return null; // logged<->logged only via subscription
+  // logged CAP (provider, role CAF) <-> logged CAF (client) may chat free;
+  // CAP can suggest a subscription tier inside the chat.
+  if (a.kind === 'USER' && b.kind === 'USER' && ((a.role === 'CAF') !== (b.role === 'CAF'))) return 2;
+  return null;
 }
 
 export async function tryMatchAll() {
@@ -137,5 +140,5 @@ export async function participantState(p) {
     }
   }
   return { me, status: 'chatting', chat, partner, partnerUser, subscribed,
-    messages: chat.messages.map(m => ({ id: m.id, body: m.body, mine: m.senderId === me.id, at: m.createdAt })) };
+    messages: chat.messages.map(m => ({ id: m.id, body: m.body, mine: m.senderId === me.id, at: m.createdAt, kind: m.kind || 'TEXT', offerPriceCents: m.offerPriceCents ?? null, offerStatus: m.offerStatus ?? null })) };
 }
