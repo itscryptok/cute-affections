@@ -388,3 +388,7 @@ th{color:var(--navy);background:var(--lav2)}
 .home-sub{margin:10px 0 4px}
 .home-links{margin-top:14px}
 @media(min-width:900px){.home-logo{width:500px}.home-brand{font-size:44px}}
+
+/* headline 1pt smaller (owner Dec 18) */
+.home-screen h1{font-size:28.67px}
+@media(min-width:900px){.home-screen h1{font-size:36.67px}}
