@@ -20,6 +20,7 @@ export async function POST(req){
   const {handle,body} = await req.json().catch(()=>({}));
   const other = await db.user.findUnique({where:{handle:String(handle||'').toLowerCase()}});
   if(!other) return NextResponse.json({error:'User not found.'},{status:404});
+  if(other.status==='DELETED') return NextResponse.json({error:'This account has been deleted — the thread is read-only history now.'},{status:403});
   if(!(await dmAllowed(u.id,other.id))) return NextResponse.json({error:'DMs unlock with an active subscription to this CAF.'},{status:403});
   const blocked = await db.block.findFirst({where:{OR:[{blockerId:u.id,blockedId:other.id},{blockerId:other.id,blockedId:u.id}]}});
   if(blocked) return NextResponse.json({error:'Messaging blocked between these accounts.'},{status:403});
@@ -49,12 +50,24 @@ export async function GET(req){
     if(!other) return NextResponse.json({error:'User not found.'},{status:404});
     const sub = await db.subscription.findFirst({where:{OR:[{clientId:me.id,cafId:other.id},{clientId:other.id,cafId:me.id}]}});
     const subscribed = sub?.status==='ACTIVE';
+    // Batch 6: a deleted partner's thread stays readable as anonymized
+    // history ("Deleted user") for the person they shared it with —
+    // read-only, no composer, subscription already cancelled.
+    const partnerDeleted = other.status==='DELETED';
+    const history = partnerDeleted && !!sub
+      ? await db.message.findMany({where:{OR:[
+          {senderId:me.id,receiverId:other.id},{senderId:other.id,receiverId:me.id}]},
+          orderBy:{createdAt:'asc'},take:200}).catch(()=>[])
+      : [];
+    const readOnly = partnerDeleted && (!!sub || history.length > 0);
     const msgs = subscribed ? await db.message.findMany({where:{OR:[
       {senderId:me.id,receiverId:other.id},{senderId:other.id,receiverId:me.id}]},
-      orderBy:{createdAt:'asc'},take:200}) : [];
-    if (subscribed) await markThreadRead(me.id, other.id); // opening the thread marks it read
+      orderBy:{createdAt:'asc'},take:200}) : history;
+    if (subscribed || readOnly) await markThreadRead(me.id, other.id); // opening the thread marks it read
     return NextResponse.json({
       partner: publicUser(other),
+      partnerDeleted,
+      readOnly,
       subscribed,
       subscriptionStatus: sub?.status || null,
       messages: msgs.map(m=>({id:m.id, body:m.body, createdAt:m.createdAt, kind:m.kind || 'TEXT',
@@ -74,6 +87,8 @@ export async function GET(req){
       orderBy:{createdAt:'desc'}}).catch(()=>null);
     threads.push({handle:other.handle, displayName:other.displayName, role:other.role,
       partner:publicUser(other),
+      partnerDeleted: other.status==='DELETED',
+      readOnly: other.status==='DELETED',
       lastBody:last?.body || null, lastAt:last?.createdAt || null,
       subscribed:sub.status==='ACTIVE', subscriptionStatus:sub.status});
   }
