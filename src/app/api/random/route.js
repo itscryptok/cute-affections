@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { ensureParticipant, participantState, endChat, tryMatchAll } from '@/lib/random';
-import { checkContact, flagCheck } from '@/lib/filter';
+import { checkContact, flagCheck, DELETED_NOTICE } from '@/lib/filter';
 import { createSubscription } from '@/lib/whop';
 
 function shape(st, user, anonToken = null) {
@@ -57,8 +57,8 @@ export async function POST(req) {
     if (!text) return NextResponse.json({ error: 'Write something first.' }, { status: 400 });
     const c = checkContact(text);
     if (c.blocked) {
-      await db.filterAttempt.create({ data: { userId: user?.id || null, participantId: participant.id, context: 'RANDOM_CHAT', reason: c.reason, excerpt: text.slice(0, 200) } });
-      return NextResponse.json({ error: `Blocked: messages cannot contain ${c.reason}. Keep contact inside Cute Affections.` }, { status: 422 });
+      await db.filterAttempt.create({ data: { userId: user?.id || null, participantId: participant.id, context: 'RANDOM_CHAT', reason: c.reason, excerpt: '' } });
+      return NextResponse.json({ error: DELETED_NOTICE, deleted: true, reason: c.reason }, { status: 422 });
     }
     const reason = flagCheck(text);
     await db.randomMessage.create({ data: { chatId: participant.currentChatId, senderId: participant.id, body: text.slice(0, 2000), flagged: !!reason, flagReason: reason } });
