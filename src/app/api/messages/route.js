@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { currentUser, publicUser } from '@/lib/auth';
-import { checkContact, flagCheck } from '@/lib/filter';
+import { checkContact, flagCheck, DELETED_NOTICE } from '@/lib/filter';
 async function dmAllowed(a,b){
   const sub = await db.subscription.findFirst({where:{status:'ACTIVE',OR:[{clientId:a,cafId:b},{clientId:b,cafId:a}]}});
   return !!sub;
@@ -17,8 +17,8 @@ export async function POST(req){
   if(blocked) return NextResponse.json({error:'Messaging blocked between these accounts.'},{status:403});
   if(!body?.trim()) return NextResponse.json({error:'Write something first.'},{status:400});
   const c = checkContact(body);
-  if(c.blocked){ await db.filterAttempt.create({data:{userId:u.id,context:'DM',reason:c.reason,excerpt:body.slice(0,200)}});
-    return NextResponse.json({error:`Blocked: messages cannot contain ${c.reason}. Keep contact inside Cute Affections.`},{status:422}); }
+  if(c.blocked){ await db.filterAttempt.create({data:{userId:u.id,context:'DM',reason:c.reason,excerpt: ''}});
+    return NextResponse.json({error: DELETED_NOTICE, deleted: true, reason: c.reason},{status:422}); }
   const reason = flagCheck(body);
   const msg = await db.message.create({data:{senderId:u.id,receiverId:other.id,body:body.trim(),flagged:!!reason,flagReason:reason}});
   return NextResponse.json({message:msg});
