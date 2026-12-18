@@ -250,6 +250,9 @@ th{color:var(--navy);background:var(--lav2)}
 @keyframes ring{0%{transform:scale(.72);opacity:.9}100%{transform:scale(1.25);opacity:0}}
 .waiting-screen h2{font-size:24px;margin:10px 0 8px}
 .waiting-screen p{color:var(--muted);line-height:1.55;max-width:380px;margin:0 0 10px}
+.waiting-heart{font-size:72px;line-height:1.15;margin:14px 0 18px;animation:heartpulse 1.8s ease-in-out infinite}
+@keyframes heartpulse{0%,100%{transform:scale(1)}50%{transform:scale(1.14)}}
+@media (prefers-reduced-motion:reduce){.waiting-heart{animation:none}}
 .gate-screen{padding:18px 16px;overflow-y:auto}
 .typing-dots{display:inline-flex;gap:5px;align-items:center;padding:4px 2px}
 .typing-dots i{width:8px;height:8px;border-radius:50%;background:var(--purple);animation:blink 1.2s infinite}
