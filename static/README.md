@@ -5,7 +5,11 @@ the API runs as a separate service. The landing page is static HTML and paints
 instantly even while the API service is asleep; CAF cards and chat connect
 asynchronously with "waking up" states and retry/backoff.
 
-- `index.html` — shell + instant landing + SEO/OG meta
+- `index.html` — shell + instant landing + SEO/OG meta (Batch 7: absolute
+  canonical/OG/Twitter/JSON-LD on https://cute-affections.onrender.com/)
+- `sitemap.xml` / `robots.txt` — Batch 7; only `/` is indexable (hash
+  routes are unindexable — crawlers strip fragments). Swap the origin in
+  these + index.html together when a real domain is connected.
 - `style.css` — `src/app/globals.css` verbatim + small SPA additions
 - `config.js` — `window.CA_API_BASE` (default `https://cute-affections-api.onrender.com`)
 - `app.js` — hash router: `#/` `#/chat` `#/cafs` `#/feed` `#/login` `#/signup`
@@ -48,7 +52,9 @@ allow those headers from the static origin.
   `/api/account/delete` (POST {confirmHandle, password}; immediate,
   admin accounts blocked),
   `/api/subscribe` (`subscribe|cancel|undo-cancel`), `/api/tip`,
-  `/api/messages`, `/api/report`, `/api/admin/ban`.
+  `/api/messages`, `/api/report`, `/api/admin/ban`,
+  `GET /api/health` (detailed: db ok/latency, uptime, version/commit),
+  `GET /api/admin/errors` (admin-only recent server errors, in-memory ring).
 
 The frontend is tolerant of the alternate shapes noted above, but the first
 shape listed is what it renders best.
