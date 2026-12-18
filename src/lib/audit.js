@@ -3,6 +3,7 @@
 // to the admin who did it, with their note. Writing the log must never
 // break the action itself — failures are logged to the server console only.
 import { db } from './db';
+import { logError } from './monitoring';
 
 export async function audit(admin, action, targetType, targetId, { targetHandle = null, detail = '', note = null } = {}) {
   try {
@@ -19,6 +20,6 @@ export async function audit(admin, action, targetType, targetId, { targetHandle 
       },
     });
   } catch (e) {
-    console.error('[audit] failed to record', action, e && e.message ? e.message : e);
+    logError('audit', e, { detail: `failed to record ${action}` });
   }
 }
