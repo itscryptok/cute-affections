@@ -17,6 +17,9 @@ import { NOTIFICATION_TYPES } from './notification-types';
 
 export async function notify(userId, { type, title, body = '', actorHandle = null, link = null }) {
   if (!userId || !NOTIFICATION_TYPES.includes(type)) return null;
+  // Batch 6: deleted accounts receive nothing (tombstone rows stay clean).
+  const recipient = await db.user.findUnique({ where: { id: userId }, select: { status: true } }).catch(() => null);
+  if (!recipient || recipient.status === 'DELETED') return null;
   try {
     return await db.notification.create({
       data: {
