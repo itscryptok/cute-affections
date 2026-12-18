@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Batch 7 (Dec 18 2026). Only the landing page is indexable today: the app
+     is a hash-routed SPA (#/cafs, #/feed, #/rules, ...), and search engines
+     strip URL fragments, so hash routes cannot be listed or indexed as
+     separate pages. When a real domain is connected (human loop), update
+     this origin, robots.txt, and the canonical/OG/JSON-LD URLs in
+     index.html together; indexable sub-pages would need real paths
+     (server-rendered or prerendered) before they can join this sitemap. -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>https://cute-affections.onrender.com/</loc>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+  </url>
+</urlset>
