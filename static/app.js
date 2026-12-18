@@ -540,6 +540,11 @@
             (subs != null && u.capacity ? ' · ' + subs + '/' + u.capacity + ' subscribers' : '') + '</p>' : '') +
         (me && !isSelf ? '<div class="row">' + followBtn(u.handle, following) + reportBlock(u.handle) + '</div>' : '') +
         subBox + '</div>' +
+        (isSelf
+          ? '<a class="card conv-entry" href="#/conversations"><b>Conversations</b>' +
+            '<span class="muted">Usernames you have chatted with in the past, stacked most recent first.</span>' +
+            '<span aria-hidden="true">›</span></a>'
+          : '') +
         (isSelf && u.role === 'CAF'
           ? '<form class="card form" id="price-form"><h3 style="margin-top:0">Your preferred suggested subscription (optional)</h3>' +
             '<p class="muted">Your access is always free and no amount is required. Pick a preferred tier to suggest to friends while chatting, or none — you can always suggest a different tier in chat.</p>' +
@@ -581,7 +586,8 @@
   function viewMessages(seq) {
     if (!requireLogin()) return;
     app.innerHTML = '<div class="screen-head"><h1>Messages</h1>' +
-      '<p>Diary DMs unlock with an active subscription. Admins can read messages for safety. Contact details are blocked.</p></div>' +
+      '<p>Diary DMs unlock with an active subscription. Admins can read messages for safety. Contact details are blocked.</p>' +
+      '<p style="margin-top:10px"><a class="button ghost-link" href="#/conversations">Conversations by username</a></p></div>' +
       '<div id="threads-body">' + wakingCard('your messages') + '</div>';
     reloadView = function () { viewMessages(seq); };
     loadApi('/api/messages').then(function (data) {
@@ -686,10 +692,75 @@
     onCleanup(function () { clearInterval(timer); });
   }
 
+  /* ---------- conversations (registered CAF/Friends only) ---------- */
+  function relTime(v) {
+    var d = new Date(v); if (isNaN(d)) return '';
+    var mins = Math.round((Date.now() - d.getTime()) / 60000);
+    if (mins < 1) return 'just now';
+    if (mins < 60) return mins + 'm ago';
+    if (mins < 1440) return Math.round(mins / 60) + 'h ago';
+    if (mins < 10080) return Math.round(mins / 1440) + 'd ago';
+    return d.toLocaleDateString();
+  }
+  function conversationsPrompt() {
+    return '<div class="screen-head"><h1>Conversations</h1>' +
+      '<p>Your conversation history, stacked by username, is for registered CAF and Friends only.</p></div>' +
+      '<div class="card conv-prompt"><p><b>Log in or sign up</b> to see the usernames you have chatted with in the past.</p>' +
+      '<p class="muted">Anonymous Stranger chats have no username, so they never appear here.</p>' +
+      '<div class="row"><a class="button" href="#/login">Log in</a>' +
+      '<a class="button ghost-link" href="#/signup">Sign up</a></div></div>';
+  }
+  function viewConversations(seq) {
+    reloadView = function () { viewConversations(seq); };
+    if (!store.get('ca_token')) { app.innerHTML = conversationsPrompt(); return; }
+    app.innerHTML = '<div class="screen-head"><h1>Conversations</h1>' +
+      '<p>Everyone you have chatted with, stacked by username — most recent first. ' +
+      'Admins can read messages for safety. Anonymous Strangers have no username and are not listed.</p></div>' +
+      '<div id="conv-body">' + wakingCard('your conversations') + '</div>';
+    loadApi('/api/conversations').then(function (data) {
+      if (seq !== routeSeq) return;
+      var list = asArray(data, ['conversations', 'threads', 'items']);
+      var el = document.getElementById('conv-body');
+      if (!el) return;
+      if (!list.length) {
+        el.innerHTML = '<p class="card">No conversations yet. <a href="#/chat">Start a chat</a> or ' +
+          '<a href="#/cafs">browse CAFs</a> — usernames you chat with will stack up here.</p>';
+        return;
+      }
+      el.innerHTML = '<div class="conv-stack">' + list.map(function (c) {
+        var other = c.partner || c.other || c.user || {};
+        var handle = c.handle || other.handle || '';
+        var subscribed = c.subscribed === true;
+        var href = subscribed ? '#/messages/' + encodeURIComponent(handle) : profileHref(handle);
+        var preview = c.lastBody
+          ? (c.lastMine ? 'You: ' : '') + c.lastBody
+          : 'Say hello again…';
+        var source = (c.sources || []).map(function (s) {
+          return s === 'dm' ? 'Diary DM' : s === 'random' ? 'Random chat' : s;
+        }).join(' · ');
+        return '<a class="card conv-card" href="' + href + '">' + avatar(other, 52) +
+          '<span class="conv-main">' +
+          '<span class="conv-top"><b>' + esc(other.displayName || c.displayName || handle) + '</b>' + badge(other.role || c.role) +
+          '<span class="conv-time">' + esc(relTime(c.lastAt)) + '</span></span>' +
+          '<span class="muted conv-handle">@' + esc(handle) + (source ? ' · ' + esc(source) : '') + '</span>' +
+          '<span class="conv-preview">' + esc(preview) + '</span>' +
+          '<span class="conv-status ' + (subscribed ? 'is-sub' : '') + '">' +
+          (subscribed ? 'Subscribed — tap to open diary DM' : 'Not subscribed — tap for profile, Subscribe &amp; Tip') +
+          '</span></span></a>';
+      }).join('') + '</div>';
+    }).catch(function (e) {
+      if (seq !== routeSeq) return;
+      if (e.status === 401) { app.innerHTML = conversationsPrompt(); return; }
+      var el = document.getElementById('conv-body');
+      if (el) el.innerHTML = errorCard(e.message);
+    });
+  }
+
   /* ---------- subscriptions ---------- */
   function viewSubscriptions(seq) {
     if (!requireLogin()) return;
-    app.innerHTML = '<div class="screen-head"><h1>My subscriptions</h1><p>Cancel anytime — access and priority pairing continue to period end, and you can undo.</p></div><div id="subs-body">' + wakingCard('your subscriptions') + '</div>';
+    app.innerHTML = '<div class="screen-head"><h1>My subscriptions</h1><p>Cancel anytime — access and priority pairing continue to period end, and you can undo.</p>' +
+      '<p style="margin-top:10px"><a class="button ghost-link" href="#/conversations">Conversations</a></p></div><div id="subs-body">' + wakingCard('your subscriptions') + '</div>';
     reloadView = function () { viewSubscriptions(seq); };
     loadApi('/api/subscriptions').then(function (data) {
       if (seq !== routeSeq) return;
@@ -1209,7 +1280,7 @@
       '<p>In crisis call/text <b>988</b> (US) or emergency services.</p>' +
       '<p>You have only one life to live, and you deserve to live it happily.</p></div>' +
       '<div class="card" id="about-menu"><h3 style="margin-top:0">Menu</h3><nav class="menu-list">' +
-      '<a href="#/cafs">♥ CAF</a><a href="#/feed">Feed</a><a href="#/messages">Messages</a>' +
+      '<a href="#/cafs">♥ CAF</a><a href="#/feed">Feed</a><a href="#/conversations">Conversations</a><a href="#/messages">Messages</a>' +
       '<a href="#/subscriptions">My subscriptions</a><a href="#/rules">Rules</a><a href="#/terms">Terms</a>' +
       '<a href="#/privacy">Privacy</a><a href="#/refund">Refunds &amp; cancellation</a></nav></div>',
     rules: '<h1>Rules — Connect without cheating</h1><div class="card">' +
@@ -1311,6 +1382,7 @@
     '/login': 'Log in | cuteyea',
     '/signup': 'Sign up | cuteyea',
     '/messages': 'Messages | cuteyea',
+    '/conversations': 'Conversations | cuteyea',
     '/subscriptions': 'My subscriptions | cuteyea',
     '/admin': 'Admin | cuteyea',
     '/about': 'How it works | cuteyea',
@@ -1337,7 +1409,7 @@
       : path === '/cafs' ? 'cafs'
       : path === '/feed' ? 'feed'
       : path === '/subscriptions' ? 'subs'
-      : (path === '/login' || path === '/signup' || seg[0] === 'u' || seg[0] === 'messages' || path === '/admin') ? 'profile' : '';
+      : (path === '/login' || path === '/signup' || seg[0] === 'u' || seg[0] === 'messages' || path === '/conversations' || path === '/admin') ? 'profile' : '';
     document.querySelectorAll('.tabbar a').forEach(function (a) {
       var on = a.getAttribute('data-tab') === tabFor;
       a.classList.toggle('active', on);
@@ -1352,6 +1424,7 @@
     else if (path === '/login') viewAuth(seq, 'login');
     else if (path === '/signup') viewAuth(seq, 'signup');
     else if (seg[0] === 'u' && seg[1]) viewProfile(seq, seg[1]);
+    else if (path === '/conversations') viewConversations(seq);
     else if (path === '/messages') viewMessages(seq);
     else if (seg[0] === 'messages' && seg[1]) viewThread(seq, seg[1]);
     else if (path === '/subscriptions') viewSubscriptions(seq);
