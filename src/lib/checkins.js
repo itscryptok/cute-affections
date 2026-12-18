@@ -18,6 +18,7 @@
 // — it is never lost, just delivered late. A real scheduler/cron is the
 // upgrade path when the app leaves the free tier.
 import { db } from './db';
+import { logError } from './monitoring';
 import { notify } from './notify';
 import { flagCheck } from './filter';
 
@@ -129,12 +130,12 @@ export async function processDueCheckins({ force = false } = {}) {
         await deliverCheckin(row);
         processed += 1;
       } catch (e) {
-        console.error('[checkins] delivery failed, will retry on a later poll', row.id, e?.message || e);
+        logError('checkins.delivery', e, { detail: `checkin ${row.id}; will retry on a later poll` });
         await db.checkin.update({ where: { id: row.id }, data: { status: 'SCHEDULED' } }).catch(() => {});
       }
     }
   } catch (e) {
-    console.error('[checkins] processDueCheckins failed', e?.message || e);
+    logError('checkins.process-due', e);
   }
   return { processed };
 }
