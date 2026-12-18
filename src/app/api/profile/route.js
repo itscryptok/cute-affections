@@ -13,7 +13,7 @@ export async function GET(req) {
     include: { posts: { orderBy: { createdAt: 'desc' }, include: { likes: true } },
       followers: true, following: true,
       subsAsCaf: { where: { status: 'ACTIVE' }, select: { id: true } } } }).catch(() => null);
-  if (!u) return NextResponse.json({ error: 'User not found.' }, { status: 404 });
+  if (!u || u.status === 'DELETED') return NextResponse.json({ error: 'User not found.' }, { status: 404 }); // Batch 6
   const isFollowing = me && me.id !== u.id
     ? !!(await db.follow.findUnique({ where: { followerId_followingId: { followerId: me.id, followingId: u.id } } }))
     : false;
