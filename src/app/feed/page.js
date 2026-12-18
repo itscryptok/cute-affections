@@ -5,7 +5,7 @@ export const metadata={title:'Feed',description:'Public posts from CAFs and frie
 export const dynamic='force-dynamic';
 export default async function Feed(){
   const u = await currentUser().catch(()=>null);
-  const posts = await db.post.findMany({orderBy:{createdAt:'desc'},take:50,
+  const posts = await db.post.findMany({where:{moderationStatus:'VISIBLE'},orderBy:{createdAt:'desc'},take:50,
     include:{author:true,likes:true}}).catch(()=>[]);
   return <><h1>Feed</h1>
     {u ? <Composer/> : <p className="card"><a href="/signup">Sign up</a> to post and follow CAFs.</p>}
