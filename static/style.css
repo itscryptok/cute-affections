@@ -317,7 +317,7 @@ th{color:var(--navy);background:var(--lav2)}
 }
 
 /* clean breathable landing + menu */
-.menu-btn{color:#fff;text-decoration:none;background:transparent;font-size:22px;min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;border-radius:12px;padding:0}
+.menu-btn{color:#fff;text-decoration:none;background:transparent;border:0;font:inherit;font-size:22px;cursor:pointer;min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;border-radius:12px;padding:0}
 .menu-btn:hover{background:rgba(201,184,255,.18)}
 .about-top{height:0}
 .about-head{padding-right:104px}
