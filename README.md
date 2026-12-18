@@ -77,3 +77,40 @@ subscription by suggestion" or the preferred tier labelled as a suggestion.
   is written to the server log only — never returned by the API.
   HUMAN LOOP: email provider credentials + a verified sending domain
   (SPF/DKIM DNS) are still needed before real mail goes out.
+
+## Profile editing + CAF onboarding (Batch 3, Dec 18 2026)
+- Edit own profile on `#/u/<handle>` (CAF + Friend): display name, bio,
+  timezone (IANA select), language(s), style tags, availability
+  (Open/Limited/Waitlist), reply windows; CAF also capacity (1-200) and
+  preferred suggested subscription ($10/$20/$30/$40 or none). API:
+  `PATCH /api/profile` with any subset of fields (legacy `{priceCents}`-only
+  PATCH still works; capacity/price are CAF-only, 403 for friends). All
+  text fields run the contact filter — a hit deletes/blocks the save with
+  the deleted notice (422, field named) and logs a FilterAttempt with no
+  excerpt. Directory filters (timezone/language/style) and profile pages
+  reflect edits immediately.
+- Avatar upload: JPG/PNG/WebP only, max 2MB. Client resizes/compresses to
+  <=512px JPEG; server re-validates by magic bytes, re-encodes with sharp
+  (orientation applied, EXIF/metadata stripped; pure-JS EXIF-strip
+  fallback in `src/lib/avatar.js`) and stores a data URL in the existing
+  DB ($0, no new storage). **Moderation choice: a new avatar shows
+  immediately and is flagged `PENDING_REVIEW` in the admin queue**
+  (`#/admin` Avatar review queue, Approve/Remove via
+  `POST /api/admin/avatar`); removal restores the initials avatar. The UI
+  states this next to the upload control.
+- CAF onboarding checklist on own profile with progress % over 4
+  actionable steps: complete profile (bio+timezone+language saved), set
+  availability+reply windows, choose preferred amount or explicitly none
+  (choosing a tier at signup counts; skipping is confirmed here), conduct
+  attestation (platonic, no contact details, admin reads, crisis routing
+  to 988) stored with timestamp. Whop KYC is a placeholder step —
+  "coming when payouts open", excluded from %, no fake KYC (human loop:
+  payouts/KYC open with Whop verification). At 100% a "Go available"
+  prompt toggles random-chat availability. Friends get a light checklist:
+  complete profile + verify email (banner from Batch 2). Checklist is
+  computed server-side (`src/lib/onboarding.js`) and returned in
+  `selfUser.onboarding` (`/api/me`, profile `self`, PATCH response).
+- Schema: 7 new nullable/defaulted `User` columns applied once via
+  `prisma/apply-batch3-schema.mjs` through a temporary Render start
+  command, then reverted to `npm start` (Batch 2 pattern). No backfill:
+  existing users start with an incomplete checklist by design.
