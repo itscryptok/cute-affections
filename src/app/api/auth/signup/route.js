@@ -26,6 +26,9 @@ export async function POST(req){
   const r = (role==='CAF') ? 'CAF' : 'CLIENT';
   const exists = await db.user.findFirst({where:{OR:[{email:email.toLowerCase()},{handle:handle.toLowerCase()}]}});
   if(exists) return NextResponse.json({error:'Email or handle already taken.'},{status:409});
+  // Batch 6: a deleted account's handle is reserved forever (anti-impersonation).
+  const reserved = await db.reservedHandle.findUnique({where:{handle:handle.toLowerCase()}}).catch(()=>null);
+  if(reserved) return NextResponse.json({error:'That handle is unavailable.'},{status:409});
   let user = await db.user.create({data:{email:email.toLowerCase(),handle:handle.toLowerCase(),
     displayName:displayName||handle,passwordHash:await bcrypt.hash(password,10),role:r,isAdult:true,
     priceCents:(r==='CAF' && [1000,2000,3000,4000].includes(Number(priceCents))) ? Number(priceCents) : null,
