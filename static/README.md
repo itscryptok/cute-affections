@@ -44,6 +44,9 @@ allow those headers from the static origin.
   can persist it — an `x-anon-token` response header also works, and the API
   must accept that token back via the `x-anon-token` request header),
   `/api/presence`, `/api/posts`, `/api/posts/like`, `/api/follow`,
+  `/api/account/export` (GET, JSON download of own data),
+  `/api/account/delete` (POST {confirmHandle, password}; immediate,
+  admin accounts blocked),
   `/api/subscribe` (`subscribe|cancel|undo-cancel`), `/api/tip`,
   `/api/messages`, `/api/report`, `/api/admin/ban`.
 
