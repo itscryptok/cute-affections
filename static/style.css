@@ -487,3 +487,43 @@ body[data-route^="/messages/"] .site-footer{display:none}
 .field-note{margin:0;font-size:13px;line-height:1.45}
 #edit-profile-form input[type="file"]{padding:10px;background:#fff}
 #edit-profile-form textarea{resize:vertical}
+
+/* Batch 4: unread badges, notifications, surprise check-ins.
+   Cards are white in both themes, so text colors stay explicit dark. */
+.tabbar a{position:relative}
+.tab-badge{position:absolute;top:2px;right:calc(50% - 24px);min-width:20px;height:20px;padding:0 5px;
+  border-radius:999px;background:#e11d63;color:#fff;font-size:11px;font-weight:800;line-height:20px;text-align:center}
+.nav-icon{position:relative;font-size:19px}
+.nav-badge{position:absolute;top:2px;right:-2px;min-width:18px;height:18px;padding:0 4px;
+  border-radius:999px;background:#e11d63;color:#fff;font-size:10px;font-weight:800;line-height:18px;text-align:center}
+.pill-badge{display:inline-flex;align-items:center;border-radius:999px;background:#e11d63;color:#fff;
+  font-size:11px;font-weight:800;padding:2px 9px;white-space:nowrap}
+.conv-card.has-unread{border-color:var(--purple);box-shadow:0 6px 20px rgba(124,92,214,.25)}
+.conv-card.has-unread .conv-preview{font-weight:700;color:var(--navy)}
+.notif-stack{display:grid;gap:10px}
+.notif-card{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;margin:0;
+  background:#fff;color:#141b3d;border:1.5px solid var(--line);border-radius:var(--radius);
+  padding:14px 16px;min-height:64px;font-weight:500}
+.notif-card:hover{background:var(--lav2)}
+.notif-card.is-unread{border-color:var(--purple);background:var(--lav2)}
+.notif-ico{flex:none;width:40px;height:40px;border-radius:50%;background:var(--lav);color:var(--purple-dark);
+  display:inline-flex;align-items:center;justify-content:center;font-size:18px}
+.notif-main{flex:1;min-width:0;display:grid;gap:2px}
+.notif-main b{color:var(--navy)}
+.notif-body{font-size:14px;line-height:1.4;overflow-wrap:anywhere}
+.notif-time{font-size:12px}
+.unread-dot{flex:none;width:11px;height:11px;border-radius:50%;background:#e11d63;margin-top:6px}
+.optin-card{color:#141b3d}
+.switch{position:relative;flex:none;width:56px;height:32px;cursor:pointer}
+.switch input{position:absolute;opacity:0;width:56px;height:32px;margin:0;cursor:pointer}
+.switch span{position:absolute;inset:0;border-radius:999px;background:#c9c2e8;transition:background .2s}
+.switch span::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;
+  background:#fff;box-shadow:0 2px 6px rgba(11,21,51,.3);transition:left .2s}
+.switch input:checked+span{background:var(--purple-dark)}
+.switch input:checked+span::after{left:27px}
+.switch input:focus-visible+span{outline:3px solid var(--purple);outline-offset:2px}
+.msg-kind{font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;
+  color:var(--purple-dark);margin-bottom:4px}
+.checkin-row{color:#141b3d}
+.sub-check{display:flex;gap:10px;align-items:flex-start;padding:6px 0}
+#checkin-form fieldset label.radio{display:flex;gap:10px;align-items:center;padding:4px 0}
