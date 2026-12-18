@@ -3,6 +3,7 @@ import { db } from '@/lib/db';
 import { ensureParticipant, participantState, endChat, tryMatchAll } from '@/lib/random';
 import { checkContact, flagCheck, crisisCheck, CRISIS_REASON, DELETED_NOTICE } from '@/lib/filter';
 import { createSubscription } from '@/lib/whop';
+import { notify } from '@/lib/notify';
 
 function shape(st, user, anonToken = null) {
   return {
@@ -84,12 +85,20 @@ export async function POST(req) {
         kind: 'OFFER', offerPriceCents: priceCents, offerStatus: 'PENDING',
         body: `${user.displayName} suggests subscribing for $${priceCents / 100}/month` } });
       await db.user.update({ where: { id: user.id }, data: { priceCents } }).catch(() => {}); // remember preferred tier
+      if (st0.partner.userId) await notify(st0.partner.userId, { type:'OFFER_SUGGESTED',
+        title:`${user.displayName} suggested a subscription`,
+        body:`$${priceCents/100}/month — open the chat to accept or decline.`,
+        actorHandle: user.handle, link:'#/chat' });
     } else {
       const offer = await db.randomMessage.findUnique({ where: { id: String(body.offerId || '') } });
       if (!offer || offer.chatId !== participant.currentChatId || offer.kind !== 'OFFER' || offer.offerStatus !== 'PENDING' || offer.senderId === participant.id)
         return NextResponse.json({ error: 'That offer is no longer pending.' }, { status: 409 });
       if (action === 'decline-offer') {
         await db.randomMessage.update({ where: { id: offer.id }, data: { offerStatus: 'DECLINED' } });
+        if (st0.partner.userId) await notify(st0.partner.userId, { type:'OFFER_DECLINED',
+          title:`${user ? user.displayName : 'Your chat partner'} declined the $${offer.offerPriceCents/100}/month suggestion`,
+          body:'Chat stays free — you can suggest again another time.',
+          actorHandle: user?.handle || null, link:'#/chat' });
       } else {
         if (!user) return NextResponse.json({ error: 'Sign up or log in as a CAF to accept this subscription.' }, { status: 401 });
         const cafUser = await db.user.findUnique({ where: { id: st0.partner.userId || '' } });
@@ -102,6 +111,10 @@ export async function POST(req) {
         if (ex) await db.subscription.update({ where: { id: ex.id }, data });
         else await db.subscription.create({ data: { clientId: user.id, cafId: cafUser.id, ...data } });
         await db.randomMessage.update({ where: { id: offer.id }, data: { offerStatus: 'ACCEPTED' } });
+        await notify(cafUser.id, { type:'OFFER_ACCEPTED',
+          title:`${user.displayName} accepted your $${offer.offerPriceCents/100}/month suggestion`,
+          body:'They are now your subscriber — your diary DM with them is open.',
+          actorHandle: user.handle, link:`#/messages/${user.handle}` });
       }
     }
   } else if (action === 'report' || action === 'block') {
