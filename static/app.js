@@ -1167,7 +1167,8 @@
 
   /* ---------- policy pages (copy from the src policy pages) ---------- */
   var PAGES = {
-    about: '<div class="screen-head"><h1>How it works</h1><p>Connect with emotional support friends without cheating on your partner.</p></div>' +
+    about: '<div class="about-top"><button type="button" class="about-menu-link" data-action="scroll-menu">Menu ↓</button></div>' +
+      '<div class="screen-head"><h1>How it works</h1><p>Connect with emotional support friends without cheating on your partner.</p></div>' +
       '<img class="cover-small" src="cover.jpg" alt="A quiet morning diary and coffee moment">' +
       '<div class="card"><p style="margin:0">Every life needs a few people who simply know what to say — the ones whose words settle your mind and remind you that you are seen. cuteyea exists to bring that kind of companionship to life partners who have grown emotionally distant, yet still long for warmth, laughter and a spark in their days. Here, that connection stays purely platonic — a friendship that refreshes your spirit without ever crossing the line, so you can feel alive again while remaining fully committed to the partner you chose.</p></div>' +
       '<div class="card"><h3 style="margin-top:0">Start with a conversation</h3>' +
@@ -1179,7 +1180,7 @@
       '<p>Admins can read all messages for safety. Phone numbers (digits or spelled out), emails, handles and links are blocked. CAFs are self-registered and are <b>not screened or vetted</b>.</p>' +
       '<p>In crisis call/text <b>988</b> (US) or emergency services.</p>' +
       '<p>You have only one life to live, and you deserve to live it happily.</p></div>' +
-      '<div class="card"><h3 style="margin-top:0">Menu</h3><nav class="menu-list">' +
+      '<div class="card" id="about-menu"><h3 style="margin-top:0">Menu</h3><nav class="menu-list">' +
       '<a href="#/cafs">♥ CAF</a><a href="#/feed">Feed</a><a href="#/messages">Messages</a>' +
       '<a href="#/subscriptions">My subscriptions</a><a href="#/rules">Rules</a><a href="#/terms">Terms</a>' +
       '<a href="#/privacy">Privacy</a><a href="#/refund">Refunds &amp; cancellation</a></nav></div>',
@@ -1203,13 +1204,42 @@
       '<p>Cancel anytime from the CAF profile or in <a href="#/subscriptions">Subscriptions</a>. Cancelling keeps diary DM access and priority pairing until the end of the current paid period, and can be undone before then; access locks when the period ends. Final refund policy (pro-rating, exceptions, chargeback handling) is an open owner decision and must be published before real payments.</p></div>'
   };
 
+  /* ---------- burger menu toggle ---------- */
+  var menuToggle = document.getElementById('menu-toggle');
+  var siteMenu = document.getElementById('site-menu');
+  var menuIcon = document.getElementById('menu-toggle-icon');
+  function setMenu(open) {
+    if (!siteMenu || !menuToggle) return;
+    siteMenu.hidden = !open;
+    menuToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    menuToggle.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+    if (menuIcon) menuIcon.textContent = open ? '✕' : '☰';
+  }
+  function closeMenu() { setMenu(false); }
+  if (menuToggle && siteMenu) {
+    menuToggle.addEventListener('click', function (e) {
+      e.stopPropagation();
+      setMenu(siteMenu.hidden);
+    });
+    siteMenu.addEventListener('click', function (e) {
+      if (e.target.closest('a')) closeMenu();
+    });
+    document.addEventListener('click', function (e) {
+      if (!siteMenu.hidden && !siteMenu.contains(e.target) && !menuToggle.contains(e.target)) closeMenu();
+    });
+  }
+
   /* ---------- global click delegation ---------- */
   document.addEventListener('click', function (e) {
     var btn = e.target.closest('[data-action]');
     if (!btn) return;
     var action = btn.getAttribute('data-action');
     var handle = btn.getAttribute('data-handle');
-    if (action === 'logout') {
+    if (action === 'scroll-menu') {
+      e.preventDefault();
+      var target = document.getElementById('about-menu');
+      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else if (action === 'logout') {
       post('/api/auth/logout', {}, { timeout: 8000 }).catch(function () {}).then(function () {
         clearAuth(); location.hash = '#/'; route();
       });
@@ -1266,7 +1296,7 @@
     }
   });
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape') { closeTipModal(); closeSubscribeModal(); closeSuggestModal(); }
+    if (e.key === 'Escape') { closeMenu(); closeTipModal(); closeSubscribeModal(); closeSuggestModal(); }
   });
 
   /* ---------- router ---------- */
@@ -1287,6 +1317,7 @@
     '/refund': 'Refunds | cuteyea'
   };
   function route() {
+    closeMenu();
     runCleanups();
     closeTipModal(); closeSubscribeModal(); closeSuggestModal();
     var seq = ++routeSeq;
