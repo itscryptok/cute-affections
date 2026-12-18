@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import { currentUser, clearSession } from '@/lib/auth';
 import { deleteAccount } from '@/lib/account-data';
 import { clientIp, checkLimits, LIMITS } from '@/lib/rate-limit';
+import { logError } from '@/lib/monitoring';
 
 export const dynamic = 'force-dynamic';
 
@@ -44,7 +45,7 @@ export async function POST(req) {
     if (e && e.code === 'WHOP_CANCEL_FAILED') {
       return NextResponse.json({ error: e.message }, { status: 502 });
     }
-    console.error('[account-delete] failed', e && e.message ? e.message : e);
+    logError('account-delete', e);
     return NextResponse.json(
       { error: 'Account deletion failed — nothing was deleted. Please try again in a moment.' },
       { status: 500 },
