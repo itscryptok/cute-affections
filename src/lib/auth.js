@@ -70,4 +70,5 @@ export const publicUser = (u) => u && ({ id:u.id, handle:u.handle, displayName:u
 // checklist (never used for other users).
 export const selfUser = (u) => u && ({ ...publicUser(u), email:u.email, emailVerified: !!u.emailVerifiedAt,
   avatarStatus:u.avatarStatus || 'NONE', conductAttestedAt:u.conductAttestedAt || null,
+  checkinsOptIn: u.checkinsOptIn !== false,
   onboarding:onboardingChecklist(u) });
