@@ -151,3 +151,60 @@ subscription by suggestion" or the preferred tier labelled as a suggestion.
 - Schema applied once via `prisma/apply-batch4-schema.mjs` through a
   temporary Render start command, then reverted to `npm start`
   (Batch 2/3 pattern; shared paid emus-db, schema cute_affections).
+
+## Moderation queue + rate limiting + session hardening (Batch 5, Dec 18 2026)
+- **Moderation queue** (`#/admin`): reports + random-chat reports with
+  status OPEN/RESOLVED/DISMISSED, admin notes, resolve/dismiss/reopen;
+  flagged posts/DMs/random messages and contact-filter attempts in one
+  queue with status/type/search filters; repeat-offender counts per user
+  (reports + filter attempts + flags); flagged-post **hide/remove +
+  restore** (soft — row kept, feed serves VISIBLE only, restore also
+  clears the flag); flag-clear for posts/DMs/random. API:
+  `POST /api/admin/moderation`, queue data in `GET /api/admin/data`
+  (`?status=OPEN|RESOLVED|DISMISSED` filters reports server-side).
+- **Audit log** (`AdminAuditLog`, shown in `#/admin`): every admin action —
+  BAN/UNBAN/SUSPEND/REINSTATE (incl. anonymous sessions),
+  AVATAR_APPROVE/REMOVE, REPORT_RESOLVE/DISMISS/REOPEN/NOTE,
+  POST_HIDE/REMOVE/RESTORE, FLAG_CLEAR — with admin handle, target,
+  detail and note. Banning also bumps `sessionVersion`, so the banned
+  user's tokens die immediately and don't resurrect on unban.
+- **Rate limiting** (`src/lib/rate-limit.js`, friendly 429 +
+  `retryAfter` seconds + `Retry-After` header; limits are generous,
+  abuse-only): DB-backed (`RateLimitEvent`, hashed keys, survives
+  restarts) for signup (20/h IP, 5/h email), login failure lockout
+  (5/15min account+IP, 10/h account, 20/15min IP; success clears),
+  forgot-password (10/h IP, 5/h email, on top of the 60s cooldown) and
+  resend-verification (5/h account, 20/h IP). In-memory sliding window
+  for random-chat start/next (60/h actor, 120/h IP) and messages
+  (90/min actor), posts (30/h account), DMs (60/10min account), tips
+  (20/h actor), subscribe attempts (30/h account), reports (30/h).
+  **Limitation:** the free API is a single instance, so in-memory buckets
+  are authoritative today; if it scales past one instance they become
+  per-instance and should move to the DB table/Redis (DB-backed buckets
+  are already instance-safe). DB-backed checks fail open on DB error so
+  an outage never locks everyone out of auth.
+- **Session hardening** (`src/lib/auth.js`): tokens now expire after
+  **30 days** (`userId.sessionVersion.exp.jti.hmac`), refresh on activity
+  (`/api/me` + presence heartbeat return a fresh token once the current
+  one is >24h old; the client stores any token it receives), **logout
+  revokes the presented token** (jti-hash denylist, `RevokedToken`),
+  password change (new `POST /api/auth/change-password` + profile form)
+  and reset revoke all tokens via `sessionVersion`. Legacy pre-Batch-5
+  tokens still verify once and are refreshed into the new format, so
+  existing logins survive the deploy. `SESSION_SECRET` is env-only in
+  production: missing/placeholder **fails closed** (no dev-secret
+  fallback); the fallback exists only when `NODE_ENV != production`.
+  Verified present by name in the API service env (value never read).
+- **Security headers**: API responses get a strict JSON-only CSP
+  (`default-src 'none'`), nosniff, frame-deny, no-referrer,
+  Permissions-Policy (middleware + `next.config.mjs` for Next pages).
+  The static site gets CSP (`script-src 'self'`, `style-src 'unsafe-inline'`
+  for inline style attributes, `img-src data:` for avatars, connect-src
+  pinned to the API origin), nosniff, frame-deny, referrer and
+  Permissions-Policy via Render static-site headers (set through the
+  Render API; mirrored in `static/_headers`).
+- Schema applied once via `prisma/apply-batch5-schema.mjs` through a
+  temporary Render start command, then reverted to `npm start`
+  (Batch 2/3/4 pattern; shared paid emus-db, schema cute_affections).
+  Existing reports backfill as OPEN (the real backlog); existing posts
+  as VISIBLE.
