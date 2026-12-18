@@ -543,3 +543,12 @@ body[data-route^="/messages/"] .site-footer{display:none}
 .pill-hidden{background:#ffedd5;border-color:#f97316;color:#9a3412}
 .pill-removed{background:#fee2e2;border-color:#ef4444;color:#991b1b}
 .pill-visible{background:#dcfce7;border-color:#22c55e;color:#166534}
+
+/* Batch 6: your-data export + delete account (profile settings). */
+.account-data{color:#141b3d}
+.account-data h3{color:var(--navy)}
+.danger-zone{margin-top:18px;border:1.5px solid #f0b4b4;background:#fff7f7;border-radius:14px;padding:14px 16px}
+.danger-zone h4{margin:0 0 8px;color:var(--danger)}
+.danger-zone .form{display:grid;gap:10px;margin-top:10px}
+button.danger{background:#fff;color:var(--danger);border:1.5px solid #e5a3a3;font-weight:750}
+button.danger:hover{background:#fee2e2}
