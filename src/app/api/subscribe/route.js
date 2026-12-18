@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { currentUser } from '@/lib/auth';
 import { createSubscription, cancelSubscription } from '@/lib/whop';
+import { notify } from '@/lib/notify';
 export async function POST(req){
   const u = await currentUser(); if(!u) return NextResponse.json({error:'Log in first.'},{status:401});
   const {handle,action} = await req.json().catch(()=>({}));
@@ -28,5 +29,10 @@ export async function POST(req){
   const sub = ex
     ? await db.subscription.update({where:{id:ex.id},data:{status:'ACTIVE',priceCents:s.priceCents,platformCutCents:s.platformCutCents,whopSubscriptionId:s.subscriptionId,cancelledAt:null,cancelAtPeriodEnd:false,currentPeriodEnd:new Date(Date.now()+30*864e5)}})
     : await db.subscription.create({data:{clientId:u.id,cafId:caf.id,status:'ACTIVE',priceCents:s.priceCents,platformCutCents:s.platformCutCents,whopSubscriptionId:s.subscriptionId,currentPeriodEnd:new Date(Date.now()+30*864e5)}});
+  if (!ex || ex.status !== 'ACTIVE') {
+    await notify(caf.id, { type:'NEW_SUBSCRIBER', title:`${u.displayName} subscribed to you`,
+      body:`$${sub.priceCents/100}/month — your diary DM with them is open.`,
+      actorHandle: u.handle, link:`#/messages/${u.handle}` });
+  }
   return NextResponse.json({status:'ACTIVE',dmUnlocked:true,priceCents:sub.priceCents,platformCutCents:sub.platformCutCents,mock:true,caf:{handle:caf.handle,displayName:caf.displayName}});
 }
