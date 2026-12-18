@@ -10,6 +10,14 @@ export async function GET() {
     include: { caf: true }, orderBy: { createdAt: 'desc' } });
   const tips = await db.tip.findMany({ where: { payerUserId: me.id },
     orderBy: { createdAt: 'desc' }, take: 20 });
+  // Batch 4: a CAF also sees their subscribers and tips received here
+  // (the Subs tab is where the check-in composer entry lives).
+  const [mySubscribers, tipsReceived] = me.role === 'CAF' ? await Promise.all([
+    db.subscription.findMany({ where: { cafId: me.id, status: 'ACTIVE' },
+      include: { client: true }, orderBy: { createdAt: 'desc' } }).catch(() => []),
+    db.tip.findMany({ where: { recipientUserId: me.id },
+      orderBy: { createdAt: 'desc' }, take: 20 }).catch(() => []),
+  ]) : [[], []];
   return NextResponse.json({
     subscriptions: subs.map(s => ({
       id: s.id, status: s.status, priceCents: s.priceCents,
@@ -22,6 +30,17 @@ export async function GET() {
       netCents: t.netCents, recipientHandle: t.recipientHandle,
       status: t.status, createdAt: t.createdAt,
     })),
+    subscribers: mySubscribers.map(s => ({
+      id: s.id, status: s.status, priceCents: s.priceCents, createdAt: s.createdAt,
+      currentPeriodEnd: s.currentPeriodEnd, cancelAtPeriodEnd: s.cancelAtPeriodEnd,
+      friend: publicUser(s.client), checkinsOptIn: s.client.checkinsOptIn !== false,
+    })),
+    tipsReceived: tipsReceived.map(t => ({
+      id: t.id, amountCents: t.amountCents, platformCutCents: t.platformCutCents,
+      netCents: t.netCents, payerLabel: t.payerLabel,
+      status: t.status, createdAt: t.createdAt,
+    })),
+    checkinsOptIn: me.checkinsOptIn !== false,
     me: publicUser(me),
   });
 }
