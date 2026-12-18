@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import { db } from '@/lib/db';
 import { setSession, makeToken, selfUser } from '@/lib/auth';
 import { createSubaccount } from '@/lib/whop';
+import { issueAuthToken, PURPOSE } from '@/lib/auth-tokens';
 export async function POST(req){
   const b = await req.json().catch(()=>({}));
   const {email,password,handle,displayName,role,adult,consent,priceCents} = b; // CAF amount at signup is OPTIONAL (skip = null); CAF access is always free
@@ -20,6 +21,13 @@ export async function POST(req){
     priceCents:(r==='CAF' && [1000,2000,3000,4000].includes(Number(priceCents))) ? Number(priceCents) : null,bio:r==='CAF'?'Registered Cute Affection Friend. Connect without cheating.':'Here for platonic connection and encouragement.'}});
   if(r==='CAF'){ const s = await createSubaccount(user);
     user = await db.user.update({where:{id:user.id},data:{whopSubaccountId:s.subaccountId,kycStatus:s.kycStatus}}); }
-  await setSession(user.id);
-  return NextResponse.json({user:selfUser(user), token:makeToken(user.id)});
+  // Email verification (Batch 2): soft gate — the account works immediately;
+  // a banner asks them to verify. Mail failure never blocks signup.
+  let emailVerificationSent = false;
+  try {
+    const r = await issueAuthToken(user, PURPOSE.VERIFY);
+    emailVerificationSent = !!(r.sent && r.delivered);
+  } catch (err) { console.error('[signup] verification email failed:', err && err.message ? err.message : err); }
+  await setSession(user.id, user.sessionVersion || 0);
+  return NextResponse.json({user:selfUser(user), token:makeToken(user.id, user.sessionVersion || 0), emailVerificationSent});
 }
