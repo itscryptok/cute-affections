@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { currentUser, publicUser } from '@/lib/auth';
 import { checkContact, flagCheck, crisisCheck, CRISIS_REASON, DELETED_NOTICE } from '@/lib/filter';
+import { notify, markThreadRead, unreadByOther } from '@/lib/notify';
+import { processDueCheckins } from '@/lib/checkins';
 async function dmAllowed(a,b){
   const sub = await db.subscription.findFirst({where:{status:'ACTIVE',OR:[{clientId:a,cafId:b},{clientId:b,cafId:a}]}});
   return !!sub;
@@ -23,6 +25,9 @@ export async function POST(req){
     return NextResponse.json({error: DELETED_NOTICE, deleted: true, reason: c.reason, crisis},{status:422}); }
   const reason = flagCheck(body);
   const msg = await db.message.create({data:{senderId:u.id,receiverId:other.id,body:body.trim(),flagged:!!reason,flagReason:reason}});
+  await markThreadRead(u.id, other.id); // sender is looking at the thread
+  await notify(other.id, { type:'NEW_DM', title:`New diary message from ${u.displayName}`,
+    body: body.trim().slice(0,140), actorHandle: u.handle, link:`#/messages/${u.handle}` });
   return NextResponse.json({message:msg, crisis});
 }
 
@@ -31,6 +36,7 @@ export async function POST(req){
 export async function GET(req){
   const me = await currentUser().catch(()=>null);
   if(!me) return NextResponse.json({error:'Log in first.'},{status:401});
+  await processDueCheckins(); // thread poll also delivers due check-ins (no cron at $0)
   const handle = (new URL(req.url).searchParams.get('handle')||'').toLowerCase();
   if(handle){
     const other = await db.user.findUnique({where:{handle}}).catch(()=>null);
@@ -40,12 +46,14 @@ export async function GET(req){
     const msgs = subscribed ? await db.message.findMany({where:{OR:[
       {senderId:me.id,receiverId:other.id},{senderId:other.id,receiverId:me.id}]},
       orderBy:{createdAt:'asc'},take:200}) : [];
+    if (subscribed) await markThreadRead(me.id, other.id); // opening the thread marks it read
     return NextResponse.json({
       partner: publicUser(other),
       subscribed,
       subscriptionStatus: sub?.status || null,
-      messages: msgs.map(m=>({id:m.id, body:m.body, createdAt:m.createdAt,
+      messages: msgs.map(m=>({id:m.id, body:m.body, createdAt:m.createdAt, kind:m.kind || 'TEXT',
         mine:m.senderId===me.id, senderHandle:m.senderId===me.id?me.handle:other.handle})),
+      unreadCount: 0,
       me: publicUser(me),
     });
   }
@@ -63,6 +71,8 @@ export async function GET(req){
       lastBody:last?.body || null, lastAt:last?.createdAt || null,
       subscribed:sub.status==='ACTIVE', subscriptionStatus:sub.status});
   }
+  const { counts, total } = await unreadByOther(me.id);
+  for (const t of threads) t.unreadCount = counts.get(t.partner.id) || 0;
   threads.sort((a,b)=>new Date(b.lastAt||0)-new Date(a.lastAt||0));
-  return NextResponse.json({threads, me:publicUser(me)});
+  return NextResponse.json({threads, totalUnread: total, me:publicUser(me)});
 }
