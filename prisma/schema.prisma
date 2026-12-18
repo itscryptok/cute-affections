@@ -37,6 +37,7 @@ model User {
   availabilitySetupAt DateTime? // set when availability+reply windows saved (checklist step 2)
   priceChoiceMadeAt DateTime? // CAF chose a preferred tier OR explicitly none (checklist step 3)
   conductAttestedAt DateTime? // CAF conduct attestation timestamp (checklist step 4)
+  checkinsOptIn    Boolean  @default(true) // Batch 4: surprise check-ins/jokes default ON, clear opt-out in Subs/Profile
   availableForRandom Boolean @default(false)
   lastSeenAt DateTime?
   kycStatus        String   @default("NOT_STARTED")
@@ -56,6 +57,74 @@ model User {
   blocksMade   Block[]         @relation("blocker")
   blocksAbout  Block[]         @relation("blocked")
   authTokens   AuthToken[]
+  notifications Notification[]
+  checkinsSent Checkin[]       @relation("checkinCaf")
+  threadReads  ThreadRead[]    @relation("threadReader")
+  threadReadBy ThreadRead[]    @relation("threadOther")
+}
+
+// Unread tracking (Batch 4, Dec 18 2026): one row per DM-thread participant
+// pair — lastReadAt for (reader, other). Unread = diary DMs + registered
+// random-chat messages from `other` created after lastReadAt. Opening the
+// diary thread upserts lastReadAt=now. Pre-Batch-4 history was backfilled as
+// read (apply-batch4-schema.mjs) so badges start clean.
+model ThreadRead {
+  id         String   @id @default(cuid())
+  userId     String
+  otherId    String
+  user       User     @relation("threadReader", fields: [userId], references: [id], onDelete: Cascade)
+  other      User     @relation("threadOther", fields: [otherId], references: [id], onDelete: Cascade)
+  lastReadAt DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([userId, otherId])
+  @@index([userId])
+}
+
+// In-app notifications (Batch 4). Types: NEW_DM | NEW_SUBSCRIBER |
+// OFFER_SUGGESTED | OFFER_ACCEPTED | OFFER_DECLINED | TIP_RECEIVED |
+// CHECKIN_RECEIVED. `link` is a hash route in the static app. No push/email
+// yet (email provider is a pending human loop) — the client polls.
+model Notification {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type        String
+  title       String
+  body        String    @default("")
+  actorHandle String?
+  link        String?
+  readAt      DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([userId, readAt])
+  @@index([userId, createdAt])
+}
+
+// Surprise check-in / joke broadcasts (Batch 4). A CAF composes to their
+// active subscribers (ALL resolved at delivery time, or SELECTED user ids
+// stored comma-separated in recipientIds). scheduledFor is stored UTC; the
+// composer's timezone is kept for display. Due rows are delivered on API
+// requests/polls (no cron service at $0) — see src/lib/checkins.js.
+model Checkin {
+  id             String    @id @default(cuid())
+  cafId          String
+  caf            User      @relation("checkinCaf", fields: [cafId], references: [id], onDelete: Cascade)
+  kind           String    @default("CHECKIN") // CHECKIN | JOKE
+  body           String
+  templateId     String?
+  audience       String    @default("ALL") // ALL | SELECTED
+  recipientIds   String    @default("") // comma-separated user ids when SELECTED
+  status         String    @default("SCHEDULED") // SCHEDULED | SENDING | SENT | CANCELLED
+  scheduledFor   DateTime? // UTC
+  timezone       String? // composer timezone (display only)
+  sentAt         DateTime?
+  deliveredCount Int       @default(0)
+  skippedCount   Int       @default(0) // opted out / unsubscribed / blocked at delivery
+  createdAt      DateTime  @default(now())
+
+  @@index([status, scheduledFor])
+  @@index([cafId, createdAt])
 }
 
 // Email-verification / password-reset tokens (Batch 2, Dec 18 2026).
@@ -130,6 +199,8 @@ model Message {
   receiverId String
   sender     User     @relation("sender", fields: [senderId], references: [id])
   receiver   User     @relation("receiver", fields: [receiverId], references: [id])
+  kind       String   @default("TEXT") // TEXT | CHECKIN | JOKE (Batch 4 surprise delivery)
+  checkinId  String? // Checkin row that delivered this message, if any
   body       String
   flagged    Boolean  @default(false)
   flagReason String?
