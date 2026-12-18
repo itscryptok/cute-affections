@@ -41,6 +41,10 @@ model User {
   availableForRandom Boolean @default(false)
   lastSeenAt DateTime?
   kycStatus        String   @default("NOT_STARTED")
+  // Account deletion (Batch 6): status DELETED + deletedAt set; the row is
+  // an anonymized tombstone ("Deleted user", handle deleted_<hash>) so
+  // shared threads keep integrity. Original handle is reserved below.
+  deletedAt        DateTime?
   createdAt        DateTime @default(now())
 
   posts        Post[]
@@ -353,7 +357,7 @@ model AdminAuditLog {
   id           String   @id @default(cuid())
   adminId      String
   adminHandle  String
-  action       String // BAN|UNBAN|SUSPEND|REINSTATE|AVATAR_APPROVE|AVATAR_REMOVE|REPORT_RESOLVE|REPORT_DISMISS|REPORT_REOPEN|REPORT_NOTE|POST_HIDE|POST_REMOVE|POST_RESTORE|FLAG_CLEAR
+  action       String // BAN|UNBAN|SUSPEND|REINSTATE|AVATAR_APPROVE|AVATAR_REMOVE|REPORT_RESOLVE|REPORT_DISMISS|REPORT_REOPEN|REPORT_NOTE|POST_HIDE|POST_REMOVE|POST_RESTORE|FLAG_CLEAR|ACCOUNT_DELETE (Batch 6, adminHandle 'account-owner')
   targetType   String // USER|ANON|REPORT|RANDOM_REPORT|POST|MESSAGE|RANDOM_MESSAGE
   targetId     String
   targetHandle String?
@@ -393,4 +397,15 @@ model RevokedToken {
   createdAt DateTime @default(now())
 
   @@index([expiresAt])
+}
+
+// Reserved handles (Batch 6): a deleted account's handle can never be
+// re-registered, so nobody can impersonate the deleted user to their old
+// subscribers/partners. The email address is freed on deletion; only the
+// handle is tombstoned. Signup rejects reserved handles generically.
+model ReservedHandle {
+  id        String   @id @default(cuid())
+  handle    String   @unique
+  reason    String   @default("account-deleted")
+  createdAt DateTime @default(now())
 }
