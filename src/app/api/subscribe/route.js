@@ -3,8 +3,14 @@ import { db } from '@/lib/db';
 import { currentUser } from '@/lib/auth';
 import { createSubscription, cancelSubscription } from '@/lib/whop';
 import { notify } from '@/lib/notify';
+import { clientIp, checkLimits, LIMITS } from '@/lib/rate-limit';
 export async function POST(req){
   const u = await currentUser(); if(!u) return NextResponse.json({error:'Log in first.'},{status:401});
+  const limited = checkLimits([
+    { ...LIMITS.subscribeAccount, key: `user:${u.id}`, message: 'Too many subscription attempts — please wait a bit and try again.' },
+    { ...LIMITS.subscribeIp, key: `ip:${clientIp(req)}` },
+  ]);
+  if (limited) return limited;
   const {handle,action} = await req.json().catch(()=>({}));
   const caf = await db.user.findUnique({where:{handle:String(handle||'').toLowerCase()}});
   if(!caf) return NextResponse.json({error:'User not found.'},{status:404});
