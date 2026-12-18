@@ -165,9 +165,11 @@
         if (anonHeader) store.set('ca_anon', anonHeader);
         return r.json().catch(function () { return {}; }).then(function (data) {
           if (data && (data.anonToken || data.anon_token)) store.set('ca_anon', data.anonToken || data.anon_token);
-          if (data && path.indexOf('/api/auth/') === 0) {
-            var t = data.token || data.sessionToken || data.accessToken;
-            if (t) store.set('ca_token', t);
+          // Store a session token whenever the API returns one: login/
+          // signup/change-password, plus Batch 5 refresh-on-activity
+          // tokens from /api/me and the presence heartbeat.
+          if (data && (data.token || data.sessionToken || data.accessToken)) {
+            store.set('ca_token', data.token || data.sessionToken || data.accessToken);
           }
           if (r.ok) return data;
           var err = new Error((data && data.error) || ('Request failed (' + r.status + ')'));
@@ -823,7 +825,14 @@
         : '') +
       '<p class="error status-line" data-edit-error role="alert"></p>' +
       '<p class="ok status-line" data-edit-ok aria-live="polite"></p>' +
-      '<button id="edit-save-btn">Save profile</button></form>';
+      '<button id="edit-save-btn">Save profile</button></form>' +
+      '<form class="card form" id="change-password-form"><h3 style="margin-top:0">Change password</h3>' +
+      '<p class="muted field-note">Changing your password signs out every other session.</p>' +
+      '<label>Current password<input name="currentPassword" type="password" autocomplete="current-password" required></label>' +
+      '<label>New password (8+ characters)<input name="newPassword" type="password" autocomplete="new-password" minlength="8" required></label>' +
+      '<p class="error status-line" data-pw-error role="alert"></p>' +
+      '<p class="ok status-line" data-pw-ok aria-live="polite"></p>' +
+      '<button id="change-password-btn">Change password</button></form>';
   }
   // Client-side avatar resize/compress: max 512px JPEG (strips EXIF too).
   // Server re-validates type/size and re-encodes — this is UX, not trust.
@@ -886,6 +895,27 @@
         goBtn.disabled = false; goBtn.textContent = 'Go available';
         var e2 = document.querySelector('[data-available-error]');
         if (e2) e2.textContent = err.message;
+      });
+    });
+    var pwForm = document.getElementById('change-password-form');
+    if (pwForm) pwForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var f = new FormData(pwForm);
+      var errEl = pwForm.querySelector('[data-pw-error]');
+      var okEl = pwForm.querySelector('[data-pw-ok]');
+      var btn = document.getElementById('change-password-btn');
+      errEl.textContent = ''; okEl.textContent = '';
+      btn.disabled = true; btn.textContent = 'Changing…';
+      post('/api/auth/change-password', {
+        currentPassword: String(f.get('currentPassword') || ''),
+        newPassword: String(f.get('newPassword') || '')
+      }, { timeout: 75000 }).then(function () {
+        pwForm.reset();
+        okEl.textContent = 'Password changed ✓ — other sessions were signed out.';
+        btn.disabled = false; btn.textContent = 'Change password';
+      }).catch(function (err) {
+        btn.disabled = false; btn.textContent = 'Change password';
+        errEl.textContent = err.message;
       });
     });
     var form = document.getElementById('edit-profile-form');
@@ -1960,9 +1990,79 @@
     var handle = s.handle || m.fromHandle || m.senderHandle;
     return esc(name) + (handle ? ' @' + esc(handle) : ' (random)');
   }
+  /* Moderation queue (Batch 5): reports/flags with status filters, admin
+     notes, repeat-offender counts, flagged-post hide/remove/restore and
+     the audit log. Filter state lives in module vars so actions that
+     reload the view keep the admin's place. */
+  var adminQueueFilter = { status: 'OPEN', type: 'all', q: '' };
+  function statusPill(status) {
+    var cls = status === 'OPEN' ? 'pill-open' : status === 'RESOLVED' ? 'pill-resolved'
+      : status === 'DISMISSED' ? 'pill-dismissed' : status === 'HIDDEN' ? 'pill-hidden'
+      : status === 'REMOVED' ? 'pill-removed' : 'pill-visible';
+    return '<span class="pill ' + cls + '">' + esc(status) + '</span>';
+  }
+  function offenderLine(o) {
+    if (!o) return '';
+    return '<div class="muted">Repeat-offender counts: ' + o.reports + ' report' + (o.reports === 1 ? '' : 's') +
+      ' · ' + o.filterAttempts + ' filter attempt' + (o.filterAttempts === 1 ? '' : 's') +
+      ' · ' + o.flags + ' flag' + (o.flags === 1 ? '' : 's') + ' (total ' + o.total + ')</div>';
+  }
+  function reportCard(r, kind) {
+    var status = r.status || 'OPEN';
+    var who = kind === 'randomReport'
+      ? esc(r.reporterLabel || 'Stranger') + ' → ' + esc(r.reportedLabel || 'Stranger') + ' (random chat)'
+      : '@' + esc(r.reporterHandle) + ' → @' + esc(r.reportedHandle);
+    var ban = kind === 'randomReport'
+      ? (r.reportedHandle ? banButtons(r.reportedHandle, 'ACTIVE')
+        : r.reportedAnonId ? banButtons('anon:' + r.reportedAnonId, 'ACTIVE') : '')
+      : (r.reportedStatus ? banButtons(r.reportedHandle, r.reportedStatus) : '');
+    return '<div class="card mod-card" data-mod-status="' + esc(status) + '" data-mod-type="report">' +
+      '<div class="row"><b>REPORT</b> ' + statusPill(status) + '<span>' + who + '</span></div>' +
+      '<div>' + esc(r.reason) + '</div>' +
+      '<div class="muted">' + esc(fmtDate(r.createdAt)) +
+      (r.resolvedBy ? ' · ' + esc(status.toLowerCase()) + ' by @' + esc(r.resolvedBy) + ' ' + esc(fmtDate(r.resolvedAt)) : '') + '</div>' +
+      offenderLine(r.offender) +
+      '<label class="mod-note-label">Admin note<input class="mod-note" data-note-for="' + esc(r.id) +
+      '" maxlength="1000" placeholder="Add a note…" value="' + esc(r.adminNote || '') + '"></label>' +
+      '<div class="row">' +
+      (status !== 'RESOLVED' ? '<button class="ghost" data-action="admin-mod" data-mod-action="report-resolve" data-mod-kind="' + kind + '" data-mod-id="' + esc(r.id) + '">Resolve</button>' : '') +
+      (status !== 'DISMISSED' ? '<button class="ghost" data-action="admin-mod" data-mod-action="report-dismiss" data-mod-kind="' + kind + '" data-mod-id="' + esc(r.id) + '">Dismiss</button>' : '') +
+      (status !== 'OPEN' ? '<button class="ghost" data-action="admin-mod" data-mod-action="report-reopen" data-mod-kind="' + kind + '" data-mod-id="' + esc(r.id) + '">Reopen</button>' : '') +
+      '<button class="ghost" data-action="admin-mod" data-mod-action="report-note" data-mod-kind="' + kind + '" data-mod-id="' + esc(r.id) + '">Save note</button>' +
+      ban + '</div></div>';
+  }
+  function queuePostCard(p) {
+    var ms = p.moderationStatus || 'VISIBLE';
+    return '<div class="card mod-card" data-mod-status="' + (p.flagged ? 'OPEN' : 'RESOLVED') + '" data-mod-type="post">' +
+      '<div class="row"><b>POST</b> ' + statusPill(ms) + (p.flagged ? statusPill('OPEN') : '') +
+      '<span>@' + esc(p.authorHandle || (p.author && p.author.handle)) + '</span></div>' +
+      '<div>' + esc(p.body) + '</div>' +
+      (p.flagReason ? '<div class="error">' + esc(p.flagReason) + '</div>' : '') +
+      '<div class="muted">' + esc(fmtDate(p.createdAt)) +
+      (p.moderatedBy ? ' · moderated by @' + esc(p.moderatedBy) + ' ' + esc(fmtDate(p.moderatedAt)) : '') + '</div>' +
+      '<div class="row">' +
+      (ms === 'VISIBLE' ? '<button class="ghost" data-action="admin-mod" data-mod-action="post-hide" data-mod-id="' + esc(p.id) + '">Hide post</button>' : '') +
+      (ms !== 'REMOVED' ? '<button class="ghost danger" data-action="admin-mod" data-mod-action="post-remove" data-mod-id="' + esc(p.id) + '">Remove post</button>' : '') +
+      (ms !== 'VISIBLE' ? '<button class="ghost" data-action="admin-mod" data-mod-action="post-restore" data-mod-id="' + esc(p.id) + '">Restore post</button>' : '') +
+      (p.flagged ? '<button class="ghost" data-action="admin-mod" data-mod-action="flag-clear" data-mod-kind="post" data-mod-id="' + esc(p.id) + '">Clear flag</button>' : '') +
+      '</div></div>';
+  }
+  function flaggedMsgCard(m, kind) {
+    var who = kind === 'dm'
+      ? '@' + esc(m.fromHandle) + ' → @' + esc(m.toHandle)
+      : esc(m.fromHandle ? '@' + m.fromHandle : (m.fromLabel || 'Stranger')) + ' (random chat)';
+    return '<div class="card mod-card" data-mod-status="OPEN" data-mod-type="flag">' +
+      '<div class="row"><b>' + (kind === 'dm' ? 'FLAGGED DM' : 'FLAGGED RANDOM') + '</b> ' + statusPill('OPEN') +
+      '<span>' + who + '</span></div>' +
+      '<div>' + esc(m.body) + '</div>' +
+      '<div class="error">' + esc(m.flagReason || '') + '</div>' +
+      '<div class="muted">' + esc(fmtDate(m.createdAt)) + '</div>' +
+      '<div class="row"><button class="ghost" data-action="admin-mod" data-mod-action="flag-clear" data-mod-kind="' +
+      kind + '" data-mod-id="' + esc(m.id) + '">Clear flag</button></div></div>';
+  }
   function viewAdmin(seq) {
     if (!requireLogin()) return;
-    app.innerHTML = '<div class="screen-head"><h1>Admin</h1><p>All messages, flags, users and subscriptions.</p></div><div id="admin-body">' + wakingCard('the admin dashboard') + '</div>';
+    app.innerHTML = '<div class="screen-head"><h1>Admin</h1><p>Moderation queue, all messages, flags, users and subscriptions.</p></div><div id="admin-body">' + wakingCard('the admin dashboard') + '</div>';
     reloadView = function () { viewAdmin(seq); };
     var gate = meLoaded ? Promise.resolve(me) : fetchMe();
     gate.then(function () {
@@ -1973,8 +2073,6 @@
         if (seq !== routeSeq) return;
         var users = asArray(data, ['users']);
         var messages = asArray(data, ['dmMessages', 'diaryMessages']).length ? asArray(data, ['dmMessages', 'diaryMessages']) : asArray(data, ['messages']);
-        var flaggedPosts = asArray(data, ['flaggedPosts']).length ? asArray(data, ['flaggedPosts'])
-          : asArray(data, ['posts']).filter(function (p) { return p.flagged; });
         var attempts = asArray(data, ['attempts', 'filterAttempts']);
         var reports = asArray(data, ['reports']);
         var subs = asArray(data, ['subs', 'subscriptions']);
@@ -1983,34 +2081,63 @@
         var anons = asArray(data, ['anons', 'anonSessions']);
         var randomReports = asArray(data, ['randomReports']);
         var avatarQueue = asArray(data, ['avatarQueue']);
+        var queue = data.moderationQueue || {};
+        var queuePosts = asArray(queue, ['posts']);
+        var flaggedDms = asArray(queue, ['flaggedDms']);
+        var flaggedRandom = asArray(queue, ['flaggedRandom']);
+        var offenders = asArray(data, ['repeatOffenders']);
+        var auditLog = asArray(data, ['auditLog']);
         var active = subs.filter(function (s) { return s.status === 'ACTIVE'; });
         var gross = active.reduce(function (a, s) { return a + (s.priceCents || 0); }, 0);
         var cut = active.reduce(function (a, s) { return a + (s.platformCutCents || 0); }, 0);
+        var openCount = reports.concat(randomReports).filter(function (r) { return (r.status || 'OPEN') === 'OPEN'; }).length;
         var html = '<div class="stat-grid">' +
           '<div class="card"><b>' + users.length + '</b><p class="muted">users (' + users.filter(function (u) { return u.role === 'CAF'; }).length + ' CAFs)</p></div>' +
+          '<div class="card"><b>' + openCount + '</b><p class="muted">open reports</p></div>' +
           '<div class="card"><b>' + active.length + '</b><p class="muted">active subscriptions</p></div>' +
           '<div class="card"><b>' + money(gross) + '/mo</b><p class="muted">gross subscription value</p></div>' +
           '<div class="card"><b>' + money(cut) + '/mo</b><p class="muted">platform cut</p></div></div>';
 
-        html += '<h2>Flagged queue</h2>';
-        html += flaggedPosts.map(function (p) {
-          return '<div class="card">POST @' + esc(p.authorHandle || (p.author && p.author.handle)) + ': ' + esc(p.body) +
-            '<div class="error">' + esc(p.flagReason || '') + '</div></div>';
-        }).join('');
-        html += messages.filter(function (m) { return m.flagged; }).map(function (m) {
-          return '<div class="card">DM @' + esc(m.fromHandle || (m.sender && m.sender.handle)) + ' → @' + esc(m.toHandle || (m.receiver && m.receiver.handle)) +
-            ': ' + esc(m.body) + '<div class="error">' + esc(m.flagReason || '') + '</div></div>';
-        }).join('');
+        /* ---- moderation queue with filters ---- */
+        var f = adminQueueFilter;
+        html += '<h2>Moderation queue</h2>' +
+          '<div class="card mod-filters">' +
+          '<label>Status<select id="mod-filter-status">' +
+          [['OPEN', 'Open'], ['RESOLVED', 'Resolved'], ['DISMISSED', 'Dismissed'], ['ALL', 'All statuses']].map(function (o) {
+            return '<option value="' + o[0] + '"' + (f.status === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
+          }).join('') + '</select></label>' +
+          '<label>Type<select id="mod-filter-type">' +
+          [['all', 'All types'], ['report', 'Reports'], ['post', 'Posts'], ['flag', 'Flagged messages'], ['attempt', 'Filter attempts']].map(function (o) {
+            return '<option value="' + o[0] + '"' + (f.type === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
+          }).join('') + '</select></label>' +
+          '<label>Search<input id="mod-filter-q" type="search" placeholder="Handle or text…" value="' + esc(f.q) + '"></label>' +
+          '<p class="muted" id="mod-filter-count" aria-live="polite"></p></div>';
+        html += '<div id="mod-queue">';
+        html += reports.map(function (r) { return reportCard(r, 'report'); }).join('');
+        html += randomReports.map(function (r) { return reportCard(r, 'randomReport'); }).join('');
+        html += queuePosts.map(queuePostCard).join('');
+        html += flaggedDms.map(function (m) { return flaggedMsgCard(m, 'dm'); }).join('');
+        html += flaggedRandom.map(function (m) { return flaggedMsgCard(m, 'random'); }).join('');
         html += attempts.map(function (a) {
-          return '<div class="card">BLOCKED ' + esc(a.context) + ' ' + ((a.user || a.handle) ? '@' + esc(a.handle || a.user.handle) : 'anonymous') +
-            ' — ' + esc(a.reason) + (a.excerpt ? ': “' + esc(a.excerpt) + '”' : ' (message deleted, content not stored)') + '<div class="muted">' + esc(fmtDate(a.createdAt)) + '</div></div>';
+          return '<div class="card mod-card" data-mod-status="OPEN" data-mod-type="attempt">' +
+            '<div class="row"><b>BLOCKED</b> ' + statusPill('OPEN') + '<span>' + esc(a.context) + ' ' +
+            ((a.user || a.handle) ? '@' + esc(a.handle || a.user.handle) : 'anonymous') + '</span></div>' +
+            '<div>' + esc(a.reason) + (a.excerpt ? ': “' + esc(a.excerpt) + '”' : ' (message deleted, content not stored)') + '</div>' +
+            '<div class="muted">' + esc(fmtDate(a.createdAt)) + '</div></div>';
         }).join('');
-        html += reports.map(function (r) {
-          return '<div class="card">REPORT @' + esc(r.reporterHandle || (r.reporter && r.reporter.handle)) + ' → @' +
-            esc(r.reportedHandle || (r.reported && r.reported.handle)) + ': ' + esc(r.reason) + '</div>';
-        }).join('');
-        if (!flaggedPosts.length && !attempts.length && !reports.length &&
-            !messages.some(function (m) { return m.flagged; })) html += '<p class="muted">Nothing flagged.</p>';
+        html += '<p class="muted" id="mod-queue-empty" hidden>Nothing in the queue matches these filters.</p></div>';
+
+        /* ---- repeat offenders ---- */
+        html += '<h2>Repeat offenders</h2>';
+        html += offenders.length ? offenders.map(function (o) {
+          var who = o.handle ? '<a href="' + profileHref(o.handle) + '"><b>' + esc(o.displayName) + '</b></a> @' + esc(o.handle)
+            : '<b>' + esc(o.displayName || 'Stranger') + '</b> (anonymous)';
+          var ban = o.handle ? banButtons(o.handle, o.status || 'ACTIVE')
+            : o.anonId ? banButtons('anon:' + o.anonId, 'ACTIVE') : '';
+          return '<div class="card"><div class="row">' + who + badge(o.role) +
+            (o.status ? '<span class="muted">' + esc(o.status) + '</span>' : '') + '</div>' +
+            offenderLine(o) + '<div class="row">' + ban + '</div></div>';
+        }).join('') : '<p class="muted">No reports, filter attempts or flags yet.</p>';
 
         html += '<h2>Avatar review queue</h2>';
         html += avatarQueue.length ? avatarQueue.map(function (q) {
@@ -2020,14 +2147,17 @@
             '<button class="ghost danger" data-action="admin-avatar" data-avatar-action="remove" data-handle="' + esc(q.handle) + '">Remove</button></div>';
         }).join('') : '<p class="muted">No avatars awaiting review.</p>';
 
+        /* ---- audit log ---- */
+        html += '<h2>Audit log</h2>' + table(['When', 'Admin', 'Action', 'Target', 'Detail / note'], auditLog.map(function (a) {
+          return '<tr><td>' + esc(fmtDate(a.createdAt)) + '</td><td>@' + esc(a.adminHandle) + '</td><td>' +
+            esc(a.action) + '</td><td>' + esc(a.targetType) + (a.targetHandle ? ' @' + esc(a.targetHandle) : '') +
+            '</td><td>' + esc(a.detail || '') + (a.note ? '<div class="muted">Note: ' + esc(a.note) + '</div>' : '') + '</td></tr>';
+        }));
+
         html += '<h2>Random-chat messages (all)</h2>' + table(['When', 'From', 'Message'], randomMsgs.map(function (m) {
           return '<tr><td>' + esc(fmtDate(m.createdAt)) + '</td><td>' + senderLabel(m) + '</td><td>' + esc(m.body) +
             (m.flagged ? '<div class="error">' + esc(m.flagReason || '') + '</div>' : '') + '</td></tr>';
         }));
-        html += randomReports.map(function (r) {
-          return '<div class="card">RANDOM REPORT ' + esc(r.reason) + ' · chat ' + esc(r.chatId || '') +
-            ' · ' + esc(fmtDate(r.createdAt)) + '</div>';
-        }).join('');
 
         html += '<h2>Tips</h2>' + table(['When', 'Payer → Recipient', 'Amount / cut / net', 'Subaccount'], tips.map(function (t) {
           return '<tr><td>' + esc(fmtDate(t.createdAt)) + '</td><td>' + esc(t.payerLabel || '') + ' → @' + esc(t.recipientHandle) +
@@ -2062,12 +2192,41 @@
         }));
 
         document.getElementById('admin-body').innerHTML = html;
+        wireAdminQueueFilters();
       });
     }).catch(function (e) {
       if (seq !== routeSeq) return;
       var el = document.getElementById('admin-body');
       if (el) el.innerHTML = errorCard(e.message);
     });
+  }
+  function wireAdminQueueFilters() {
+    var statusSel = document.getElementById('mod-filter-status');
+    var typeSel = document.getElementById('mod-filter-type');
+    var qInput = document.getElementById('mod-filter-q');
+    if (!statusSel) return;
+    function apply() {
+      adminQueueFilter = { status: statusSel.value, type: typeSel.value, q: qInput.value };
+      var q = qInput.value.trim().toLowerCase();
+      var shown = 0, total = 0;
+      document.querySelectorAll('#mod-queue .mod-card').forEach(function (card) {
+        total += 1;
+        var okStatus = statusSel.value === 'ALL' || card.getAttribute('data-mod-status') === statusSel.value;
+        var okType = typeSel.value === 'all' || card.getAttribute('data-mod-type') === typeSel.value;
+        var okQ = !q || card.textContent.toLowerCase().indexOf(q) >= 0;
+        var show = okStatus && okType && okQ;
+        card.hidden = !show;
+        if (show) shown += 1;
+      });
+      var empty = document.getElementById('mod-queue-empty');
+      if (empty) empty.hidden = shown > 0;
+      var count = document.getElementById('mod-filter-count');
+      if (count) count.textContent = 'Showing ' + shown + ' of ' + total + ' queue items.';
+    }
+    statusSel.addEventListener('change', apply);
+    typeSel.addEventListener('change', apply);
+    qInput.addEventListener('input', apply);
+    apply();
   }
 
   /* ---------- policy pages (copy from the src policy pages) ---------- */
@@ -2177,6 +2336,32 @@
       post('/api/admin/avatar', { handle: handle, action: btn.getAttribute('data-avatar-action') })
         .then(function () { if (reloadView) reloadView(); })
         .catch(function () { btn.disabled = false; });
+    } else if (action === 'admin-mod') {
+      // Moderation queue actions (Batch 5): report resolve/dismiss/reopen/
+      // note, post hide/remove/restore, flag clear. The note input on the
+      // same card (reports) rides along and lands in the audit log.
+      btn.disabled = true;
+      var card = btn.closest('.mod-card');
+      var noteInput = card ? card.querySelector('.mod-note') : null;
+      post('/api/admin/moderation', {
+        action: btn.getAttribute('data-mod-action'),
+        kind: btn.getAttribute('data-mod-kind') || undefined,
+        id: btn.getAttribute('data-mod-id'),
+        note: noteInput && noteInput.value.trim() ? noteInput.value.trim() : undefined
+      }).then(function () { if (reloadView) reloadView(); })
+        .catch(function (err) {
+          btn.disabled = false;
+          if (card) {
+            var slot = card.querySelector('[data-mod-error]');
+            if (!slot) {
+              slot = document.createElement('p');
+              slot.className = 'error status-line';
+              slot.setAttribute('data-mod-error', '');
+              card.appendChild(slot);
+            }
+            slot.textContent = err.message;
+          }
+        });
     } else if (action === 'admin-ban') {
       btn.disabled = true;
       post('/api/admin/ban', { handle: handle, status: btn.getAttribute('data-status') })
