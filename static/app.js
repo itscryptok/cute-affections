@@ -2245,6 +2245,12 @@
             '</td><td>' + esc(a.detail || '') + (a.note ? '<div class="muted">Note: ' + esc(a.note) + '</div>' : '') + '</td></tr>';
         }));
 
+        /* ---- recent server errors (Batch 7 monitoring) ----
+           Filled asynchronously from /api/admin/errors (in-memory ring on
+           the API instance; resets on restart/deploy/sleep) so a failure
+           there never blocks the rest of the admin view. */
+        html += '<h2>Recent server errors</h2><div id="admin-errors"><p class="muted">Loading recent server errors…</p></div>';
+
         html += '<h2>Random-chat messages (all)</h2>' + table(['When', 'From', 'Message'], randomMsgs.map(function (m) {
           return '<tr><td>' + esc(fmtDate(m.createdAt)) + '</td><td>' + senderLabel(m) + '</td><td>' + esc(m.body) +
             (m.flagged ? '<div class="error">' + esc(m.flagReason || '') + '</div>' : '') + '</td></tr>';
@@ -2284,6 +2290,29 @@
 
         document.getElementById('admin-body').innerHTML = html;
         wireAdminQueueFilters();
+        loadApi('/api/admin/errors').then(function (errData) {
+          if (seq !== routeSeq) return;
+          var box = document.getElementById('admin-errors');
+          if (!box) return;
+          var errs = asArray(errData, ['errors']);
+          if (!errs.length) {
+            box.innerHTML = '<p class="muted">No server errors recorded since this API instance booted' +
+              (errData && errData.uptimeSeconds != null ? ' (' + esc(errData.uptimeSeconds) + 's uptime)' : '') +
+              '. The list is in-memory and resets on restart, deploy, or free-tier sleep.</p>';
+            return;
+          }
+          box.innerHTML = table(['When', 'Scope', 'Error', 'Request'], errs.map(function (e) {
+            return '<tr><td>' + esc(fmtDate(e.ts)) + '</td><td>' + esc(e.scope || '') + '</td><td>' +
+              esc((e.name ? e.name + ': ' : '') + (e.message || '')) +
+              (e.detail ? '<div class="muted">' + esc(e.detail) + '</div>' : '') +
+              '</td><td class="muted">' + esc([e.method, e.path].filter(Boolean).join(' ')) +
+              (e.requestId ? '<div>' + esc(e.requestId) + '</div>' : '') + '</td></tr>';
+          })) + '<p class="muted">In-memory ring on the API instance (newest first, max ' +
+            esc(errData.capacity || 100) + '); resets on restart/deploy/sleep. Full history: structured JSON logs on Render.</p>';
+        }).catch(function () {
+          var box = document.getElementById('admin-errors');
+          if (box && seq === routeSeq) box.innerHTML = '<p class="muted">Recent server errors unavailable right now.</p>';
+        });
       });
     }).catch(function (e) {
       if (seq !== routeSeq) return;
