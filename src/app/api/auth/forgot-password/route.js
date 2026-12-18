@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { issueAuthToken, PURPOSE } from '@/lib/auth-tokens';
 import { clientIp, dbHit, rateLimited, LIMITS } from '@/lib/rate-limit';
+import { logError } from '@/lib/monitoring';
 
 // POST {email} — always the same generic response, whether or not the
 // account exists (no account enumeration, no cooldown leak).
@@ -30,7 +31,7 @@ export async function POST(req) {
       }
     }
   } catch (err) {
-    console.error('[forgot-password]', err && err.message ? err.message : err);
+    logError('forgot-password', err);
   }
   return NextResponse.json(GENERIC);
 }
