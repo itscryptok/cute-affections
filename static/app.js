@@ -26,6 +26,7 @@
   var me = null;            // public user object or null
   var meLoaded = false;
   var presence = null;      // {available,state,currentChatId} when logged in
+  var unread = { messages: 0, notifications: 0 }; // Batch 4 badge totals (presence poll)
   var presenceTimer = null;
   var cleanups = [];        // per-route teardown (intervals, modals)
   var routeSeq = 0;
@@ -220,7 +221,49 @@
   }
   function clearAuth() {
     store.set('ca_token', null); store.set('ca_user', null);
-    me = null; presence = null; stopPresence(); renderNav();
+    me = null; presence = null; unread = { messages: 0, notifications: 0 };
+    stopPresence(); renderNav();
+  }
+  /* ---------- unread badges (Batch 4) ----------
+     Subs tab badge = unread diary/random messages; Profile tab badge +
+     topbar bell = unread notifications; envelope = unread messages.
+     Counts ride the presence heartbeat poll — no push/email yet. */
+  function badgeText(n) { return n > 99 ? '99+' : String(n); }
+  function setBadge(id, n) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    el.hidden = !(n > 0);
+    el.textContent = n > 0 ? badgeText(n) : '';
+  }
+  function renderBadges() {
+    setBadge('badge-subs', me ? unread.messages : 0);
+    setBadge('badge-profile', me ? unread.notifications : 0);
+    setBadge('badge-bell', me ? unread.notifications : 0);
+    setBadge('badge-envelope', me ? unread.messages : 0);
+    document.querySelectorAll('[data-notif-badge]').forEach(function (el) {
+      var n = me ? unread.notifications : 0;
+      el.hidden = !(n > 0);
+      el.textContent = n > 0 ? badgeText(n) + ' unread' : '';
+    });
+    document.querySelectorAll('[data-conv-badge]').forEach(function (el) {
+      var n = me ? unread.messages : 0;
+      el.hidden = !(n > 0);
+      el.textContent = n > 0 ? badgeText(n) + ' unread' : '';
+    });
+  }
+  function applyBadgeCounts(d) {
+    if (!d) return;
+    var changed = false;
+    if (typeof d.unreadMessages === 'number' && d.unreadMessages !== unread.messages) {
+      unread.messages = d.unreadMessages; changed = true;
+    }
+    if (typeof d.unreadNotifications === 'number' && d.unreadNotifications !== unread.notifications) {
+      unread.notifications = d.unreadNotifications; changed = true;
+    }
+    if (typeof d.totalUnread === 'number' && d.totalUnread !== unread.messages) {
+      unread.messages = d.totalUnread; changed = true;
+    }
+    if (changed) renderBadges();
   }
   function fetchMe() {
     if (!store.get('ca_token')) { me = null; meLoaded = true; renderNav(); return Promise.resolve(null); }
@@ -291,10 +334,12 @@
     if (me) {
       el.innerHTML =
         '<span id="nav-presence"></span>' +
-        '<a href="#/messages" aria-label="Messages">✉</a>' +
+        '<a class="nav-icon" href="#/notifications" aria-label="Notifications">🔔<span class="nav-badge" id="badge-bell" hidden></span></a>' +
+        '<a class="nav-icon" href="#/messages" aria-label="Messages">✉<span class="nav-badge" id="badge-envelope" hidden></span></a>' +
         (me.role === 'ADMIN' ? '<a href="#/admin">Admin</a>' : '') +
         '<button class="ghost" data-action="logout">Log out</button>';
       renderPresence();
+      renderBadges();
     } else {
       el.innerHTML = '<a href="#/login">Log in</a><a class="button" href="#/signup">Sign up</a>';
     }
@@ -311,12 +356,13 @@
   function startPresence() {
     if (!me || presenceTimer) return;
     api('/api/presence', { timeout: 15000, retries: 3 }).then(function (d) {
-      if (d && d.loggedIn) { presence = d; renderPresence(); }
+      if (d && d.loggedIn) { presence = d; renderPresence(); applyBadgeCounts(d); }
     }).catch(function () {});
     presenceTimer = setInterval(function () {
       if (!me) return;
       post('/api/presence', { heartbeat: true }, { timeout: 10000 }).then(function (d) {
         if (d && presence) { presence = Object.assign({}, presence, d); renderPresence(); }
+        applyBadgeCounts(d); // badge poll rides the existing heartbeat
       }).catch(function () {});
     }, 8000);
   }
@@ -965,15 +1011,24 @@
         (me && !isSelf ? '<div class="row">' + followBtn(u.handle, following) + reportBlock(u.handle) + '</div>' : '') +
         subBox + '</div>' +
         (isSelf
-          ? '<a class="card conv-entry" href="#/conversations"><b>Conversations</b>' +
+          ? '<a class="card conv-entry" href="#/notifications"><b>🔔 Notifications</b>' +
+            '<span class="muted">New messages, subscribers, offers, tips and surprise check-ins.</span>' +
+            '<span class="pill-badge" data-notif-badge hidden></span><span aria-hidden="true">›</span></a>' +
+            '<a class="card conv-entry" href="#/conversations"><b>Conversations</b>' +
             '<span class="muted">Usernames you have chatted with in the past, stacked most recent first.</span>' +
-            '<span aria-hidden="true">›</span></a>'
+            '<span class="pill-badge" data-conv-badge hidden></span><span aria-hidden="true">›</span></a>' +
+            '<a class="card conv-entry" href="#/checkins"><b>☀ Surprise check-ins &amp; jokes</b>' +
+            '<span class="muted">' + (u.role === 'CAF'
+              ? 'Compose a kind surprise for your subscribers — now or scheduled.'
+              : 'Choose whether your CAF may send you surprise check-ins.') + '</span>' +
+            '<span aria-hidden="true">›</span></a>' +
+            optInCard(!self || self.checkinsOptIn !== false)
           : '') +
         (isSelf ? checklistCard(self) + editProfileForm(u, self) : '') +
         '<h2>Posts</h2>' +
         (posts.length ? posts.map(function (p) { return postCard(Object.assign({ author: u }, p), false); }).join('')
           : '<p class="muted">No posts yet.</p>');
-      if (isSelf) wireProfileSelf(seq, handle);
+      if (isSelf) { wireProfileSelf(seq, handle); wireOptInToggles(document.getElementById('profile-body')); renderBadges(); }
     }).catch(function (e) {
       if (seq !== routeSeq) return;
       document.getElementById('profile-body').innerHTML = e.status === 404
@@ -997,6 +1052,7 @@
     reloadView = function () { viewMessages(seq); };
     loadApi('/api/messages').then(function (data) {
       if (seq !== routeSeq) return;
+      applyBadgeCounts(data);
       var threads = asArray(data, ['threads', 'conversations', 'items']);
       if (!threads.length && Array.isArray(data && data.messages)) threads = data.messages;
       var el = document.getElementById('threads-body');
@@ -1011,7 +1067,8 @@
         var active = status === 'ACTIVE' || t.subscribed === true || t.active === true || t.dmUnlocked === true;
         return '<div class="card row">' + avatar(other) + '<div style="flex:1">' +
           '<a href="#/messages/' + encodeURIComponent(other.handle || '') + '"><b>' + esc(other.displayName) + '</b></a>' + badge(other.role) +
-          '<div class="muted">@' + esc(other.handle) + (status ? ' · subscription ' + esc(status) : '') + '</div></div>' +
+          '<div class="muted">@' + esc(other.handle) + (status ? ' · subscription ' + esc(status) : '') + '</div>' +
+          (t.unreadCount ? '<span class="pill-badge">' + t.unreadCount + ' unread</span>' : '') + '</div>' +
           '<a class="button" href="#/messages/' + encodeURIComponent(other.handle || '') + '">' + (active ? 'Open' : 'Locked') + '</a></div>';
       }).join('');
     }).catch(function (e) {
@@ -1029,7 +1086,9 @@
   function dmHtml(messages) {
     if (!messages.length) return '<div class="chat-empty"><img src="logo.png" alt=""><p>No messages yet — write your first diary entry.</p></div>';
     return messages.map(function (m) {
-      return '<div class="msg ' + (dmMine(m) ? 'mine' : '') + '"><div>' + esc(m.body) + '</div>' +
+      var chip = m.kind === 'CHECKIN' ? '<div class="msg-kind">☀ Surprise check-in</div>'
+        : m.kind === 'JOKE' ? '<div class="msg-kind">😊 A little joke for you</div>' : '';
+      return '<div class="msg ' + (dmMine(m) ? 'mine' : '') + '">' + chip + '<div>' + esc(m.body) + '</div>' +
         '<div class="msg-time">' + esc(fmtDate(m.createdAt || m.at)) + '</div></div>';
     }).join('');
   }
@@ -1129,6 +1188,7 @@
       '<div id="conv-body">' + wakingCard('your conversations') + '</div>';
     loadApi('/api/conversations').then(function (data) {
       if (seq !== routeSeq) return;
+      applyBadgeCounts(data);
       var list = asArray(data, ['conversations', 'threads', 'items']);
       var el = document.getElementById('conv-body');
       if (!el) return;
@@ -1148,9 +1208,10 @@
         var source = (c.sources || []).map(function (s) {
           return s === 'dm' ? 'Diary DM' : s === 'random' ? 'Random chat' : s;
         }).join(' · ');
-        return '<a class="card conv-card" href="' + href + '">' + avatar(other, 52) +
+        return '<a class="card conv-card' + (c.unreadCount ? ' has-unread' : '') + '" href="' + href + '">' + avatar(other, 52) +
           '<span class="conv-main">' +
           '<span class="conv-top"><b>' + esc(other.displayName || c.displayName || handle) + '</b>' + badge(other.role || c.role) +
+          (c.unreadCount ? '<span class="pill-badge">' + c.unreadCount + ' unread</span>' : '') +
           '<span class="conv-time">' + esc(relTime(c.lastAt)) + '</span></span>' +
           '<span class="muted conv-handle">@' + esc(handle) + (source ? ' · ' + esc(source) : '') + '</span>' +
           '<span class="conv-preview">' + esc(preview) + '</span>' +
@@ -1170,13 +1231,37 @@
   function viewSubscriptions(seq) {
     if (!requireLogin()) return;
     app.innerHTML = '<div class="screen-head"><h1>My subscriptions</h1><p>Cancel anytime — access and priority pairing continue to period end, and you can undo.</p>' +
-      '<p style="margin-top:10px"><a class="button ghost-link" href="#/conversations">Conversations</a></p></div><div id="subs-body">' + wakingCard('your subscriptions') + '</div>';
+      '<p style="margin-top:10px"><a class="button ghost-link" href="#/conversations">Conversations <span class="pill-badge" data-conv-badge hidden></span></a> ' +
+      '<a class="button ghost-link" href="#/notifications">🔔 Notifications</a></p></div><div id="subs-body">' + wakingCard('your subscriptions') + '</div>';
     reloadView = function () { viewSubscriptions(seq); };
     loadApi('/api/subscriptions').then(function (data) {
       if (seq !== routeSeq) return;
       var subs = asArray(data, ['subscriptions', 'subs', 'items']);
       var tips = asArray(data, ['tips']);
-      var html = '';
+      var subscribers = asArray(data, ['subscribers']);
+      var tipsReceived = asArray(data, ['tipsReceived']);
+      var html = optInCard(data.checkinsOptIn !== false);
+      if (me && me.role === 'CAF') {
+        html += '<a class="card conv-entry" href="#/checkins"><b>☀ Surprise check-ins &amp; jokes</b>' +
+          '<span class="muted">Compose for your ' + subscribers.length + ' active subscriber' +
+          (subscribers.length === 1 ? '' : 's') + ' — send now or schedule.</span>' +
+          '<span aria-hidden="true">›</span></a>';
+        html += '<h2>Your subscribers</h2>' + (subscribers.length
+          ? subscribers.map(function (s) {
+              var f = s.friend || {};
+              return '<div class="card row">' + avatar(f) + '<div style="flex:1"><b>' + esc(f.displayName) + '</b> ' +
+                '<span class="muted">@' + esc(f.handle) + ' · ' + money(s.priceCents) + '/month' +
+                (s.checkinsOptIn === false ? ' · check-ins off' : '') + '</span></div>' +
+                '<a class="button ghost-link" href="#/messages/' + encodeURIComponent(f.handle || '') + '">Diary DM</a></div>';
+            }).join('')
+          : '<p class="muted">No subscribers yet. Friends subscribe from your profile or by accepting a suggestion in chat.</p>');
+        html += '<h2>Tips you received</h2>' + (tipsReceived.length
+          ? tipsReceived.map(function (t) {
+              return '<div class="card">' + money(t.amountCents) + ' from ' + esc(t.payerLabel || 'a friend') +
+                ' · you received ' + money(t.netCents) + ' · ' + esc(fmtDate(t.createdAt)) + '</div>';
+            }).join('')
+          : '<p class="muted">No tips received yet.</p>');
+      }
       if (!subs.length) html += '<p class="muted">No subscriptions yet. <a href="#/chat">Start a random chat</a> or <a href="#/cafs">browse CAFs</a>.</p>';
       html += subs.map(function (s) {
         var caf = s.caf || s.user || s.other || {};
@@ -1202,10 +1287,301 @@
           }).join('')
         : '<p class="muted">No tips yet.</p>';
       document.getElementById('subs-body').innerHTML = html;
+      wireOptInToggles(document.getElementById('subs-body'));
+      renderBadges();
     }).catch(function (e) {
       if (seq !== routeSeq) return;
       if (e.status === 401) { location.hash = '#/login'; return; }
       document.getElementById('subs-body').innerHTML = errorCard(e.message);
+    });
+  }
+
+  /* ---------- notifications + surprise check-ins (Batch 4) ---------- */
+  // Opt-in default ON (server default); clear opt-out here, in Subs and on
+  // own Profile. Opting out stops future check-ins incl. already-scheduled.
+  function optInCard(optIn) {
+    return '<section class="card optin-card"><div class="row"><div style="flex:1">' +
+      '<b>Surprise check-ins &amp; jokes</b>' +
+      '<p class="muted" style="margin:4px 0 0">Your CAF may send an occasional kind check-in or gentle joke to your diary DM. ' +
+      'This is <b>on by default</b> — turn it off anytime and no new ones will be sent to you.</p></div>' +
+      '<label class="switch"><input type="checkbox" data-optin-toggle' + (optIn ? ' checked' : '') +
+      ' aria-label="Receive surprise check-ins and jokes"><span></span></label></div>' +
+      '<p class="status-line" data-optin-status aria-live="polite"></p></section>';
+  }
+  function wireOptInToggles(root) {
+    (root || document).querySelectorAll('[data-optin-toggle]').forEach(function (box) {
+      if (box.dataset.wired) return;
+      box.dataset.wired = '1';
+      box.addEventListener('change', function () {
+        var card = box.closest('.optin-card');
+        var status = card && card.querySelector('[data-optin-status]');
+        box.disabled = true;
+        api('/api/profile', { method: 'PATCH', body: { checkinsOptIn: box.checked }, timeout: 75000 })
+          .then(function (d) {
+            box.disabled = false;
+            if (d && d.user) setMe(d.user);
+            if (status) status.innerHTML = box.checked
+              ? '<span class="ok">On — surprise check-ins welcome ✓</span>'
+              : '<span class="ok">Off — you will not receive new surprise check-ins or jokes.</span>';
+          }).catch(function (err) {
+            box.disabled = false; box.checked = !box.checked;
+            if (status) status.innerHTML = '<span class="error">' + esc(err.message) + '</span>';
+          });
+      });
+    });
+  }
+  var NOTIF_ICONS = {
+    NEW_DM: '✉', NEW_SUBSCRIBER: '★', OFFER_SUGGESTED: '♥',
+    OFFER_ACCEPTED: '✓', OFFER_DECLINED: '○', TIP_RECEIVED: '💜', CHECKIN_RECEIVED: '☀'
+  };
+  function viewNotifications(seq) {
+    if (!requireLogin()) return;
+    app.innerHTML = '<div class="screen-head"><h1>Notifications</h1>' +
+      '<p>New diary messages, subscribers, offers, tips and surprise check-ins. ' +
+      'In-app only for now — no push or email yet.</p></div>' +
+      '<div class="row" style="margin-bottom:10px"><button type="button" class="ghost" id="notif-read-all">Mark all read</button>' +
+      '<span class="muted" id="notif-count" aria-live="polite"></span></div>' +
+      '<div id="notif-body">' + wakingCard('your notifications') + '</div>';
+    reloadView = function () { viewNotifications(seq); };
+    function load(first) {
+      return loadApi('/api/notifications', { retries: first ? 6 : 0 }).then(function (data) {
+        if (seq !== routeSeq) return;
+        applyBadgeCounts(data);
+        var list = asArray(data, ['notifications', 'items']);
+        var countEl = document.getElementById('notif-count');
+        if (countEl) countEl.textContent = data.unreadNotifications
+          ? data.unreadNotifications + ' unread' : 'All caught up ✓';
+        var el = document.getElementById('notif-body');
+        if (!el) return;
+        if (!list.length) {
+          el.innerHTML = '<p class="card">Nothing yet. When a friend writes, subscribes, tips or sends a surprise check-in, it will appear here.</p>';
+          return;
+        }
+        el.innerHTML = '<div class="notif-stack">' + list.map(function (n) {
+          return '<button type="button" class="card notif-card' + (n.read ? '' : ' is-unread') +
+            '" data-notif-id="' + esc(n.id) + '" data-notif-link="' + esc(n.link || '') + '">' +
+            '<span class="notif-ico" aria-hidden="true">' + (NOTIF_ICONS[n.type] || '♥') + '</span>' +
+            '<span class="notif-main"><b>' + esc(n.title) + '</b>' +
+            (n.body ? '<span class="notif-body">' + esc(n.body) + '</span>' : '') +
+            '<span class="muted notif-time">' + esc(relTime(n.createdAt)) +
+            (n.actorHandle ? ' · @' + esc(n.actorHandle) : '') + '</span></span>' +
+            (n.read ? '' : '<span class="unread-dot" aria-label="unread"></span>') + '</button>';
+        }).join('') + '</div>';
+        el.querySelectorAll('[data-notif-id]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var link = btn.getAttribute('data-notif-link');
+            post('/api/notifications', { action: 'read', id: btn.getAttribute('data-notif-id') })
+              .then(applyBadgeCounts).catch(function () {});
+            if (link) location.hash = link;
+            else load(false);
+          });
+        });
+      }).catch(function (e) {
+        if (seq !== routeSeq || !first) return;
+        if (e.status === 401) { location.hash = '#/login'; return; }
+        var el = document.getElementById('notif-body');
+        if (el) el.innerHTML = errorCard(e.message);
+      });
+    }
+    document.getElementById('notif-read-all').addEventListener('click', function () {
+      post('/api/notifications', { action: 'read-all' }).then(function (d) {
+        applyBadgeCounts(d); load(false);
+      }).catch(function () {});
+    });
+    load(true);
+    var timer = setInterval(function () { load(false); }, 10000);
+    onCleanup(function () { clearInterval(timer); });
+  }
+
+  // Wall-clock time in a timezone -> UTC Date (composer schedule picker).
+  function zonedTimeToUtc(localValue, timeZone) {
+    // localValue: "YYYY-MM-DDTHH:mm" from <input type=datetime-local>
+    var m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(localValue || '');
+    if (!m) return null;
+    var guess = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
+    try {
+      var parts = new Intl.DateTimeFormat('en-US', {
+        timeZone: timeZone, hour12: false, year: 'numeric', month: '2-digit',
+        day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit'
+      }).formatToParts(new Date(guess));
+      var got = {};
+      parts.forEach(function (p) { got[p.type] = +p.value; });
+      var asUtc = Date.UTC(got.year, got.month - 1, got.day, got.hour % 24, got.minute, got.second);
+      return new Date(guess - (asUtc - guess));
+    } catch (e) {
+      return new Date(localValue); // browser-local fallback
+    }
+  }
+  function defaultScheduleValue() {
+    var d = new Date(Date.now() + 3600e3);
+    d.setMinutes(0, 0, 0);
+    var pad = function (n) { return String(n).padStart(2, '0'); };
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) +
+      'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
+  function checkinStatusLine(c) {
+    if (c.status === 'SCHEDULED') {
+      return 'Scheduled for ' + fmtDate(c.scheduledFor) + (c.timezone ? ' (' + esc(c.timezone) + ')' : '') +
+        ' — sends when due while the app is in use.';
+    }
+    if (c.status === 'CANCELLED') return 'Cancelled — not sent.';
+    if (c.status === 'SENT') {
+      return 'Sent ' + fmtDate(c.sentAt || c.createdAt) + ' · delivered to ' + c.deliveredCount +
+        (c.skippedCount ? ' · skipped ' + c.skippedCount + ' (opted out / no longer subscribed)' : '');
+    }
+    return esc(c.status);
+  }
+  function viewCheckins(seq) {
+    if (!requireLogin()) return;
+    app.innerHTML = '<div class="screen-head"><h1>Surprise check-ins &amp; jokes</h1>' +
+      '<p>Send a kind, platonic check-in or a gentle joke to your subscribers\' diary DMs — now, or scheduled. ' +
+      'Friends who opted out never receive them.</p></div>' +
+      '<div id="checkins-body">' + wakingCard('your check-ins') + '</div>';
+    reloadView = function () { viewCheckins(seq); };
+    loadApi('/api/checkins').then(function (data) {
+      if (seq !== routeSeq) return;
+      var el = document.getElementById('checkins-body');
+      if (!el) return;
+      var optIn = data.checkinsOptIn !== false;
+      if (!me || me.role !== 'CAF') {
+        el.innerHTML = '<p class="card">Surprise check-ins are sent by your CAF to their subscribers. ' +
+          'You choose whether to receive them:</p>' + optInCard(optIn);
+        wireOptInToggles(el);
+        return;
+      }
+      var templates = asArray(data, ['templates']);
+      var subscribers = asArray(data, ['subscribers']);
+      var mine = asArray(data, ['checkins']);
+      var browserTz = '';
+      try { browserTz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}
+      var myTz = (me && me.timezone) || browserTz || 'America/Chicago';
+      var tplOptions = '<option value="">Write my own…</option>' + templates.map(function (t) {
+        return '<option value="' + esc(t.id) + '">' + (t.kind === 'JOKE' ? '😊 Joke — ' : '☀ Check-in — ') +
+          esc(t.label) + '</option>';
+      }).join('');
+      var subChecks = subscribers.length ? subscribers.map(function (s) {
+        var optedOut = s.checkinsOptIn === false;
+        return '<label class="radio sub-check"><input type="checkbox" name="recipient" value="' + esc(s.handle) + '"' +
+          (optedOut ? ' disabled' : '') + '><span><b>' + esc(s.displayName) + '</b> @' + esc(s.handle) +
+          (optedOut ? ' <span class="muted">(opted out — will not receive)</span>' : '') + '</span></label>';
+      }).join('') : '<p class="muted">No active subscribers yet — check-ins unlock when a friend subscribes.</p>';
+      el.innerHTML =
+        '<form class="card form" id="checkin-form"><h3 style="margin-top:0">Compose</h3>' +
+        '<fieldset><legend>Kind</legend><div class="row">' +
+        '<label class="radio"><input type="radio" name="kind" value="CHECKIN" checked><span>☀ Check-in</span></label>' +
+        '<label class="radio"><input type="radio" name="kind" value="JOKE"><span>😊 Joke</span></label></div></fieldset>' +
+        '<label>Template<select id="checkin-template">' + tplOptions + '</select></label>' +
+        '<label>Message<textarea id="checkin-body" rows="4" maxlength="1000" ' +
+        'placeholder="How are you, really? Platonic and kind — no contact details."></textarea></label>' +
+        '<fieldset><legend>Send to</legend>' +
+        '<label class="radio"><input type="radio" name="audience" value="ALL" checked><span>All active subscribers (' +
+        subscribers.length + ')</span></label>' +
+        '<label class="radio"><input type="radio" name="audience" value="SELECTED"><span>Selected subscribers</span></label>' +
+        '<div id="checkin-recipients" hidden>' + subChecks + '</div></fieldset>' +
+        '<fieldset><legend>When</legend>' +
+        '<label class="radio"><input type="radio" name="when" value="now" checked><span>Send now</span></label>' +
+        '<label class="radio"><input type="radio" name="when" value="schedule"><span>Schedule</span></label>' +
+        '<div id="checkin-schedule" hidden>' +
+        '<label>Date &amp; time<input type="datetime-local" id="checkin-at" value="' + defaultScheduleValue() + '"></label>' +
+        '<label>Timezone<select id="checkin-tz">' + timezoneOptions(myTz) + '</select></label>' +
+        '<p class="muted field-note">Stored in UTC and delivered when due while the app is in use ' +
+        '(no background sender yet, so it may land a little late if nobody is around).</p></div></fieldset>' +
+        '<p class="error status-line" data-checkin-error role="alert"></p>' +
+        '<p class="ok status-line" data-checkin-ok aria-live="polite"></p>' +
+        '<button id="checkin-send">Send surprise</button></form>' +
+        optInCard(optIn) +
+        '<h2>Sent &amp; scheduled</h2><div id="checkin-list">' +
+        (mine.length ? mine.map(function (c) {
+          return '<div class="card checkin-row"><div class="row"><b>' +
+            (c.kind === 'JOKE' ? '😊 Joke' : '☀ Check-in') + '</b>' +
+            '<span class="muted">' + (c.audience === 'SELECTED'
+              ? 'to ' + (c.recipientCount || 0) + ' selected' : 'to all subscribers') + '</span>' +
+            '<span class="spacer"></span>' +
+            (c.status === 'SCHEDULED'
+              ? '<button type="button" class="ghost danger" data-cancel-checkin="' + esc(c.id) + '">Cancel</button>' : '') +
+            '</div><p style="margin:8px 0">' + esc(c.body) + '</p>' +
+            '<p class="muted" style="margin:0">' + checkinStatusLine(c) + '</p></div>';
+        }).join('') : '<p class="muted">Nothing sent yet — your first surprise will appear here.</p>') +
+        '</div>';
+      wireOptInToggles(el);
+      var form = document.getElementById('checkin-form');
+      var bodyEl = document.getElementById('checkin-body');
+      var tplEl = document.getElementById('checkin-template');
+      tplEl.addEventListener('change', function () {
+        var t = templates.filter(function (x) { return x.id === tplEl.value; })[0];
+        if (t) {
+          bodyEl.value = t.body;
+          form.querySelectorAll('input[name=kind]').forEach(function (r) { r.checked = r.value === t.kind; });
+        }
+      });
+      form.addEventListener('change', function (e) {
+        if (e.target.name === 'audience') {
+          document.getElementById('checkin-recipients').hidden = e.target.value !== 'SELECTED';
+        }
+        if (e.target.name === 'when') {
+          document.getElementById('checkin-schedule').hidden = e.target.value !== 'schedule';
+          document.getElementById('checkin-send').textContent =
+            e.target.value === 'schedule' ? 'Schedule surprise' : 'Send surprise';
+        }
+      });
+      el.querySelectorAll('[data-cancel-checkin]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          btn.disabled = true;
+          post('/api/checkins', { action: 'cancel', id: btn.getAttribute('data-cancel-checkin') })
+            .then(function () { viewCheckins(seq); })
+            .catch(function (err) { btn.disabled = false; alert(err.message); });
+        });
+      });
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var errEl = form.querySelector('[data-checkin-error]');
+        var okEl = form.querySelector('[data-checkin-ok]');
+        var btn = document.getElementById('checkin-send');
+        errEl.textContent = ''; okEl.textContent = '';
+        var text = bodyEl.value.trim();
+        if (!text) { errEl.textContent = 'Pick a template or write your check-in first.'; return; }
+        if (checkCrisisClient(text)) {
+          showCrisisCard();
+          errEl.textContent = 'That wording sounds like crisis language, so it was not sent. Call or text 988 (US) if you need help.';
+          return;
+        }
+        if (checkContactClient(text)) { bodyEl.value = ''; errEl.textContent = DELETED_NOTICE; return; }
+        var f = new FormData(form);
+        var payload = { kind: f.get('kind'), body: text, audience: f.get('audience') };
+        if (tplEl.value) payload.templateId = tplEl.value;
+        if (payload.audience === 'SELECTED') {
+          payload.recipientHandles = Array.prototype.map.call(
+            form.querySelectorAll('input[name=recipient]:checked'), function (c) { return c.value; });
+          if (!payload.recipientHandles.length) { errEl.textContent = 'Pick at least one subscriber, or send to all.'; return; }
+        }
+        if (f.get('when') === 'schedule') {
+          var tz = document.getElementById('checkin-tz').value;
+          var at = zonedTimeToUtc(document.getElementById('checkin-at').value, tz);
+          if (!at || isNaN(at)) { errEl.textContent = 'Pick a valid date and time.'; return; }
+          if (at.getTime() < Date.now() - 60e3) { errEl.textContent = 'That time is already past — pick a future time, or send now.'; return; }
+          payload.scheduledFor = at.toISOString(); // UTC; timezone kept for display
+          payload.timezone = tz;
+        }
+        btn.disabled = true; btn.textContent = 'Sending…';
+        post('/api/checkins', payload, { timeout: 75000 }).then(function (d) {
+          okEl.textContent = d.scheduled
+            ? 'Scheduled ✓ — it will land in their diary DM when due.'
+            : 'Sent ✓ — delivered to ' + d.delivered + ' subscriber' + (d.delivered === 1 ? '' : 's') +
+              (d.skipped ? ' (' + d.skipped + ' skipped: opted out or no longer subscribed)' : '') + '.';
+          setTimeout(function () { if (seq === routeSeq) viewCheckins(seq); }, 1200);
+        }).catch(function (err) {
+          btn.disabled = false;
+          btn.textContent = f.get('when') === 'schedule' ? 'Schedule surprise' : 'Send surprise';
+          if (err.data && err.data.crisis) showCrisisCard();
+          if (err.status === 422) bodyEl.value = '';
+          errEl.textContent = err.message;
+        });
+      });
+    }).catch(function (e) {
+      if (seq !== routeSeq) return;
+      if (e.status === 401) { location.hash = '#/login'; return; }
+      var el = document.getElementById('checkins-body');
+      if (el) el.innerHTML = errorCard(e.message);
     });
   }
 
@@ -1711,7 +2087,8 @@
       '<p>You have only one life to live, and you deserve to live it happily.</p></div>' +
       '<div class="card" id="about-menu"><h3 style="margin-top:0">Menu</h3><nav class="menu-list">' +
       '<a href="#/cafs">♥ CAF</a><a href="#/feed">Feed</a><a href="#/conversations">Conversations</a><a href="#/messages">Messages</a>' +
-      '<a href="#/subscriptions">My subscriptions</a><a href="#/rules">Rules</a><a href="#/terms">Terms</a>' +
+      '<a href="#/subscriptions">My subscriptions</a><a href="#/notifications">Notifications</a>' +
+      '<a href="#/checkins">Surprise check-ins &amp; jokes</a><a href="#/rules">Rules</a><a href="#/terms">Terms</a>' +
       '<a href="#/privacy">Privacy</a><a href="#/refund">Refunds &amp; cancellation</a></nav></div>',
     rules: '<h1>Rules — Connect without cheating</h1><div class="card">' +
       '<p><b>Platonic friendship only.</b> No romance, flirting, dating, sexual content, photos for attraction, meetings, or contact outside Cute Affections.</p>' +
@@ -1825,6 +2202,8 @@
     '/messages': 'Messages | cuteyea',
     '/conversations': 'Conversations | cuteyea',
     '/subscriptions': 'My subscriptions | cuteyea',
+    '/notifications': 'Notifications | cuteyea',
+    '/checkins': 'Surprise check-ins & jokes | cuteyea',
     '/admin': 'Admin | cuteyea',
     '/about': 'How it works | cuteyea',
     '/rules': 'Rules | cuteyea',
@@ -1849,8 +2228,8 @@
     var tabFor = (path === '/' || path === '/chat') ? 'chat'
       : path === '/cafs' ? 'cafs'
       : path === '/feed' ? 'feed'
-      : path === '/subscriptions' ? 'subs'
-      : (path === '/login' || path === '/signup' || seg[0] === 'u' || seg[0] === 'messages' || path === '/conversations' || path === '/admin') ? 'profile' : '';
+      : (path === '/subscriptions' || path === '/checkins') ? 'subs'
+      : (path === '/login' || path === '/signup' || seg[0] === 'u' || seg[0] === 'messages' || path === '/conversations' || path === '/notifications' || path === '/admin') ? 'profile' : '';
     document.querySelectorAll('.tabbar a').forEach(function (a) {
       var on = a.getAttribute('data-tab') === tabFor;
       a.classList.toggle('active', on);
@@ -1872,6 +2251,8 @@
     else if (path === '/messages') viewMessages(seq);
     else if (seg[0] === 'messages' && seg[1]) viewThread(seq, seg[1]);
     else if (path === '/subscriptions') viewSubscriptions(seq);
+    else if (path === '/notifications') viewNotifications(seq);
+    else if (path === '/checkins') viewCheckins(seq);
     else if (path === '/admin') viewAdmin(seq);
     else if (PAGES[seg[0]] && seg.length === 1) {
       app.innerHTML = PAGES[seg[0]] +
