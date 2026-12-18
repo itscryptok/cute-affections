@@ -830,8 +830,11 @@
 
   function startRandomChat(seq, root) {
     var st = null, renderedKey = '', lastMsgSig = '', failures = 0, stopped = false;
-    root.innerHTML = '<div class="waiting-screen"><div class="pulse-rings"><img class="waiting-logo" src="logo.png" alt="cuteyea logo"></div>' +
-      '<h2>Connecting…</h2><p id="chat-connect-status">Finding a new friend for you. If our server was asleep, waking it can take up to a minute.</p>' +
+    root.innerHTML = '<div class="waiting-screen">' +
+      '<h2>Connecting...</h2><p>Finding a friend to connect you to</p>' +
+      '<div class="waiting-heart" aria-hidden="true">💜</div>' +
+      '<p>Platonic friendship only. Admins can read messages for safety. Contact details are blocked.</p>' +
+      '<p class="status-line" id="chat-connect-status"></p>' +
       '<span class="typing-dots" aria-hidden="true"><i></i><i></i><i></i></span></div>';
 
     function setNotice(text, isError) {
@@ -846,9 +849,10 @@
 
     function renderWaiting() {
       renderedKey = 'waiting'; lastMsgSig = '';
-      root.innerHTML = '<div class="waiting-screen"><div class="pulse-rings"><img class="waiting-logo" src="logo.png" alt="cuteyea logo"></div>' +
-        '<h2>Finding a new friend for you…</h2>' +
-        '<p>You are <b id="chat-me-name"></b>. Subscribers meet their CAF first; then random visitors meet available logged-in friends (♥ CAF first).</p>' +
+      root.innerHTML = '<div class="waiting-screen">' +
+        '<h2>Connecting...</h2>' +
+        '<p>Finding a friend to connect you to</p>' +
+        '<div class="waiting-heart" aria-hidden="true">💜</div>' +
         '<p>Platonic friendship only. Admins can read messages for safety. Contact details are blocked.</p>' +
         '<span class="typing-dots" aria-hidden="true"><i></i><i></i><i></i></span>' +
         '<p class="error status-line" id="chat-error"></p><p class="ok" id="chat-notice"></p>' +
