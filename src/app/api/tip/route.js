@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { ensureParticipant } from '@/lib/random';
 import { createTip } from '@/lib/whop';
+import { notify } from '@/lib/notify';
 
 // Mock Whop payment form handler. Captures recipient subaccount so the
 // logged-in recipient is paid normally; platform cut applied. No real
@@ -24,6 +25,10 @@ export async function POST(req) {
     recipientSubaccountId: t.recipientSubaccountId, amountCents: t.amountCents,
     platformCutCents: t.platformCutCents, netCents: t.netCents, whopTipId: t.tipId, status: 'PAID',
   } });
+  await notify(recipient.id, { type:'TIP_RECEIVED',
+    title:`You received a $${(t.amountCents/100).toFixed(2)} tip`,
+    body:`From ${participant.displayName} — you receive $${(t.netCents/100).toFixed(2)} after the platform cut (mock checkout).`,
+    actorHandle: user?.handle || null, link:'#/subscriptions' });
   return NextResponse.json({ ok: true, mock: true, anonToken: anonToken || null, tipId: tip.id, whopTipId: t.tipId,
     recipientHandle: recipient.handle, recipientSubaccountId: t.recipientSubaccountId,
     amountCents: t.amountCents, platformCutCents: t.platformCutCents, netCents: t.netCents });
