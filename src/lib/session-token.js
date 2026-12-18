@@ -3,6 +3,7 @@
 // Node (tests/batch5-units.test.mjs). src/lib/auth.js builds the
 // request/cookie/DB behaviour on top of this.
 import crypto from 'crypto';
+import { logError } from './monitoring';
 
 // Session secret (Batch 5 hardening): SESSION_SECRET from env only in
 // production. A missing secret (or the old hardcoded 'dev-secret') fails
@@ -21,7 +22,7 @@ export function sessionSecret() {
     return s;
   }
   if (process.env.NODE_ENV === 'production') {
-    console.error('[auth] SESSION_SECRET is missing (or the dev placeholder) in production; refusing to sign/verify session tokens.');
+    logError('auth.session-secret', new Error('SESSION_SECRET is missing (or the dev placeholder) in production; refusing to sign/verify session tokens.'));
     return null; // fail closed
   }
   return 'dev-secret'; // local dev only
