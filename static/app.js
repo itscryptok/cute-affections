@@ -832,7 +832,34 @@
       '<label>New password (8+ characters)<input name="newPassword" type="password" autocomplete="new-password" minlength="8" required></label>' +
       '<p class="error status-line" data-pw-error role="alert"></p>' +
       '<p class="ok status-line" data-pw-ok aria-live="polite"></p>' +
-      '<button id="change-password-btn">Change password</button></form>';
+      '<button id="change-password-btn">Change password</button></form>' +
+      accountDataCard(u);
+  }
+  /* Your data (Batch 6): export a JSON copy, or delete the account.
+     Deletion is immediate and irreversible — no grace period. */
+  function accountDataCard(u) {
+    var isAdmin = u.role === 'ADMIN';
+    return '<section class="card account-data" id="account-data" aria-label="Your data">' +
+      '<h3 style="margin-top:0">Your data</h3>' +
+      '<p class="muted field-note">Download a JSON copy of your data: profile, posts, diary messages sent and received, ' +
+      'random-chat messages, subscriptions, tips, notifications, reports you filed and check-ins. ' +
+      'It never includes password or token secrets.</p>' +
+      '<button type="button" id="export-data-btn">Download my data (JSON)</button>' +
+      '<p class="error status-line" data-export-error role="alert"></p>' +
+      '<p class="ok status-line" data-export-ok aria-live="polite"></p>' +
+      '<div class="danger-zone"><h4>Delete account</h4>' +
+      (isAdmin
+        ? '<p class="muted field-note">Admin accounts cannot be deleted from the app. Transfer admin access first, then ask the platform owner to remove this account.</p>'
+        : '<p class="muted field-note"><b>This is immediate and cannot be undone.</b> Your profile, posts, photo, notifications and sign-in tokens are deleted; ' +
+          'subscriptions are cancelled right away; every session is signed out. Messages in shared threads stay visible to the other person as <b>Deleted user</b> so their thread history is not broken. ' +
+          'Your handle @' + esc(u.handle) + ' is reserved so nobody can re-register it and impersonate you; your email address is freed. ' +
+          'Want a copy first? Download your data above.</p>' +
+          '<form class="form" id="delete-account-form">' +
+          '<label>Type your handle to confirm (@' + esc(u.handle) + ')<input name="confirmHandle" autocomplete="off" required placeholder="' + esc(u.handle) + '"></label>' +
+          '<label>Your password<input name="password" type="password" autocomplete="current-password" required></label>' +
+          '<p class="error status-line" data-delete-error role="alert"></p>' +
+          '<button class="danger" id="delete-account-btn">Delete my account permanently</button></form>') +
+      '</div></section>';
   }
   // Client-side avatar resize/compress: max 512px JPEG (strips EXIF too).
   // Server re-validates type/size and re-encodes — this is UX, not trust.
@@ -915,6 +942,62 @@
         btn.disabled = false; btn.textContent = 'Change password';
       }).catch(function (err) {
         btn.disabled = false; btn.textContent = 'Change password';
+        errEl.textContent = err.message;
+      });
+    });
+    var exportBtn = document.getElementById('export-data-btn');
+    if (exportBtn) exportBtn.addEventListener('click', function () {
+      var errEl = document.querySelector('[data-export-error]');
+      var okEl = document.querySelector('[data-export-ok]');
+      errEl.textContent = ''; okEl.textContent = '';
+      exportBtn.disabled = true; exportBtn.textContent = 'Preparing your download…';
+      var headers = {};
+      var token = store.get('ca_token');
+      if (token) headers['Authorization'] = 'Bearer ' + token;
+      fetch(API_BASE + '/api/account/export', { headers: headers }).then(function (r) {
+        if (!r.ok) {
+          return r.json().catch(function () { return {}; }).then(function (d) {
+            throw new Error(d.error || ('Export failed (' + r.status + ')'));
+          });
+        }
+        var disp = r.headers.get('content-disposition') || '';
+        var m = /filename="([^"]+)"/.exec(disp);
+        var filename = m ? m[1] : 'cuteyea-data-' + handle + '.json';
+        return r.blob().then(function (blob) { return { blob: blob, filename: filename }; });
+      }).then(function (out) {
+        var url = URL.createObjectURL(out.blob);
+        var a = document.createElement('a');
+        a.href = url; a.download = out.filename;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+        okEl.textContent = 'Downloaded ' + out.filename + ' ✓ Keep it somewhere private — it contains your messages.';
+        exportBtn.disabled = false; exportBtn.textContent = 'Download my data (JSON)';
+      }).catch(function (err) {
+        errEl.textContent = err.message;
+        exportBtn.disabled = false; exportBtn.textContent = 'Download my data (JSON)';
+      });
+    });
+    var deleteForm = document.getElementById('delete-account-form');
+    if (deleteForm) deleteForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var f = new FormData(deleteForm);
+      var errEl = deleteForm.querySelector('[data-delete-error]');
+      var btn = document.getElementById('delete-account-btn');
+      errEl.textContent = '';
+      btn.disabled = true; btn.textContent = 'Deleting…';
+      post('/api/account/delete', {
+        confirmHandle: String(f.get('confirmHandle') || '').trim(),
+        password: String(f.get('password') || '')
+      }, { timeout: 75000 }).then(function (d) {
+        clearAuth();
+        reloadView = null;
+        app.innerHTML = '<div class="card"><h1>Account deleted</h1>' +
+          '<p>' + esc((d && d.message) || 'Your account has been deleted.') + '</p>' +
+          '<p class="muted">Thank you for the kind words you shared here. You have only one life to live, and you deserve to live it happily.</p>' +
+          '<a class="button" href="#/">Go home</a></div>';
+        document.title = 'Account deleted | cuteyea';
+      }).catch(function (err) {
+        btn.disabled = false; btn.textContent = 'Delete my account permanently';
         errEl.textContent = err.message;
       });
     });
@@ -1099,7 +1182,7 @@
           '<a href="#/messages/' + encodeURIComponent(other.handle || '') + '"><b>' + esc(other.displayName) + '</b></a>' + badge(other.role) +
           '<div class="muted">@' + esc(other.handle) + (status ? ' · subscription ' + esc(status) : '') + '</div>' +
           (t.unreadCount ? '<span class="pill-badge">' + t.unreadCount + ' unread</span>' : '') + '</div>' +
-          '<a class="button" href="#/messages/' + encodeURIComponent(other.handle || '') + '">' + (active ? 'Open' : 'Locked') + '</a></div>';
+          '<a class="button" href="#/messages/' + encodeURIComponent(other.handle || '') + '">' + (active ? 'Open' : (t.partnerDeleted || other.status === 'DELETED') ? 'View history' : 'Locked') + '</a></div>';
       }).join('');
     }).catch(function (e) {
       if (seq !== routeSeq) return;
@@ -1135,6 +1218,8 @@
         var active = data.subscribed === true || data.active === true || data.dmUnlocked === true ||
           data.unlocked === true || (sub && sub.status === 'ACTIVE');
         if (data.locked === true) active = false;
+        var partnerDeleted = data.partnerDeleted === true || other.status === 'DELETED';
+        var readOnly = data.readOnly === true && partnerDeleted;
         var messages = asArray(data, ['messages', 'items']);
         var sig = messages.length + ':' + (messages.length ? messages[messages.length - 1].id : '');
         if (!first && sig === lastSig) return;
@@ -1149,7 +1234,10 @@
           '<span class="muted">@' + esc(other.handle) + (other.replyWindows ? ' · replies ' + esc(other.replyWindows) : '') + '</span></div>' +
           '<a class="button ghost-link" href="#/messages">All</a></div>' +
           '<p class="chat-safety">Diary DM — admins can read this thread for safety. Phone numbers, emails, handles and links are blocked.</p></div>' +
-          (!active
+          (readOnly
+            ? '<p class="chat-safety">This account has been deleted. Your shared thread history is kept here as <b>Deleted user</b> — it is read-only now.</p>' +
+              '<div class="chat-messages" id="dm-list">' + dmHtml(messages) + '</div>'
+            : !active
             ? '<div class="gate-screen"><div class="card"><b>🔒 Diary DM locked.</b><p>Private DMs open only with an active subscription' +
               ((sub || data.subscriptionStatus) ? ' (yours is cancelled)' : '') + '.</p>' +
               '<a class="button" href="' + profileHref(other.handle) + '">Go to profile to subscribe</a></div></div>'
@@ -1231,7 +1319,8 @@
         var other = c.partner || c.other || c.user || {};
         var handle = c.handle || other.handle || '';
         var subscribed = c.subscribed === true;
-        var href = subscribed ? '#/messages/' + encodeURIComponent(handle) : profileHref(handle);
+        var partnerDeleted = c.partnerDeleted === true || other.status === 'DELETED';
+        var href = (subscribed || partnerDeleted) ? '#/messages/' + encodeURIComponent(handle) : profileHref(handle);
         var preview = c.lastBody
           ? (c.lastMine ? 'You: ' : '') + c.lastBody
           : 'Say hello again…';
@@ -1246,7 +1335,8 @@
           '<span class="muted conv-handle">@' + esc(handle) + (source ? ' · ' + esc(source) : '') + '</span>' +
           '<span class="conv-preview">' + esc(preview) + '</span>' +
           '<span class="conv-status ' + (subscribed ? 'is-sub' : '') + '">' +
-          (subscribed ? 'Subscribed — tap to open diary DM' : 'Not subscribed — tap for profile, Subscribe &amp; Tip') +
+          (partnerDeleted ? 'Deleted user — tap to view thread history'
+            : subscribed ? 'Subscribed — tap to open diary DM' : 'Not subscribed — tap for profile, Subscribe &amp; Tip') +
           '</span></span></a>';
       }).join('') + '</div>';
     }).catch(function (e) {
@@ -1931,7 +2021,7 @@
       '<p class="error status-line" data-tip-error></p>' +
       '<div class="row"><button data-tip-pay>Pay tip ' + money(amount) + '</button>' +
       '<button type="button" class="ghost" data-tip-cancel>Cancel</button></div>' +
-      '<p class="muted">Paid to @' + esc(partner.handle) + '&rsquo;s Whop subaccount, minus the platform cut.</p></form></div></div>';
+      '<p class="muted">Mock checkout — no real card is charged and no real payout is made yet. When payments go live via Whop, the platform cut comes out before @' + esc(partner.handle) + ' is paid.</p></form></div></div>';
     document.body.appendChild(tipBackdrop);
     var form = tipBackdrop.querySelector('[data-tip-form]');
     var payBtn = tipBackdrop.querySelector('[data-tip-pay]');
@@ -1963,8 +2053,8 @@
         payerName: f.get('payerName'), cardLast4: f.get('cardLast4')
       }).then(function (d) {
         tipBackdrop.querySelector('[data-tip-body]').innerHTML =
-          '<p class="ok">Tip sent (mock checkout). ' + money(d.amountCents) + ' to @' + esc(d.recipientHandle) +
-          ' via their Whop subaccount; platform cut ' + money(d.platformCutCents) +
+          '<p class="ok">Tip recorded (mock checkout — no real charge or payout). ' + money(d.amountCents) + ' to @' + esc(d.recipientHandle) +
+          '; platform cut ' + money(d.platformCutCents) +
           ', they receive ' + money(d.netCents) + '.</p><button data-tip-cancel>Done</button>';
       }).catch(function (err) { payBtn.disabled = false; errEl.textContent = err.message; });
     });
@@ -1972,6 +2062,7 @@
 
   /* ---------- admin ---------- */
   function banButtons(handle, status) {
+    if (status === 'DELETED') return '<span class="muted">Deleted account — final</span>';
     return '<span class="row">' +
       (status !== 'ACTIVE' ? '<button class="ghost" data-action="admin-ban" data-handle="' + esc(handle) + '" data-status="ACTIVE">Reinstate</button>' : '') +
       (status === 'ACTIVE' ? '<button class="ghost" data-action="admin-ban" data-handle="' + esc(handle) + '" data-status="SUSPENDED">Suspend</button>' : '') +
@@ -2249,24 +2340,64 @@
       '<a href="#/subscriptions">My subscriptions</a><a href="#/notifications">Notifications</a>' +
       '<a href="#/checkins">Surprise check-ins &amp; jokes</a><a href="#/rules">Rules</a><a href="#/terms">Terms</a>' +
       '<a href="#/privacy">Privacy</a><a href="#/refund">Refunds &amp; cancellation</a></nav></div>',
-    rules: '<h1>Rules — Connect without cheating</h1><div class="card">' +
-      '<p><b>Platonic friendship only.</b> No romance, flirting, dating, sexual content, photos for attraction, meetings, or contact outside Cute Affections.</p>' +
-      '<p><b>Not therapy.</b> CAFs are registered friends offering platonic companionship, not therapists, counsellors or medical professionals. No diagnosis or treatment. In crisis, call/text <b>988</b> (US) or emergency services.</p>' +
-      '<p><b>Admins can read all messages.</b> Diary DMs are private from other members, but platform admins monitor messages for safety and rule enforcement. Do not share anything you need kept from the platform.</p>' +
-      '<p><b>No contact details.</b> Phone numbers (digits or spelled out), emails, social handles and links are blocked in posts and DMs. Attempts are logged; repeat attempts can suspend or ban your account.</p>' +
-      '<p><b>Random chat:</b> visitors may chat without an account as a Stranger. The same platonic rules, admin visibility and contact-detail blocking apply. Anonymous sessions can be banned.</p>' +
-      '<p><b>18+ only.</b> Married or committed adults who want to stay faithful. Nickname or first name only.</p>' +
-      '<p><b>CAFs are self-registered</b> and are not screened or vetted by Cute Affections. Report or block anyone who breaks these rules.</p>' +
-      '<p>Surprise check-ins and jokes are part of the friendship. You have only one life to live, and you deserve to live it happily.</p></div>',
-    terms: '<h1>Terms (prototype draft)</h1><div class="card">' +
-      '<p>Cute Affections is a platonic companionship marketplace. CAFs (registered Cute Affection Friends) access the app free and suggest a subscription amount ($10/$20/$30/$40) to a friend while chatting; the friend accepts or declines in chat, or subscribes at a CAF&rsquo;s preferred suggested tier where one is set; Cute Affections takes a platform cut via Whop subaccounts. Subscriptions renew monthly until cancelled; cancelling keeps access and priority pairing until the end of the current paid period, and can be undone before then in Subscriptions.</p>' +
-      '<p>By using the service you agree to the <a href="#/rules">Rules</a>, attest you are 18+, and consent to admin review of all messages (including random chats) for safety; messages are stored and are not unread by the platform. Accounts breaking rules may be suspended or banned. CAFs are independent, self-registered users, not employees, therapists or vetted professionals.</p>' +
-      '<p>Final legal terms require owner/legal review before launch.</p></div>',
-    privacy: '<h1>Privacy (prototype draft)</h1><div class="card">' +
-      '<p>We store account, profile, post, subscription and message data on our server to operate the service. <b>Admins can read all messages</b> for safety and moderation; messages are not end-to-end encrypted and are not private from the platform.</p>' +
-      '<p>Payments and CAF identity verification are handled by Whop; we do not store card or bank details. Blocked contact-detail attempts are logged. Final privacy policy, retention and deletion process require owner/legal review before launch.</p></div>',
-    refund: '<h1>Refunds &amp; cancellation (prototype draft)</h1><div class="card">' +
-      '<p>Cancel anytime from the CAF profile or in <a href="#/subscriptions">Subscriptions</a>. Cancelling keeps diary DM access and priority pairing until the end of the current paid period, and can be undone before then; access locks when the period ends. Final refund policy (pro-rating, exceptions, chargeback handling) is an open owner decision and must be published before real payments.</p></div>'
+    rules: "<h1>Rules \u2014 Connect without cheating</h1><div class=\"card\">" +
+      "<p><b>Platonic friendship only.</b> No romance, flirting, dating, sexual content, photos for attraction, meetings, or contact outside Cute Affections.</p>" +
+      "<p><b>Not therapy.</b> CAFs are registered friends offering platonic companionship, not therapists, counsellors or medical professionals. No diagnosis or treatment. If your words suggest you may harm yourself, we show you a support card: in crisis, call/text <b>988</b> (US) or your local emergency number.</p>" +
+      "<p><b>Admins can read all messages.</b> Diary DMs are private from other members, but platform admins can read diary DMs, random chats and posts for safety and rule enforcement. Messages are not end-to-end encrypted. Do not share anything you need kept from the platform.</p>" +
+      "<p><b>No contact details.</b> Phone numbers (digits, spaced or spelled out), emails, social handles, links and mentions of other platforms are blocked in posts, diary DMs, random chat, profile text and check-ins. Blocked text is deleted \u2014 it is not delivered and not stored as a message; the attempt (context, reason, time) is logged for admins. Repeat attempts can suspend or ban your account.</p>" +
+      "<p><b>Random chat:</b> visitors may chat without an account as a Stranger. The same platonic rules, admin visibility and contact-detail blocking apply. Anonymous sessions can be banned. Report or block anyone who breaks these rules.</p>" +
+      "<p><b>18+ only.</b> For married or committed adults who want to stay faithful. Nickname or first name only.</p>" +
+      "<p><b>CAFs are self-registered</b> and are not screened or vetted by Cute Affections. They are not employees or professionals. Profile photos show right away and are flagged for admin review; an admin can remove a photo.</p>" +
+      "<p><b>Surprise check-ins and jokes</b> are part of the friendship and are on by default for subscribers \u2014 you can turn them off anytime in Subscriptions or on your profile, and no new ones will be sent to you.</p>" +
+      "<p><b>Payments are mock right now.</b> Subscriptions and tips currently record amounts only \u2014 no real card is charged and no real payout is made. Never enter a full card number anywhere in cuteyea.</p>" +
+      "<p><b>Your data:</b> on your own profile you can download a JSON copy of your data, or delete your account. Deletion is immediate and cannot be undone; shared threads then show you as Deleted user. See <a href=\"#/privacy\">Privacy</a>.</p>" +
+      "<p>You have only one life to live, and you deserve to live it happily.</p>" +
+      "</div>",
+    terms: "<h1>Terms</h1><div class=\"card\">" +
+      "<p class=\"muted\">Last updated 18 December 2026. These terms describe how cuteyea (Cute Affections) actually works today. Payments are currently <b>mock</b> \u2014 see below. The operator&rsquo;s legal name and address, a support contact, and the governing law are still being finalized and will be published here before real payments begin; until then, treat this page as the current operating terms, not a finished legal contract.</p>" +
+      "<h3>What cuteyea is</h3>" +
+      "<p>cuteyea is a platonic companionship marketplace for adults (18+) who are married or committed and intend to stay faithful. <b>CAFs</b> are registered Cute Affection Friends; everyone else is a <b>friend</b>. Companionship here is friendship only \u2014 no romance, flirting, dating, sexual content, meetings, or moving contact outside cuteyea. It is not therapy, counselling or medical care. In crisis, call/text <b>988</b> (US) or your local emergency number.</p>" +
+      "<h3>Accounts</h3>" +
+      "<p>You sign up with an email, a handle and a password, and attest that you are 18 or older and accept the <a href=\"#/rules\">Rules</a>, including admin message visibility. CAFs register themselves: they are <b>not screened, vetted, employed or supervised</b> by cuteyea, and they are not therapists or other professionals. CAF access is always free. Keep your password to yourself; changing or resetting it signs out your other sessions. Accounts that break the Rules may be suspended or banned, and anonymous random-chat sessions may be banned.</p>" +
+      "<h3>Safety, admins and the contact filter</h3>" +
+      "<p><b>Admins can read all messages</b> \u2014 diary DMs, random chats and posts \u2014 for safety and moderation. Messages are stored on our server and are not end-to-end encrypted, and are not private from the platform. Phone numbers (digits, spaced or spelled out), emails, social handles, links and mentions of other platforms are blocked: blocked text is deleted, never delivered and never stored as a message, and the attempt is logged (context, reason and time) for admins. Content may also be flagged for admin review, and posts may be hidden or removed by admins. If your words suggest you may harm yourself, we show you a 988/emergency support card; the message itself is still delivered unless the contact filter deletes it.</p>" +
+      "<h3>Subscriptions and tips \u2014 currently mock payments</h3>" +
+      "<p>A CAF may suggest a subscription of $10, $20, $30 or $40 per month while chatting, or set a preferred suggested amount on their profile; the friend accepts or declines. An accepted subscription unlocks the private diary DM with that CAF and priority pairing in random chat. A platform cut is recorded on each subscription and tip.</p>" +
+      "<p><b>Right now, checkout is mock:</b> subscribing or tipping records the amount, the platform cut and a monthly period, but <b>no real card is charged, nothing renews for real money, and no CAF is paid out</b>. We do not store card or bank details, and you should never enter a full card number in cuteyea (the tip form asks only for a name and last 4 digits to simulate checkout, and does not store them). Real payments, if and when they start, are planned through Whop subaccounts, and the refund policy, payout terms and operator details will be published before any real charge.</p>" +
+      "<p><b>Cancelling:</b> cancel anytime from the CAF&rsquo;s profile or in <a href=\"#/subscriptions\">Subscriptions</a>. Access and priority pairing continue until the end of the current period, cancelling can be undone before then, and access locks when the period ends. Deleting your account cancels subscriptions immediately instead (see below). See <a href=\"#/refund\">Refunds &amp; cancellation</a>.</p>" +
+      "<h3>Check-ins, posts and your content</h3>" +
+      "<p>CAFs may send surprise check-ins and jokes to their subscribers, now or scheduled. Receiving them is <b>on by default</b>; turn it off anytime in Subscriptions or on your profile and no new ones will be sent, including already-scheduled ones. What you post or send is visible to its recipients and to admins. You are responsible for what you write; do not post contact details or anything unlawful.</p>" +
+      "<h3>Downloading your data and deleting your account</h3>" +
+      "<p>On your own profile, under <b>Your data</b>, you can download a JSON copy of your data, or delete your account by typing your handle and re-entering your password. Deletion is <b>immediate and irreversible</b> \u2014 there is no grace period. Your profile, posts, photo, notifications and sign-in tokens are deleted, subscriptions are cancelled at once, and all sessions are signed out. Messages in shared threads remain visible to the other person labelled <b>Deleted user</b>, so their history is not broken. Your handle is reserved so nobody can re-register it and impersonate you; your email address is freed. Admin accounts cannot be deleted from the app. The <a href=\"#/privacy\">Privacy</a> page explains exactly what is deleted and what is kept in anonymized form.</p>" +
+      "<h3>Changes and availability</h3>" +
+      "<p>cuteyea is still being built: features, prices shown in mock checkout, and these terms may change, and the service may be unavailable at times (for example while the server wakes up). If these terms change in a way that matters \u2014 above all, before real payments begin \u2014 the updated page will say so with a new date.</p>" +
+      "</div>",
+    privacy: "<h1>Privacy</h1><div class=\"card\">" +
+      "<p class=\"muted\">Last updated 18 December 2026. This page describes what cuteyea (Cute Affections) actually stores and who can see it today. Payments are currently <b>mock</b>. The operator&rsquo;s legal name and address and a support/privacy contact are still being finalized and will be published here before real payments begin.</p>" +
+      "<h3>What we store</h3>" +
+      "<p>To operate the service we store, on our server database: your account (email, handle, display name, password as a one-way hash, role, 18+ attestation, email-verification state); your profile (bio, timezone, languages, style tags, availability, reply windows, CAF capacity and suggested amount, profile photo if you upload one); your posts and likes; follows and blocks; diary DMs and random-chat messages, including subscription offer cards; subscription and tip records (amounts, platform cut, status, period dates); notifications; surprise check-ins you send or receive and your opt-in choice; reports you file and reports about you; and admin moderation records (flags, hide/remove decisions, audit log).</p>" +
+      "<p>We also store safety and security records: contact-filter attempts (context, reason and time \u2014 <b>the blocked text itself is deleted and not stored</b>), crisis-language flags, hashed email-verification/password-reset tokens, session information, rate-limit counters keyed by hashed identifiers, and for anonymous random chat a Stranger label with hashed token/IP identifiers. Your browser stores your sign-in token and anonymous-chat token locally so you stay signed in.</p>" +
+      "<h3>Who can see it</h3>" +
+      "<p><b>Admins can read all messages</b> \u2014 diary DMs, random chats and posts \u2014 for safety and moderation. Diary DMs are private from other members (only you, the other person, and admins), but they are <b>not end-to-end encrypted and not private from the platform</b>. Your public profile, CAF directory listing and posts are visible to other visitors. Profile photos show immediately and are flagged for admin review; photo metadata (EXIF) is stripped when you upload.</p>" +
+      "<p>Your data is processed by the hosting and database providers that run cuteyea. Email verification and password-reset messages are sent through an email provider when one is configured; until then, no email is sent. If real payments start through Whop, Whop would process payment and CAF identity/payout details \u2014 that is not live today.</p>" +
+      "<h3>Payments \u2014 mock, no card data</h3>" +
+      "<p>Subscriptions and tips are currently <b>mock</b>: amounts and platform cuts are recorded, but no real card is charged and no payout is made. We do not store card or bank details. The tip form&rsquo;s name and last-4-digits fields only simulate checkout and are not stored. Never enter a full card number in cuteyea.</p>" +
+      "<h3>How long we keep it</h3>" +
+      "<p>Your data is kept while your account is active. When you delete your account (below), your profile, posts, photo, notifications, follows, blocks, check-in composer records and sign-in tokens are deleted, and what must remain for the other person&rsquo;s thread history, safety records and financial records \u2014 shared messages, subscription/tip records, reports and the admin audit entry \u2014 is kept in <b>anonymized form as &ldquo;Deleted user&rdquo;</b>, without your name, handle, email or photo. Your handle is reserved so it cannot be re-registered; your email address is freed.</p>" +
+      "<p>Honest limit: a fixed retention schedule for anonymized records, server logs and backups has not been set yet. It is an open decision that will be published here before real payments begin. Until then, the rule above \u2014 kept while the account is active, deleted or anonymized on account deletion \u2014 is what actually happens.</p>" +
+      "<h3>Your choices: export and deletion</h3>" +
+      "<p>On your own profile, under <b>Your data</b>: <b>Download my data (JSON)</b> gives you a copy of your profile, posts, diary messages sent and received, random-chat messages, subscriptions, tips, notifications, reports you filed and check-ins. It includes the other side of threads you took part in (labelled by the handle/display name shown to you) and never includes password hashes, token values, Whop ids, admin notes, or reports filed about you.</p>" +
+      "<p><b>Delete account</b> asks you to type your handle and re-enter your password, then deletes immediately and irreversibly \u2014 there is no grace period, subscriptions are cancelled at once, and all sessions are signed out. Download your data first if you want a copy. Admin accounts cannot be deleted from the app.</p>" +
+      "<p>You can also edit your profile, remove your photo, turn surprise check-ins off, block or report other users, and cancel subscriptions anytime (access continues to the end of the current period). cuteyea is for adults 18+ only.</p>" +
+      "</div>",
+    refund: "<h1>Refunds &amp; cancellation</h1><div class=\"card\">" +
+      "<p class=\"muted\">Last updated 18 December 2026.</p>" +
+      "<p><b>Refund policy is being finalized \u2014 and no real payments exist yet.</b> Subscriptions and tips in cuteyea are currently <b>mock checkout</b>: amounts are recorded, but no real card is charged, nothing renews for real money, and no CAF receives a payout. Because no real money moves, there is currently nothing to refund.</p>" +
+      "<h3>Cancelling (works today)</h3>" +
+      "<p>Cancel anytime from the CAF&rsquo;s profile or in <a href=\"#/subscriptions\">Subscriptions</a>. Cancelling keeps diary DM access and priority pairing until the end of the current period, can be undone before then in Subscriptions, and access locks when the period ends. Deleting your account cancels subscriptions immediately, with no access to period end \u2014 deletion is immediate and irreversible.</p>" +
+      "<h3>Before real payments begin</h3>" +
+      "<p>A final refund policy will be published on this page before any real charge is possible. Still to be decided and published: whether refunds are pro-rated or for full periods only, exceptions (for example a CAF who never replies, or an account banned for breaking the Rules), how chargebacks are handled, tip refunds, refund timing and method, and the operator&rsquo;s legal name, address and support contact for refund requests. Do not rely on mock subscription amounts as a promise of future pricing or refunds.</p>" +
+      "</div>"
   };
 
   /* ---------- global click delegation ---------- */
