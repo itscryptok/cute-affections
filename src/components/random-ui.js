@@ -125,10 +125,10 @@ export function RandomChat() {
 
   if (st.status === 'waiting' || st.status === 'idle') {
     return <div className="card" style={{ textAlign: 'center', padding: 36 }}>
-      <div className="pulse-dot" />
-      <h2>Finding a new friend for you…</h2>
-      <p className="muted">You are {st.me.displayName}{st.me.handle ? ` (@${st.me.handle})` : ''}. Please wait while we find someone kind to chat with. Subscribers are paired with their Friend first; then random visitors meet available logged-in friends.</p>
-      <p className="muted">Platonic friendship only. Admins can read messages for safety. Phone numbers, emails, handles and links are blocked.</p>
+      <h2>Connecting...</h2>
+      <p className="muted">Finding a friend to connect you to</p>
+      <div className="waiting-heart" aria-hidden="true">💜</div>
+      <p className="muted">Platonic friendship only. Admins can read messages for safety. Contact details are blocked.</p>
       {err && <p className="error">{err}</p>}
       <button className="ghost" onClick={() => act('leave').then(() => location.href = '/')}>Stop waiting</button>
     </div>;
