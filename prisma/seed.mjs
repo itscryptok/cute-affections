@@ -44,5 +44,5 @@ const seedMsgs=[[clients[0],cafs[0],'Diary day one: work was long, home was quie
  [cafs[0],clients[0],'I am asking now: how are you, really? I remembered — quiet evenings are the hard part. One small faithful step tonight.']];
 for(const [s,r,body] of seedMsgs){ const ex=await db.message.findFirst({where:{senderId:s.id,receiverId:r.id,body}});
   if(!ex) await db.message.create({data:{senderId:s.id,receiverId:r.id,body}}); }
-console.log('Seeded admin,',cafs.length,'CAPs,',clients.length,'CAFs (clients), posts, 1 active subscription');
+console.log('Seeded admin,',cafs.length,'CAFs,',clients.length,'CAFs (clients), posts, 1 active subscription');
 await db.$disconnect();
