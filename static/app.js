@@ -1204,31 +1204,6 @@
       '<p>Cancel anytime from the CAF profile or in <a href="#/subscriptions">Subscriptions</a>. Cancelling keeps diary DM access and priority pairing until the end of the current paid period, and can be undone before then; access locks when the period ends. Final refund policy (pro-rating, exceptions, chargeback handling) is an open owner decision and must be published before real payments.</p></div>'
   };
 
-  /* ---------- burger menu toggle ---------- */
-  var menuToggle = document.getElementById('menu-toggle');
-  var siteMenu = document.getElementById('site-menu');
-  var menuIcon = document.getElementById('menu-toggle-icon');
-  function setMenu(open) {
-    if (!siteMenu || !menuToggle) return;
-    siteMenu.hidden = !open;
-    menuToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-    menuToggle.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
-    if (menuIcon) menuIcon.textContent = open ? '✕' : '☰';
-  }
-  function closeMenu() { setMenu(false); }
-  if (menuToggle && siteMenu) {
-    menuToggle.addEventListener('click', function (e) {
-      e.stopPropagation();
-      setMenu(siteMenu.hidden);
-    });
-    siteMenu.addEventListener('click', function (e) {
-      if (e.target.closest('a')) closeMenu();
-    });
-    document.addEventListener('click', function (e) {
-      if (!siteMenu.hidden && !siteMenu.contains(e.target) && !menuToggle.contains(e.target)) closeMenu();
-    });
-  }
-
   /* ---------- global click delegation ---------- */
   document.addEventListener('click', function (e) {
     var btn = e.target.closest('[data-action]');
@@ -1296,7 +1271,7 @@
     }
   });
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape') { closeMenu(); closeTipModal(); closeSubscribeModal(); closeSuggestModal(); }
+    if (e.key === 'Escape') { closeTipModal(); closeSubscribeModal(); closeSuggestModal(); }
   });
 
   /* ---------- router ---------- */
@@ -1317,7 +1292,6 @@
     '/refund': 'Refunds | cuteyea'
   };
   function route() {
-    closeMenu();
     runCleanups();
     closeTipModal(); closeSubscribeModal(); closeSuggestModal();
     var seq = ++routeSeq;
