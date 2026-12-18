@@ -2,9 +2,14 @@ import crypto from 'crypto';
 import { cookies, headers } from 'next/headers';
 import { db } from './db';
 import { currentUser } from './auth';
+import { sessionSecret } from './session-token';
 
-const SECRET = process.env.SESSION_SECRET || 'dev-secret';
-const hash = (v) => crypto.createHash('sha256').update(SECRET + v).digest('hex');
+// Anon token/IP hashing uses the same env-only secret rule as sessions
+// (Batch 5): no dev-secret fallback in production. If the secret is missing
+// in production we hash with a fixed label instead — anon identity still
+// works (tokens are 24 random bytes), it just loses the pepper, and
+// session auth itself fails closed in that state anyway.
+const hash = (v) => crypto.createHash('sha256').update((sessionSecret() || 'no-secret-configured') + v).digest('hex');
 export const FRESH_MS = 25000;
 
 // Anon identity for random chat. The static frontend (cross-origin, no cookie)
