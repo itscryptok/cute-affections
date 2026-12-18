@@ -1,6 +1,7 @@
 import { cookies, headers } from 'next/headers';
 import { db } from './db';
 import { onboardingChecklist } from './onboarding';
+import { logError } from './monitoring';
 import {
   makeToken, verifyToken, revocationHash, SESSION_TTL_SECONDS, REFRESH_AFTER_SECONDS,
 } from './session-token';
@@ -85,7 +86,7 @@ export async function revokeCurrentToken() {
       where: { tokenHash: revocationHash(cred) },
       create: { tokenHash: revocationHash(cred), userId: cred.id, expiresAt },
       update: { expiresAt },
-    }).catch((e) => console.error('[auth] token revoke failed:', e && e.message ? e.message : e));
+    }).catch((e) => logError('auth.token-revoke', e));
     // Opportunistic prune of expired denylist rows (cheap, indexed).
     db.revokedToken.deleteMany({ where: { expiresAt: { lt: new Date() } } }).catch(() => {});
   }
