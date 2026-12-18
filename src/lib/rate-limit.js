@@ -196,4 +196,8 @@ export const LIMITS = {
   subscribeIp: { bucket: 'subscribe-ip', limit: 60, windowMs: HOUR },
   reportAccount: { bucket: 'report-account', limit: 30, windowMs: HOUR },
   changePasswordAccount: { bucket: 'change-password-account', limit: 10, windowMs: HOUR },
+  exportAccount: { bucket: 'export-account', limit: 10, windowMs: HOUR },
+  exportIp: { bucket: 'export-ip', limit: 30, windowMs: HOUR },
+  deleteAccount: { bucket: 'delete-account', limit: 10, windowMs: HOUR },
+  deleteIp: { bucket: 'delete-ip', limit: 30, windowMs: HOUR },
 };
