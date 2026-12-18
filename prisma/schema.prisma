@@ -65,6 +65,8 @@ model User {
   checkinsSent Checkin[]       @relation("checkinCaf")
   threadReads  ThreadRead[]    @relation("threadReader")
   threadReadBy ThreadRead[]    @relation("threadOther")
+  // Batch 7 indexes (message/report/participant + directory/moderation lookups).
+  @@index([role, status, createdAt])
 }
 
 // Unread tracking (Batch 4, Dec 18 2026): one row per DM-thread participant
@@ -83,6 +85,8 @@ model ThreadRead {
 
   @@unique([userId, otherId])
   @@index([userId])
+  // Batch 7 indexes (message/report/participant + directory/moderation lookups).
+  @@index([otherId])
 }
 
 // In-app notifications (Batch 4). Types: NEW_DM | NEW_SUBSCRIBER |
@@ -164,6 +168,9 @@ model Post {
   likes      Like[]
 
   @@index([moderationStatus, createdAt])
+  // Batch 7 indexes (message/report/participant + directory/moderation lookups).
+  @@index([authorId, createdAt])
+  @@index([flagged, createdAt])
 }
 
 model Like {
@@ -174,6 +181,8 @@ model Like {
   post   Post   @relation(fields: [postId], references: [id])
 
   @@unique([userId, postId])
+  // Batch 7 indexes (message/report/participant + directory/moderation lookups).
+  @@index([postId])
 }
 
 model Follow {
@@ -184,6 +193,8 @@ model Follow {
   following   User   @relation("following", fields: [followingId], references: [id])
 
   @@unique([followerId, followingId])
+  // Batch 7 indexes (message/report/participant + directory/moderation lookups).
+  @@index([followingId])
 }
 
 model Subscription {
@@ -202,6 +213,9 @@ model Subscription {
   cancelAtPeriodEnd  Boolean   @default(false)
 
   @@unique([clientId, cafId])
+  // Batch 7 indexes (message/report/participant + directory/moderation lookups).
+  @@index([cafId, status])
+  @@index([status])
 }
 
 model Message {
@@ -216,6 +230,11 @@ model Message {
   flagged    Boolean  @default(false)
   flagReason String?
   createdAt  DateTime @default(now())
+  // Batch 7 indexes (message/report/participant + directory/moderation lookups).
+  @@index([senderId, createdAt])
+  @@index([receiverId, createdAt])
+  @@index([flagged, createdAt])
+  @@index([createdAt])
 }
 
 model FilterAttempt {
@@ -227,6 +246,10 @@ model FilterAttempt {
   reason    String
   excerpt   String
   createdAt DateTime @default(now())
+  // Batch 7 indexes (message/report/participant + directory/moderation lookups).
+  @@index([userId, createdAt])
+  @@index([participantId, createdAt])
+  @@index([createdAt])
 }
 
 model Report {
@@ -245,6 +268,8 @@ model Report {
 
   @@index([status, createdAt])
   @@index([reportedId])
+  // Batch 7 indexes (message/report/participant + directory/moderation lookups).
+  @@index([reporterId, createdAt])
 }
 
 model Block {
@@ -255,6 +280,8 @@ model Block {
   blocked   User   @relation("blocked", fields: [blockedId], references: [id])
 
   @@unique([blockerId, blockedId])
+  // Batch 7 indexes (message/report/participant + directory/moderation lookups).
+  @@index([blockedId])
 }
 
 model AnonSession {
@@ -265,6 +292,9 @@ model AnonSession {
   status    String   @default("ACTIVE")
   createdAt DateTime @default(now())
   lastSeenAt DateTime @default(now())
+  // Batch 7 indexes (message/report/participant + directory/moderation lookups).
+  @@index([status, lastSeenAt])
+  @@index([createdAt])
 }
 model Participant {
   id          String   @id @default(cuid())
@@ -285,6 +315,10 @@ model Participant {
   createdAt   DateTime @default(now())
   members     ChatMember[]
   messages    RandomMessage[]
+  // Batch 7 indexes (message/report/participant + directory/moderation lookups).
+  @@index([state, wantsChat, queueSince])
+  @@index([state, lastSeenAt])
+  @@index([currentChatId])
 }
 model ChatSession {
   id        String   @id @default(cuid())
@@ -302,6 +336,8 @@ model ChatMember {
   chat          ChatSession @relation(fields:[chatId],references:[id])
   participant   Participant @relation(fields:[participantId],references:[id])
   @@unique([chatId,participantId])
+  // Batch 7 indexes (message/report/participant + directory/moderation lookups).
+  @@index([participantId])
 }
 model RandomMessage {
   id            String @id @default(cuid())
@@ -316,6 +352,11 @@ model RandomMessage {
   flagged       Boolean @default(false)
   flagReason    String?
   createdAt     DateTime @default(now())
+  // Batch 7 indexes (message/report/participant + directory/moderation lookups).
+  @@index([chatId, createdAt])
+  @@index([senderId, createdAt])
+  @@index([flagged, createdAt])
+  @@index([createdAt])
 }
 model Tip {
   id                    String @id @default(cuid())
@@ -331,6 +372,10 @@ model Tip {
   whopTipId             String?
   status                String @default("PAID")
   createdAt             DateTime @default(now())
+  // Batch 7 indexes (message/report/participant + directory/moderation lookups).
+  @@index([recipientUserId, createdAt])
+  @@index([payerUserId, createdAt])
+  @@index([createdAt])
 }
 model RandomReport {
   id                 String @id @default(cuid())
@@ -347,6 +392,9 @@ model RandomReport {
 
   @@index([status, createdAt])
   @@index([reportedParticipantId])
+  // Batch 7 indexes (message/report/participant + directory/moderation lookups).
+  @@index([reporterParticipantId, createdAt])
+  @@index([chatId])
 }
 
 // Admin audit log (Batch 5): every moderation action — ban/unban/suspend/
