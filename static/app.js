@@ -62,6 +62,30 @@
     return [];
   }
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  /* Contact filter mirror (server is authoritative): any platform mention,
+     phone (digits/spaced/spelled/mixed), email, link or @handle is deleted
+     immediately — cleared from composer, never sent/rendered/stored. */
+  var DELETED_NOTICE = "Message deleted: contact details and other platforms aren't allowed here.";
+  function checkContactClient(text) {
+    var t = String(text || ''), lower = t.toLowerCase();
+    if (/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i.test(t)) return true;
+    if (/(https?:\/\/|www\.|\b[a-z0-9-]+\.(com|net|org|io|me|co|app|link|gg)\b)/i.test(t)) return true;
+    if (/\bx\.com\b/i.test(lower)) return true;
+    if (/\b(whatsapp|telegram|signal|snapchat|snap|instagram|insta|ig|facebook|fb|messenger|tiktok|discord|kik|wechat|viber|imessage|facetime|zoom|skype|twitter|threads|youtube|twitch|reddit|pinterest|linkedin|cashapp|venmo|zelle|paypal|onlyfans|fansly|patreon|linktree|beacons)\b/i.test(lower)) return true;
+    var compact = lower.replace(/[^a-z]/g, '');
+    var names = ['whatsapp','telegram','instagram','snapchat','facebook','messenger','tiktok','discord','linktree','onlyfans','cashapp','facetime','imessage'];
+    for (var i = 0; i < names.length; i++) if (compact.indexOf(names[i]) >= 0) return true;
+    if (/(^|\s)@[a-z0-9_.]{3,}/i.test(t)) return true;
+    var runs = t.match(/\+?[\d][\d\s().-]{5,}\d/g) || [];
+    for (var j = 0; j < runs.length; j++) if ((runs[j].match(/\d/g) || []).length >= 7) return true;
+    var WORDS = {zero:1,oh:1,o:1,one:1,two:1,three:1,four:1,five:1,six:1,seven:1,eight:1,nine:1,ten:1};
+    var tokens = lower.replace(/[^a-z\s-]/g, ' ').split(/[\s-]+/).filter(Boolean), run = 0, maxRun = 0;
+    tokens.forEach(function (tok) { if (WORDS[tok]) { run++; if (run > maxRun) maxRun = run; } else run = 0; });
+    if (maxRun >= 7) return true;
+    var mixed = lower.match(/(\b\d\b|\b(zero|oh|one|two|three|four|five|six|seven|eight|nine)\b)[\s,-]*/g) || [];
+    if (mixed.join(' ').split(/\s+/).filter(Boolean).length >= 10) return true;
+    return false;
+  }
   function onCleanup(fn) { cleanups.push(fn); }
   function runCleanups() { cleanups.forEach(function (fn) { try { fn(); } catch (e) {} }); cleanups = []; }
 
@@ -404,8 +428,9 @@
         e.preventDefault();
         var text = new FormData(form).get('body');
         var errEl = form.querySelector('[data-form-error]');
+        if (checkContactClient(text)) { form.querySelector('textarea').value = ''; errEl.textContent = DELETED_NOTICE; return; }
         post('/api/posts', { body: text }).then(function () { viewFeed(seq); })
-          .catch(function (err) { errEl.textContent = err.message; });
+          .catch(function (err) { if (err.status === 422) form.querySelector('textarea').value = ''; errEl.textContent = err.message; });
       });
     }).catch(function (e) {
       if (seq !== routeSeq) return;
@@ -641,10 +666,11 @@
             e.preventDefault();
             var text = new FormData(form).get('body');
             var errEl = form.querySelector('[data-form-error]');
+            if (checkContactClient(text)) { form.querySelector('textarea').value = ''; errEl.textContent = DELETED_NOTICE; return; }
             post('/api/messages', { handle: other.handle, body: text }).then(function () {
               form.querySelector('textarea').value = '';
               lastSig = null; load(false);
-            }).catch(function (err) { errEl.textContent = err.message; });
+            }).catch(function (err) { if (err.status === 422) form.querySelector('textarea').value = ''; errEl.textContent = err.message; });
           });
         }
       }).catch(function (e) {
@@ -797,9 +823,11 @@
         var ta = e.target.querySelector('textarea');
         var text = ta.value;
         if (!text.trim()) return;
-        ta.value = ''; setError('');
+        ta.value = '';
+        if (checkContactClient(text)) { setError(DELETED_NOTICE); return; }
+        setError('');
         post('/api/random', { action: 'message', body: text }).then(applyState)
-          .catch(function (err) { setError(err.message); ta.value = text; });
+          .catch(function (err) { setError(err.message); if (err.status !== 422) ta.value = text; });
       });
     }
     function applyState(d) {
@@ -1107,7 +1135,7 @@
         }).join('');
         html += attempts.map(function (a) {
           return '<div class="card">BLOCKED ' + esc(a.context) + ' ' + ((a.user || a.handle) ? '@' + esc(a.handle || a.user.handle) : 'anonymous') +
-            ' — ' + esc(a.reason) + ': “' + esc(a.excerpt) + '”<div class="muted">' + esc(fmtDate(a.createdAt)) + '</div></div>';
+            ' — ' + esc(a.reason) + (a.excerpt ? ': “' + esc(a.excerpt) + '”' : ' (message deleted, content not stored)') + '<div class="muted">' + esc(fmtDate(a.createdAt)) + '</div></div>';
         }).join('');
         html += reports.map(function (r) {
           return '<div class="card">REPORT @' + esc(r.reporterHandle || (r.reporter && r.reporter.handle)) + ' → @' +
