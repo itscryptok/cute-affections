@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { currentUser, publicUser } from '@/lib/auth';
+import { unreadByOther } from '@/lib/notify';
+import { processDueCheckins } from '@/lib/checkins';
 
 export const dynamic = 'force-dynamic';
 
@@ -10,9 +12,10 @@ export const dynamic = 'force-dynamic';
 //   - random chats (ChatSession/RandomMessage) where BOTH participants are
 //     registered users. Anonymous Strangers have no username and are excluded.
 // Returns only the signed-in user's own conversations; anonymous -> 401.
-// No schema change: derived from existing records in the shared emus-db
-// (cute_affections schema). Unread is not tracked anywhere yet, so no
-// unread count is invented.
+// Batch 4: real unreadCount per conversation from ThreadRead.lastReadAt
+// (diary DMs + registered random-chat messages after it; opening the diary
+// thread marks read). Derived aggregates still come from existing records
+// in the shared emus-db (cute_affections schema).
 export async function GET() {
   const me = await currentUser().catch(() => null);
   if (!me) {
@@ -22,6 +25,7 @@ export async function GET() {
     );
   }
 
+  await processDueCheckins(); // poll-driven delivery of due check-ins (no cron at $0)
   const byUser = new Map(); // otherUserId -> aggregate
   function entry(otherId) {
     if (!byUser.has(otherId)) {
@@ -102,7 +106,7 @@ export async function GET() {
 
   const otherIds = [...byUser.keys()];
   if (!otherIds.length) {
-    return NextResponse.json({ conversations: [], me: publicUser(me) });
+    return NextResponse.json({ conversations: [], totalUnread: 0, me: publicUser(me) });
   }
 
   const [others, subs] = await Promise.all([
@@ -121,6 +125,7 @@ export async function GET() {
     if (!prev || (s.status === 'ACTIVE' && prev.status !== 'ACTIVE')) subByOther.set(otherId, s);
   }
 
+  const { counts: unreadCounts, total: totalUnread } = await unreadByOther(me.id);
   const conversations = [];
   for (const e of byUser.values()) {
     const other = userById.get(e.otherId);
@@ -141,10 +146,10 @@ export async function GET() {
       subscribed,
       subscriptionStatus: sub ? sub.status : null,
       subscriptionPriceCents: sub ? sub.priceCents : null,
-      unreadCount: null, // not tracked yet — never invented
+      unreadCount: unreadCounts.get(e.otherId) || 0,
     });
   }
   conversations.sort((a, b) => new Date(b.lastAt || 0) - new Date(a.lastAt || 0));
 
-  return NextResponse.json({ conversations, me: publicUser(me) });
+  return NextResponse.json({ conversations, totalUnread, me: publicUser(me) });
 }
