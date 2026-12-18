@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { ensureParticipant, participantState, endChat, tryMatchAll } from '@/lib/random';
-import { checkContact, flagCheck, DELETED_NOTICE } from '@/lib/filter';
+import { checkContact, flagCheck, crisisCheck, CRISIS_REASON, DELETED_NOTICE } from '@/lib/filter';
 import { createSubscription } from '@/lib/whop';
 
 function shape(st, user, anonToken = null) {
@@ -34,6 +34,7 @@ export async function POST(req) {
   if (anon?.status === 'BANNED') return NextResponse.json({ error: 'This session is banned.', anonToken }, { status: 403 });
   if (user && user.status !== 'ACTIVE') return NextResponse.json({ error: 'Account suspended.' }, { status: 403 });
   const action = body.action;
+  let crisis = false; // sender-only crisis card signal (Batch 1); never in GET/poll shape
 
   if (action === 'start') {
     if (!participant.currentChatId) {
@@ -55,10 +56,14 @@ export async function POST(req) {
     const text = String(body.body || '').trim();
     if (!participant.currentChatId) return NextResponse.json({ error: 'You are not in a chat yet.' }, { status: 409 });
     if (!text) return NextResponse.json({ error: 'Write something first.' }, { status: 400 });
+    crisis = crisisCheck(text);
     const c = checkContact(text);
     if (c.blocked) {
       await db.filterAttempt.create({ data: { userId: user?.id || null, participantId: participant.id, context: 'RANDOM_CHAT', reason: c.reason, excerpt: '' } });
-      return NextResponse.json({ error: DELETED_NOTICE, deleted: true, reason: c.reason }, { status: 422 });
+      // Crisis card still shows to the sender even when the contact filter
+      // deletes the message; record the crisis flag for admin too.
+      if (crisis) await db.filterAttempt.create({ data: { userId: user?.id || null, participantId: participant.id, context: 'RANDOM_CHAT', reason: CRISIS_REASON, excerpt: '' } });
+      return NextResponse.json({ error: DELETED_NOTICE, deleted: true, reason: c.reason, crisis }, { status: 422 });
     }
     const reason = flagCheck(text);
     await db.randomMessage.create({ data: { chatId: participant.currentChatId, senderId: participant.id, body: text.slice(0, 2000), flagged: !!reason, flagReason: reason } });
@@ -104,6 +109,12 @@ export async function POST(req) {
     if (st.partner) {
       await db.randomReport.create({ data: { reporterParticipantId: participant.id, reportedParticipantId: st.partner.id, chatId: st.chat?.id || null, reason: action === 'block' ? 'Blocked from random chat' : 'Reported from random chat' } });
       if (action === 'block') {
+        // Registered pair: also write a permanent Block row so the matcher
+        // never re-matches them after the 24h avoid expires (Batch 1).
+        if (user && st.partner.userId && st.partner.userId !== user.id) {
+          await db.block.upsert({ where: { blockerId_blockedId: { blockerId: user.id, blockedId: st.partner.userId } },
+            create: { blockerId: user.id, blockedId: st.partner.userId }, update: {} }).catch(() => {});
+        }
         await db.participant.update({ where: { id: participant.id }, data: { avoidId: st.partner.id, avoidUntil: new Date(Date.now() + 86400000) } });
         if (participant.currentChatId) await endChat(participant.currentChatId, 'blocked', participant.id);
         await db.participant.update({ where: { id: participant.id }, data: { state: 'WAITING', wantsChat: true, queueSince: new Date() } });
@@ -114,5 +125,5 @@ export async function POST(req) {
   }
   await tryMatchAll();
   const st = await participantState(participant);
-  return NextResponse.json(shape(st, user, anonToken));
+  return NextResponse.json({ ...shape(st, user, anonToken), crisis });
 }
