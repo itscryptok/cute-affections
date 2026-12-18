@@ -208,3 +208,60 @@ subscription by suggestion" or the preferred tier labelled as a suggestion.
   (Batch 2/3/4 pattern; shared paid emus-db, schema cute_affections).
   Existing reports backfill as OPEN (the real backlog); existing posts
   as VISIBLE.
+
+## Account deletion + data export + legal pages (Batch 6, Dec 18 2026)
+- **Export** (`GET /api/account/export`, "Your data" card on own profile):
+  logged-in JSON download (`cuteyea-data-<handle>-<date>.json`) of own
+  profile, posts, diary DMs sent/received, random-chat messages from chats
+  taken part in, subscriptions both directions, tips sent/received,
+  notifications, reports filed (+random), check-ins sent/received, likes,
+  follows/followers, blocks made, filter attempts, auth-token metadata.
+  Partner data is handle/display name + the shared thread only. Never
+  included: password hashes, token values/hashes, Whop ids, admin notes,
+  reports about the exporter. Mock payments are disclosed in the file.
+  Rate-limited (10/h account, 30/h IP).
+- **Deletion** (`POST /api/account/delete {confirmHandle, password}`):
+  immediate and irreversible, no grace period; confirm by typing the exact
+  handle AND re-entering the password. **Admin accounts cannot be deleted
+  from the app (403).** Active subscriptions in both directions are
+  cancelled first via the Whop adapter (mock today; a live Whop failure
+  aborts deletion rather than orphaning billing — wire real cancellation
+  in `cancelSubscription` before payments go live). The User row becomes
+  an anonymized tombstone (status DELETED + `deletedAt`, display "Deleted
+  user", handle `deleted_<hash>`, email replaced, random password hash,
+  sessionVersion bumped): profile/posts/avatar/follows/blocks/
+  notifications/auth tokens/thread-reads/check-in composer rows are
+  deleted; shared diary/random messages, subscription/tip records,
+  reports and filter attempts stay anonymized so partner thread history
+  remains readable read-only as "Deleted user" (conversations + messages
+  list + thread view handle this; sending to a deleted account is 403).
+  Partner notifications naming the account are anonymized; tips snapshots
+  anonymized; live random chat is ended and the participant anonymized
+  (offer-card bodies scrubbed). **Handle choice: the original handle is
+  RESERVED forever** (`ReservedHandle`, signup rejects it generically) so
+  nobody can impersonate the deleted user; **the email is freed** for
+  rejoin. Admin audit entry `ACCOUNT_DELETE` (adminHandle
+  `account-owner`, no original handle/email/name); admin ban/reinstate on
+  a tombstone is 409. Deleted accounts: login fails, tokens dead, profile
+  404, out of CAF directory/feed, cannot be followed/reported/tipped/
+  notified, scheduled check-ins never send.
+- **Legal pages** (static `#/rules|terms|privacy|refund` + Next mirrors):
+  "(prototype draft)" removed. Terms/Privacy now describe built behaviour
+  exactly (admin reads all, filter deletes blocked text + logs attempt
+  without excerpt, crisis 988 card, platonic/not-therapy, CAFs
+  self-registered not screened, avatar immediate + admin review,
+  check-ins default-on with opt-out, mock payments with no real charge/
+  payout and no card storage, cancel-anytime access-to-period-end with
+  undo, export + immediate deletion as above). Retention interim wording
+  is honest: kept while account active; deleted/anonymized on deletion;
+  fixed retention schedule for anonymized records/logs/backups not yet
+  set. Refunds page states the refund policy is being finalized, no real
+  payments yet, and lists what must be decided before real charges.
+  **Not invented:** operator legal name/address, support/privacy email,
+  governing law, refund pro-rating/exceptions/chargebacks — all flagged
+  on-page as to-be-published before real payments, and listed as human
+  decisions in the Batch 6 report. Tip modal copy corrected to mock.
+- Schema applied once via `prisma/apply-batch6-schema.mjs` through a
+  temporary Render start command, then reverted to `npm start`
+  (Batch 2-5 pattern; shared paid emus-db, schema cute_affections).
+  Adds `User.deletedAt` + `ReservedHandle`; no backfill.
