@@ -4,7 +4,7 @@ const db = new PrismaClient();
 const hash = await bcrypt.hash(process.env.SEED_DEMO_PASSWORD || 'change-me-demo', 10);
 const adminHash = await bcrypt.hash(process.env.SEED_ADMIN_PASSWORD || 'change-me-admin', 10);
 async function user(data){ return db.user.upsert({where:{email:data.email},update:{},create:data}); }
-const admin = await user({email:'admin@cuteaffections.local',passwordHash:adminHash,handle:'admin',displayName:'Cute Affections Admin',role:'ADMIN',isAdult:true,bio:'Platform admin. We monitor messages for safety.'});
+const admin = await user({email:'admin@cuteaffections.local',passwordHash:adminHash,handle:'admin',displayName:'Cute Affections Admin',role:'ADMIN',isAdult:true,emailVerifiedAt:new Date(),bio:'Platform admin. We monitor messages for safety.'});
 const cafData=[
  ['maya_warm','Maya','Warm diary friend for faithful hearts. I remember the small details and cheer your small wins.',3000,'America/Chicago','English','warm,encouraging,gentle','Open'],
  ['june_sunny','June','Sunny check-ins and jokes, honest encouragement, zero judgement. Connect without cheating.',null,'America/New_York','English,Spanish','funny,sunny,upbeat','Open'],
@@ -16,11 +16,11 @@ const cafData=[
 const cafs=[];
 for(const [handle,displayName,bio,priceCents,timezone,languages,styleTags,availability] of cafData){
   cafs.push(await db.user.upsert({where:{email:`${handle}@demo.local`},update:{priceCents},create:{email:`${handle}@demo.local`,passwordHash:hash,handle,displayName,bio,priceCents,timezone,languages,styleTags,availability,
-    role:'CAF',isAdult:true,kycStatus:'MOCK_VERIFIED',whopSubaccountId:`mock_sub_${handle}`}}));
+    role:'CAF',isAdult:true,emailVerifiedAt:new Date(),kycStatus:'MOCK_VERIFIED',whopSubaccountId:`mock_sub_${handle}`}}));
 }
 const clients=[];
 for(const [handle,displayName] of [['faithful_heart','Faithful Heart'],['quiet_evenings','Quiet Evenings'],['hopeful_dad','Hopeful Dad']]){
-  clients.push(await user({email:`${handle}@demo.local`,passwordHash:hash,handle,displayName,role:'CLIENT',isAdult:true,
+  clients.push(await user({email:`${handle}@demo.local`,passwordHash:hash,handle,displayName,role:'CLIENT',isAdult:true,emailVerifiedAt:new Date(),
     bio:'Married, staying faithful, here for kind platonic connection.'}));
 }
 const posts=[
