@@ -35,15 +35,17 @@ const stmts = [
 ];
 for (const sql of stmts) await db.$executeRawUnsafe(sql);
 
-const total = await db.user.count();
-const unverifiedBefore = await db.user.count({ where: { emailVerifiedAt: null } });
-const updated = await db.user.updateMany({
-  where: { emailVerifiedAt: null },
-  data: { emailVerifiedAt: new Date() },
-});
-const unverifiedAfter = await db.user.count({ where: { emailVerifiedAt: null } });
-const tokens = await db.authToken.count();
+// Raw SQL for counts/backfill: the deployed Prisma client may predate the
+// new fields (schema.prisma ships in the next commit), so typed queries
+// against emailVerifiedAt/AuthToken would fail validation here.
+const count = async (sql) => Number((await db.$queryRawUnsafe(sql))[0].n);
+const total = await count(`SELECT count(*) AS n FROM "User"`);
+const unverifiedBefore = await count(`SELECT count(*) AS n FROM "User" WHERE "emailVerifiedAt" IS NULL`);
+const backfilled = await db.$executeRawUnsafe(
+  `UPDATE "User" SET "emailVerifiedAt" = CURRENT_TIMESTAMP WHERE "emailVerifiedAt" IS NULL`);
+const unverifiedAfter = await count(`SELECT count(*) AS n FROM "User" WHERE "emailVerifiedAt" IS NULL`);
+const tokens = await count(`SELECT count(*) AS n FROM "AuthToken"`);
 console.log('[batch2-schema] applied:', JSON.stringify({
-  totalUsers: total, unverifiedBefore, backfilled: updated.count, unverifiedAfter, authTokenRows: tokens,
+  totalUsers: total, unverifiedBefore, backfilled, unverifiedAfter, authTokenRows: tokens,
 }));
 await db.$disconnect();
