@@ -1,24 +1,30 @@
-// Contact-info filter: blocks phone numbers (digits, spaced, spelled-out),
-// emails, links and social handles in DMs and posts. Attempts are logged by callers.
+// Contact-info filter (owner order Dec 18 2026): ANY mention of other/social
+// platforms, phone numbers (digits, spaced, spelled-out, mixed), emails,
+// links and social handles is blocked. Blocked text is deleted immediately:
+// never delivered, never stored as a message; callers log reason/context/user
+// only, with NO excerpt/content.
 const WORDS = {zero:0,oh:0,o:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10};
+const PLATFORMS = ['whatsapp','telegram','signal','snapchat','snap','instagram','insta','ig','facebook','fb','messenger','tiktok','discord','kik','wechat','viber','imessage','facetime','zoom','skype','twitter','threads','youtube','twitch','reddit','pinterest','linkedin','cashapp','venmo','zelle','paypal','onlyfans','fansly','patreon','linktree','beacons'];
+const PLATFORM_RE = new RegExp('\\b(' + PLATFORMS.join('|') + ')\\b', 'i');
+// spaced/punctuated spellings of long platform names, e.g. "w h a t s a p p"
+const COMPACT_PLATFORMS = ['whatsapp','telegram','instagram','snapchat','facebook','messenger','tiktok','discord','linktree','onlyfans','cashapp','facetime','imessage'];
+export const DELETED_NOTICE = "Message deleted: contact details and other platforms aren't allowed here.";
 export function checkContact(text) {
   const t = String(text || '');
   const lower = t.toLowerCase();
   if (/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i.test(t)) return {blocked:true, reason:'email address'};
   if (/(https?:\/\/|www\.|\b[a-z0-9-]+\.(com|net|org|io|me|co|app|link|gg)\b)/i.test(t)) return {blocked:true, reason:'link'};
-  if (/\b(whatsapp|telegram|signal|snapchat|instagram|insta|facebook|messenger|tiktok|discord|kik|wechat|viber|imessage|facetime|zoom|skype)\b/i.test(lower) && /\b(me|my|on|at|add|find|message|text|call|dm)\b/i.test(lower))
-    return {blocked:true, reason:'outside-contact handle'};
-  if (/(^|\s)@[a-z0-9_.]{3,}/i.test(t) && /\b(insta|snap|tiktok|telegram|whatsapp|handle|username)\b/i.test(lower))
-    return {blocked:true, reason:'social handle'};
-  // digits, spaced/punctuated digits: 7+ digits in a run
+  if (/\bx\.com\b/i.test(lower)) return {blocked:true, reason:'other platform mention'};
+  if (PLATFORM_RE.test(lower)) return {blocked:true, reason:'other platform mention'};
+  const compact = lower.replace(/[^a-z]/g, '');
+  for (const name of COMPACT_PLATFORMS) if (compact.includes(name)) return {blocked:true, reason:'other platform mention'};
+  if (/(^|\s)@[a-z0-9_.]{3,}/i.test(t)) return {blocked:true, reason:'social handle'};
   const digitRuns = t.match(/\+?[\d][\d\s().-]{5,}\d/g) || [];
   for (const r of digitRuns) { if ((r.match(/\d/g)||[]).length >= 7) return {blocked:true, reason:'phone number (digits)'}; }
-  // spelled-out numbers: 7+ number-words in sequence (allow separators)
   const tokens = lower.replace(/[^a-z\s-]/g,' ').split(/[\s-]+/).filter(Boolean);
   let run = 0, maxRun = 0;
   for (const tok of tokens) { if (tok in WORDS) { run++; maxRun = Math.max(maxRun, run); } else run = 0; }
   if (maxRun >= 7) return {blocked:true, reason:'phone number (spelled out)'};
-  // mixed digit+word sequences e.g. "555 five five five 1234"
   const mixed = lower.match(/(\b\d\b|\b(zero|oh|one|two|three|four|five|six|seven|eight|nine)\b)[\s,-]*/g) || [];
   if (mixed.join(' ').split(/\s+/).filter(Boolean).length >= 10) return {blocked:true, reason:'phone number (mixed)'};
   return {blocked:false};
