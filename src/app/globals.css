@@ -39,6 +39,9 @@ fieldset{border:1px solid #c9bdf2;border-radius:10px;display:grid;gap:8px}
 .chat-head{border-top:6px solid var(--navy)}
 .pulse-dot{width:18px;height:18px;border-radius:50%;background:var(--purple);margin:10px auto;animation:pulse 1.2s infinite}
 @keyframes pulse{0%{transform:scale(1);opacity:1}50%{transform:scale(1.5);opacity:.5}100%{transform:scale(1);opacity:1}}
+.waiting-heart{font-size:72px;line-height:1.15;margin:14px 0 18px;animation:heartpulse 1.8s ease-in-out infinite}
+@keyframes heartpulse{0%,100%{transform:scale(1)}50%{transform:scale(1.14)}}
+@media (prefers-reduced-motion:reduce){.waiting-heart{animation:none}}
 .modal-backdrop{position:fixed;inset:0;background:rgba(11,21,51,.65);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
 .modal{max-width:480px;width:100%;max-height:90vh;overflow-y:auto}
 table{width:100%;border-collapse:collapse;background:var(--lav2)}th,td{border-bottom:1px solid #c9bdf2;padding:8px;text-align:left;vertical-align:top}
