@@ -4,6 +4,8 @@ import { useRouter } from 'next/navigation';
 export const Badge = ({role}) => role==='CAF' ? <span className="badge" title="registered Cute Affection Friend">♥ CAF</span> : role==='ADMIN' ? <span className="badge admin">ADMIN</span> : null;
 import { money } from '@/lib/format';
 export function Avatar({user,size=44}){ const initials=(user.displayName||user.handle).slice(0,2).toUpperCase();
+  if(typeof user.avatarData==='string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(user.avatarData))
+    return <img className="avatar" src={user.avatarData} alt="" width={size} height={size} style={{width:size,height:size,objectFit:'cover',borderRadius:'50%'}}/>;
   return <span className="avatar" style={{width:size,height:size,fontSize:size*0.36}}>{initials}</span>; }
 async function post(url,body){ const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   const d=await r.json().catch(()=>({})); if(!r.ok) throw new Error(d.error||'Something went wrong'); return d; }
