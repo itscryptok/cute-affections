@@ -527,3 +527,19 @@ body[data-route^="/messages/"] .site-footer{display:none}
 .checkin-row{color:#141b3d}
 .sub-check{display:flex;gap:10px;align-items:flex-start;padding:6px 0}
 #checkin-form fieldset label.radio{display:flex;gap:10px;align-items:center;padding:4px 0}
+
+/* ---------- moderation queue (Batch 5) ---------- */
+.mod-filters{display:grid;gap:10px;color:#141b3d}
+.mod-filters label{display:grid;gap:6px;font-weight:650;color:var(--navy)}
+.mod-card{color:#141b3d;display:grid;gap:8px}
+.mod-card[hidden]{display:none}
+.mod-note-label{display:grid;gap:6px;font-weight:650;color:var(--navy);font-size:14px}
+.pill{display:inline-flex;align-items:center;border-radius:999px;padding:2px 10px;
+  font-size:12px;font-weight:750;letter-spacing:.02em;border:1.5px solid var(--lilac);
+  background:var(--lav2);color:var(--navy)}
+.pill-open{background:#fef3c7;border-color:#f59e0b;color:#92400e}
+.pill-resolved{background:#dcfce7;border-color:#22c55e;color:#166534}
+.pill-dismissed{background:#e5e7eb;border-color:#9ca3af;color:#374151}
+.pill-hidden{background:#ffedd5;border-color:#f97316;color:#9a3412}
+.pill-removed{background:#fee2e2;border-color:#ef4444;color:#991b1b}
+.pill-visible{background:#dcfce7;border-color:#22c55e;color:#166534}
