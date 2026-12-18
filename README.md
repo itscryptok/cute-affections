@@ -265,3 +265,59 @@ subscription by suggestion" or the preferred tier labelled as a suggestion.
   temporary Render start command, then reverted to `npm start`
   (Batch 2-5 pattern; shared paid emus-db, schema cute_affections).
   Adds `User.deletedAt` + `ReservedHandle`; no backfill.
+
+## SEO + monitoring (Batch 7, Dec 18 2026)
+- **SEO (static site):** `static/sitemap.xml` + `static/robots.txt` served
+  live; absolute canonical / `og:url` / `og:image` / `twitter:image` /
+  JSON-LD URLs on the current live origin
+  `https://cute-affections.onrender.com/` (until a real domain is
+  connected — human loop; then swap the origin in `static/index.html`,
+  `static/sitemap.xml` and `static/robots.txt` together, and set
+  `NEXT_PUBLIC_SITE_URL` on the API service to match). Meta description is
+  headline-led ("Platonic companionship across the globe: …") and carries
+  the exact current description; OG/Twitter descriptions and every JSON-LD
+  node (Organization + WebSite + WebPage, headline on WebPage) use that
+  exact description. Favicon + apple-touch-icon (192/512), hero logo
+  preloaded. The Next pages on the API origin mirror the same metadata /
+  JSON-LD / sitemap / robots pointing at the public origin.
+  **Limitation:** the app is hash-routed (`#/cafs`, `#/feed`, `#/rules`, …)
+  and crawlers strip URL fragments, so only the landing page is indexable
+  and the sitemap lists exactly one URL. Indexable sub-pages need real
+  paths (prerendered/server-rendered) — that arrives with the domain work,
+  not before.
+- **Health:** `GET /api/health` returns `{ok, service, status, timestamp,
+  uptimeSeconds, startedAt, version, commit, db:{ok, latencyMs},
+  requestId}` — a real DB round-trip (`SELECT 1`, 5s cap); DB down reads
+  `status:"degraded"` + HTTP 503 instead of a fake ok. `commit` comes from
+  Render's `RENDER_GIT_COMMIT` when present. No secrets/counts; safe to
+  poll publicly, `Cache-Control: no-store`.
+- **Structured error logging:** every server error is one JSON line on the
+  console (`ts, level, scope, requestId, method, path, status, name,
+  message, stack`) via `src/lib/monitoring.js`; messages/stacks are
+  scrubbed (connection strings, bearer tokens, `key=value` credentials,
+  long opaque blobs) and paths are stored without query strings
+  (verify/reset tokens travel in URLs). Unhandled route errors are
+  captured by `src/instrumentation.js` (`onRequestError`). Middleware
+  assigns/honours `x-request-id` on every API request and echoes it on the
+  response, so a user report can be matched to the exact log line.
+- **Admin-visible recent errors:** the last 100 errors are kept in an
+  in-memory ring on the API instance, served admin-only at
+  `GET /api/admin/errors` and shown in `#/admin` ("Recent server errors").
+  It resets on restart/deploy/free-tier sleep — empty means "none since
+  this instance booted". Durable history is the Render log stream.
+- **Uptime checks:** the existing daytime warming cron already pings the
+  API (keeps the free instance warm 7 AM–11 PM); point it at
+  `/api/health` if it doesn't already. An external uptime service
+  (alerting when health is non-200 / `db.ok` is false, incl. overnight
+  when warming is off) is optional and needs a human to pick/create the
+  account — none is wired, and none is needed for the app to run.
+- **DB indexes:** 32 indexes added for message/report/participant lookups
+  (thread + unread + flagged + admin-latest), matching-queue/stale-sweep
+  participant scans, chat membership, directory (role/status), moderation
+  and subscription/tip lookups — Postgres does not auto-index FK columns,
+  and these had none. Declared as `@@index` in `prisma/schema.prisma`,
+  applied once via `prisma/apply-batch7-schema.mjs` through a temporary
+  Render start command, then reverted to `npm start` (Batch 2–6 pattern;
+  shared paid emus-db, schema cute_affections). Existing Batch 4/5 indexes
+  (notifications, check-ins, reports status/reported, audit, rate-limit,
+  revoked tokens) were already in place and are unchanged.
