@@ -1331,6 +1331,8 @@
     var seg = path.split('/').filter(Boolean).map(decodeURIComponent);
     document.title = TITLES[path] || (seg[0] === 'u' && seg[1] ? '@' + seg[1] + ' | cuteyea' : 'Cute Affections');
     document.body.setAttribute('data-route', path);
+    if (path !== '/about') lastNonAboutHash = location.hash || '#/';
+    syncBurger();
     var tabFor = (path === '/' || path === '/chat') ? 'chat'
       : path === '/cafs' ? 'cafs'
       : path === '/feed' ? 'feed'
@@ -1366,6 +1368,35 @@
     }
   }
   window.addEventListener('hashchange', route);
+
+  /* ---------- burger toggle: show/hide How it works ---------- */
+  var lastNonAboutHash = '#/';
+  function currentPath() {
+    var raw = location.hash.replace(/^#/, '') || '/';
+    var p = raw.split('?')[0];
+    return p.length > 1 ? p.replace(/\/+$/, '') : p;
+  }
+  function syncBurger() {
+    var btn = document.getElementById('burger-btn');
+    if (!btn) return;
+    var open = currentPath() === '/about';
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    btn.setAttribute('aria-label', open ? 'Hide how it works' : 'Show how it works');
+    var icon = document.getElementById('burger-icon');
+    if (icon) icon.textContent = open ? '✕' : '☰';
+  }
+  (function wireBurger() {
+    var btn = document.getElementById('burger-btn');
+    if (!btn) return;
+    btn.addEventListener('click', function () {
+      if (currentPath() === '/about') {
+        location.hash = lastNonAboutHash || '#/';
+      } else {
+        lastNonAboutHash = location.hash || '#/';
+        location.hash = '#/about';
+      }
+    });
+  })();
 
   /* ---------- boot ---------- */
   renderNav();       // instant, from cached user if any
