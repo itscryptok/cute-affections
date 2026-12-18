@@ -137,6 +137,9 @@ export async function GET() {
       displayName: other.displayName,
       role: other.role,
       partner: publicUser(other),
+      // Batch 6: deleted partner — thread history stays, anonymized.
+      partnerDeleted: other.status === 'DELETED',
+      readOnly: other.status === 'DELETED',
       sources: [...e.sources],
       messageCount: e.messageCount,
       lastBody: e.lastBody,
