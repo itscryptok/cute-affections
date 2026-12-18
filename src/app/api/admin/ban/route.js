@@ -23,6 +23,8 @@ export async function POST(req){
   }
   const target = await db.user.findUnique({where:{handle:String(handle).toLowerCase()}}).catch(()=>null);
   if(!target) return NextResponse.json({error:'User not found.'},{status:404});
+  // Batch 6: a deleted account is final — no reinstate/ban on the tombstone.
+  if(target.status==='DELETED') return NextResponse.json({error:'This account has been deleted and cannot be changed.'},{status:409});
   const data = { status };
   if (status==='BANNED' && target.status!=='BANNED') data.sessionVersion = { increment: 1 };
   const t = await db.user.update({where:{id:target.id},data});
