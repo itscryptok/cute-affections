@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import { cookies, headers } from 'next/headers';
 import { db } from './db';
+import { onboardingChecklist } from './onboarding';
 const SECRET = process.env.SESSION_SECRET || 'dev-secret';
 const sign = (v) => crypto.createHmac('sha256', SECRET).update(v).digest('hex');
 
@@ -62,7 +63,11 @@ export async function currentUser() {
 }
 export const publicUser = (u) => u && ({ id:u.id, handle:u.handle, displayName:u.displayName, bio:u.bio, role:u.role, status:u.status,
   priceCents:u.priceCents, timezone:u.timezone, languages:u.languages, styleTags:u.styleTags, availability:u.availability,
-  capacity:u.capacity, replyWindows:u.replyWindows, kycStatus:u.kycStatus, createdAt:u.createdAt });
-// The signed-in user's own record: publicUser + their own email and
-// email-verification state (never used for other users).
-export const selfUser = (u) => u && ({ ...publicUser(u), email:u.email, emailVerified: !!u.emailVerifiedAt });
+  capacity:u.capacity, replyWindows:u.replyWindows, kycStatus:u.kycStatus, createdAt:u.createdAt,
+  avatarData:u.avatarData || null });
+// The signed-in user's own record: publicUser + their own email,
+// email-verification state, avatar moderation state and onboarding
+// checklist (never used for other users).
+export const selfUser = (u) => u && ({ ...publicUser(u), email:u.email, emailVerified: !!u.emailVerifiedAt,
+  avatarStatus:u.avatarStatus || 'NONE', conductAttestedAt:u.conductAttestedAt || null,
+  onboarding:onboardingChecklist(u) });
