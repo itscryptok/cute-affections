@@ -712,7 +712,7 @@
     if (!me && !attested) {
       root.innerHTML = '<div class="gate-screen"><div style="text-align:center;margin:14px 0">' +
         '<img src="logo.png" alt="cuteyea logo" width="92" height="92" style="border-radius:24px"><p class="brand-wordmark">cuteyea</p>' +
-        '<h1 style="margin-top:14px">Providing platonic companionship across the globe</h1>' +
+        '<h1 style="margin-top:14px">Platonic companionship across the globe</h1>' +
         '<p class="muted">Connect without cheating.</p></div>' +
         '<div class="start-card"><label class="consent"><input type="checkbox" id="chat-adult"><span>I am 18+. Platonic only; admins can read messages for safety.</span></label>' +
         '<p class="error status-line" id="chat-gate-error"></p>' +
