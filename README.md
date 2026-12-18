@@ -56,3 +56,24 @@ a preferred tier, the CAF Subscribe button subscribes at that tier after a
 confirmation showing it; if none, it shows "Ask [CAF] to suggest a
 subscription" instead of inventing a price. Directory: "Free to chat ·
 subscription by suggestion" or the preferred tier labelled as a suggestion.
+
+## Email verification + password reset (Batch 2, Dec 18 2026)
+- Soft gate: new signups are unverified but can use the app immediately; a
+  "verify your email" banner with a Resend button shows until verified.
+  Pre-existing/demo accounts were backfilled as verified.
+- Tokens (`AuthToken` table): 32-byte random, only the SHA-256 hash stored,
+  single-use, verify link 24h / reset link 1h, 60s resend cooldown, issuing
+  a new token invalidates earlier unused ones. Forgot-password always
+  returns the same generic message (no account enumeration). A completed
+  reset bumps `User.sessionVersion`, revoking all existing session tokens
+  (legacy pre-Batch-2 tokens work only while sessionVersion is 0), and marks
+  the email verified.
+- API: `POST /api/auth/verify-email`, `/resend-verification`,
+  `/forgot-password`, `/reset-password`. UI routes: `#/verify?token=…`,
+  `#/forgot-password`, `#/reset-password?token=…`, forgot link on login.
+- Mailer (`src/lib/mailer.js`) is provider-agnostic: set `RESEND_API_KEY`
+  (+ `MAIL_FROM` on a verified sending domain) OR `SMTP_HOST/PORT/USER/PASS`
+  (+ `MAIL_FROM`). With neither configured, emails are not sent and the link
+  is written to the server log only — never returned by the API.
+  HUMAN LOOP: email provider credentials + a verified sending domain
+  (SPF/DKIM DNS) are still needed before real mail goes out.
