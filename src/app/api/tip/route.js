@@ -3,6 +3,7 @@ import { db } from '@/lib/db';
 import { ensureParticipant } from '@/lib/random';
 import { createTip } from '@/lib/whop';
 import { notify } from '@/lib/notify';
+import { clientIp, checkLimits, LIMITS } from '@/lib/rate-limit';
 
 // Mock Whop payment form handler. Captures recipient subaccount so the
 // logged-in recipient is paid normally; platform cut applied. No real
@@ -10,6 +11,12 @@ import { notify } from '@/lib/notify';
 export async function POST(req) {
   const { participant, user, anon, anonToken } = await ensureParticipant();
   if (anon?.status === 'BANNED') return NextResponse.json({ error: 'This session is banned.' }, { status: 403 });
+  const limited = checkLimits([
+    { ...LIMITS.tipActor, key: user ? `user:${user.id}` : `participant:${participant.id}`,
+      message: 'Too many tip attempts — please wait a bit and try again.' },
+    { ...LIMITS.tipIp, key: `ip:${clientIp(req)}` },
+  ]);
+  if (limited) return limited;
   const { handle, amountCents, payerName, cardLast4 } = await req.json().catch(() => ({}));
   const recipient = await db.user.findUnique({ where: { handle: String(handle || '').toLowerCase() } });
   if (!recipient) return NextResponse.json({ error: 'Recipient not found — tips go to a logged-in user.' }, { status: 404 });
