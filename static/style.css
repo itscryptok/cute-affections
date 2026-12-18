@@ -365,3 +365,5 @@ th{color:var(--navy);background:var(--lav2)}
 /* In-chat subscription offer card (CAP suggests, CAF accepts/declines) */
 .offer-card{background:linear-gradient(160deg,#f4f1ff,#e9e4fb);border:2px solid var(--purple);border-radius:20px;padding:16px;margin:10px auto;max-width:92%;color:var(--navy);box-shadow:var(--shadow)}
 .offer-card .row{gap:10px;flex-wrap:wrap}
+
+.home-desc{color:#d9d2f5;font-size:15px;line-height:1.45;margin:6px auto 0;max-width:340px;text-align:center}

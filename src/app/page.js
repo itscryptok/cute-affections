@@ -4,7 +4,7 @@ import { StartChat } from '@/components/random-ui';
 import { money } from '@/lib/format';
 export const dynamic='force-dynamic';
 export const metadata={title:'Cute Affections — Providing platonic companionship across the globe',
- description:'Providing platonic companionship across the globe. Start a kind random conversation without signing up, or subscribe to a Cute Affection Provider (CAP). Connect without cheating.'};
+ description:'Connect with emotional support friends without cheating on your partner.'};
 export default async function Home(){
   const cafs = await db.user.findMany({where:{role:'CAF',status:'ACTIVE'},take:6,orderBy:{createdAt:'asc'}}).catch(()=>[]);
   return <>

@@ -330,7 +330,7 @@
   /* ---------- CAP directory (route #/cafs kept; internal role 'CAF' = provider CAP) ---------- */
   function viewCafs(seq, query) {
     app.innerHTML = '<div class="screen-head"><h1>CAP ♥</h1>' +
-      '<p>CAPs (Cute Affection Providers) are self-registered with the ♥ CAP badge — not screened or vetted. Chat is free — a CAP may suggest a subscription ($10/$20/$30/$40) while you chat. Admins monitor messages and enforce the platonic rules.</p></div>' +
+      '<p>Connect with emotional support friends without cheating on your partner.</p><p>CAPs (Cute Affection Providers) are self-registered with the ♥ CAP badge — not screened or vetted. Chat is free — a CAP may suggest a subscription ($10/$20/$30/$40) while you chat. Admins monitor messages and enforce the platonic rules.</p></div>' +
       '<img class="cover-small" src="cover.jpg" alt="A quiet morning diary and coffee moment">' +
       '<div id="cafs-body">' + wakingCard('Cute Affection Providers') + '</div>';
     reloadView = function () { viewCafs(seq, query); };
@@ -1167,7 +1167,7 @@
 
   /* ---------- policy pages (copy from the src policy pages) ---------- */
   var PAGES = {
-    about: '<div class="screen-head"><h1>How it works</h1><p>Everything, in one place.</p></div>' +
+    about: '<div class="screen-head"><h1>How it works</h1><p>Connect with emotional support friends without cheating on your partner.</p></div>' +
       '<img class="cover-small" src="cover.jpg" alt="A quiet morning diary and coffee moment">' +
       '<div class="card"><h3 style="margin-top:0">Start with a conversation</h3>' +
       '<p>Tap <b>Start chatting</b> — no signup needed. You are paired with a random person for kind, platonic companionship: affectionate words that soothe and comfort, surprise check-ins and jokes, and someone who asks how you are, really.</p>' +

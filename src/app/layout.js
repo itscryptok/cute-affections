@@ -6,16 +6,16 @@ const site = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
 export const metadata = {
   metadataBase: new URL(site),
   title: { default:'Cute Affections — Providing platonic companionship across the globe', template:'%s | Cute Affections' },
-  description:'Connect without cheating. Platonic diary companionship for married and committed people who feel short on affection but want to stay faithful. A real Cute Affection Provider (CAP) whose affectionate words soothe and comfort.',
+  description:'Connect with emotional support friends without cheating on your partner.',
   alternates:{ canonical:'/' },
   icons:{ icon:'/cover.jpg', apple:'/cover.jpg' },
-  openGraph:{ title:'Cute Affections — Connect without cheating', description:'Platonic diary companionship for faithful spouses. Surprise check-ins and jokes, private diary DMs, real people.', images:['/cover.jpg'], type:'website' },
-  twitter:{ card:'summary_large_image', title:'Cute Affections — Connect without cheating', description:'Platonic diary companionship for faithful spouses.', images:['/cover.jpg'] },
+  openGraph:{ title:'Cute Affections — Connect without cheating', description:'Connect with emotional support friends without cheating on your partner.', images:['/cover.jpg'], type:'website' },
+  twitter:{ card:'summary_large_image', title:'Cute Affections — Connect without cheating', description:'Connect with emotional support friends without cheating on your partner.', images:['/cover.jpg'] },
 };
 export default async function RootLayout({children}){
   const u = await currentUser().catch(()=>null);
   const jsonLd = {'@context':'https://schema.org','@type':'WebSite',name:'Cute Affections',url:site,
-    description:'Connect without cheating. Platonic diary companionship for married and committed people.'};
+    description:'Connect with emotional support friends without cheating on your partner.'};
   return <html lang="en"><body>
     <script type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify(jsonLd)}}/>
     <header><nav className="nav">
