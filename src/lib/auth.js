@@ -45,7 +45,7 @@ export async function currentUser() {
     // sessionVersion and ban checks still apply.
     db.revokedToken.findUnique({ where: { tokenHash: revocationHash(cred) } }).catch(() => null),
   ]);
-  if (!u || u.status === 'BANNED') return null;
+  if (!u || u.status === 'BANNED' || u.status === 'DELETED') return null; // Batch 6: deleted tombstones never authenticate
   if (revoked) return null; // logged out / individually revoked
   if ((u.sessionVersion || 0) !== cred.sessionVersion) return null; // revoked (password change/reset/ban)
   return u;
