@@ -86,6 +86,44 @@
     if (mixed.join(' ').split(/\s+/).filter(Boolean).length >= 10) return true;
     return false;
   }
+  /* Crisis card (Batch 1, Dec 18 2026): sender-only, gentle, dismissible.
+     Client patterns mirror src/lib/filter.js crisisCheck for instant display;
+     the server also returns crisis:true on send so the card shows even if
+     the lists ever differ. Message is still delivered; no diagnosis or
+     counselling — just 988 / local emergency. */
+  var CRISIS_PATTERNS = [
+    /\bkill(ing)? myself\b/, /\bend(ing)? my (own )?life\b/,
+    /\btak(e|ing) my own life\b/, /\bsuicid(e|al)\b/,
+    /\b(want|wishing|wish) (to die|i (was|were) dead)\b/,
+    /\bwant(ed)? to die\b/, /\bwanna die\b/,
+    /\bdon'?t want to (live|be alive)\b/, /\bdo not want to (live|be alive)\b/,
+    /\bhurt(ing)? myself\b/, /\bharm(ing)? myself\b/, /\bself[-\s]?harm(ing)?\b/,
+    /\bno reason to live\b/, /\bnothing to live for\b/,
+    /\bbetter off dead\b/, /\bbetter off without me\b/,
+    /\bend(ing)? it all(?![-\w])/, /\bwant to end it\b/,
+    /\bcan'?t go on(?!\s+stage\b)/, /\bcan ?not go on(?!\s+stage\b)/
+  ];
+  function checkCrisisClient(text) {
+    var t = String(text || '').toLowerCase().replace(/[‘’ʼ]/g, "'").replace(/\s+/g, ' ');
+    return CRISIS_PATTERNS.some(function (re) { return re.test(t); });
+  }
+  function showCrisisCard() {
+    if (document.getElementById('crisis-card')) return;
+    var card = document.createElement('div');
+    card.id = 'crisis-card';
+    card.className = 'crisis-card';
+    card.setAttribute('role', 'alertdialog');
+    card.setAttribute('aria-label', 'Support resources');
+    card.innerHTML =
+      '<p class="crisis-text">You matter. If you\'re thinking of harming yourself, please call or text 988 (US) now, or your local emergency number. You\'re not alone.</p>' +
+      '<div class="crisis-actions">' +
+      '<a class="button crisis-call" href="tel:988">Call or text 988</a>' +
+      '<button type="button" class="ghost crisis-dismiss">Dismiss</button></div>';
+    document.body.appendChild(card);
+    card.querySelector('.crisis-dismiss').addEventListener('click', function () { card.remove(); });
+    var call = card.querySelector('.crisis-call');
+    if (call) call.focus({ preventScroll: true });
+  }
   function onCleanup(fn) { cleanups.push(fn); }
   function runCleanups() { cleanups.forEach(function (fn) { try { fn(); } catch (e) {} }); cleanups = []; }
 
@@ -128,6 +166,7 @@
           if (r.ok) return data;
           var err = new Error((data && data.error) || ('Request failed (' + r.status + ')'));
           err.status = r.status;
+          err.data = data;
           // Stale/expired token: drop it and retry once as anonymous, so a
           // dead session never blocks random chat or public pages.
           if (r.status === 401 && token && !retried401 && path.indexOf('/api/auth/') !== 0) {
@@ -428,9 +467,15 @@
         e.preventDefault();
         var text = new FormData(form).get('body');
         var errEl = form.querySelector('[data-form-error]');
+        if (checkCrisisClient(text)) showCrisisCard();
         if (checkContactClient(text)) { form.querySelector('textarea').value = ''; errEl.textContent = DELETED_NOTICE; return; }
-        post('/api/posts', { body: text }).then(function () { viewFeed(seq); })
-          .catch(function (err) { if (err.status === 422) form.querySelector('textarea').value = ''; errEl.textContent = err.message; });
+        post('/api/posts', { body: text }).then(function (data) {
+          if (data && data.crisis) showCrisisCard();
+          viewFeed(seq);
+        }).catch(function (err) {
+          if (err.data && err.data.crisis) showCrisisCard();
+          if (err.status === 422) form.querySelector('textarea').value = ''; errEl.textContent = err.message;
+        });
       });
     }).catch(function (e) {
       if (seq !== routeSeq) return;
@@ -672,11 +717,16 @@
             e.preventDefault();
             var text = new FormData(form).get('body');
             var errEl = form.querySelector('[data-form-error]');
+            if (checkCrisisClient(text)) showCrisisCard();
             if (checkContactClient(text)) { form.querySelector('textarea').value = ''; errEl.textContent = DELETED_NOTICE; return; }
-            post('/api/messages', { handle: other.handle, body: text }).then(function () {
+            post('/api/messages', { handle: other.handle, body: text }).then(function (data) {
+              if (data && data.crisis) showCrisisCard();
               form.querySelector('textarea').value = '';
               lastSig = null; load(false);
-            }).catch(function (err) { if (err.status === 422) form.querySelector('textarea').value = ''; errEl.textContent = err.message; });
+            }).catch(function (err) {
+              if (err.data && err.data.crisis) showCrisisCard();
+              if (err.status === 422) form.querySelector('textarea').value = ''; errEl.textContent = err.message;
+            });
           });
         }
       }).catch(function (e) {
@@ -899,10 +949,16 @@
         var text = ta.value;
         if (!text.trim()) return;
         ta.value = '';
+        if (checkCrisisClient(text)) showCrisisCard();
         if (checkContactClient(text)) { setError(DELETED_NOTICE); return; }
         setError('');
-        post('/api/random', { action: 'message', body: text }).then(applyState)
-          .catch(function (err) { setError(err.message); if (err.status !== 422) ta.value = text; });
+        post('/api/random', { action: 'message', body: text }).then(function (d) {
+          if (d && d.crisis) showCrisisCard();
+          applyState(d);
+        }).catch(function (err) {
+          if (err.data && err.data.crisis) showCrisisCard();
+          setError(err.message); if (err.status !== 422) ta.value = text;
+        });
       });
     }
     function applyState(d) {
