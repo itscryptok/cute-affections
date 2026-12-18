@@ -4,7 +4,7 @@ import { StartChat } from '@/components/random-ui';
 import { money } from '@/lib/format';
 export const dynamic='force-dynamic';
 export const metadata={title:'Cute Affections — Providing platonic companionship across the globe',
- description:'Cuteyea (Cute Affections) lets you connect with emotional support friends without the pressure of cheating on your partner or the stress of its outcome.'};
+ description:'Cuteyea (Cute Affections) lets you connect with random friends without the pressure of cheating on your partner or the stress of its outcome.'};
 export default async function Home(){
   const cafs = await db.user.findMany({where:{role:'CAF',status:'ACTIVE'},take:6,orderBy:{createdAt:'asc'}}).catch(()=>[]);
   return <>
