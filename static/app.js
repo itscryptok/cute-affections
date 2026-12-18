@@ -417,7 +417,7 @@
   function viewAuth(seq, mode) {
     if (me) { location.hash = '#/feed'; return; }
     var signup = mode === 'signup';
-    app.innerHTML = '<div style="text-align:center;margin:10px 0 16px"><img src="logo.png" alt="" width="84" height="84" style="border-radius:22px"></div>' + (signup
+    app.innerHTML = '<div style="text-align:center;margin:10px 0 16px"><img src="logo.png" alt="cuteyea logo" width="84" height="84" style="border-radius:22px"><p class="brand-wordmark">cuteyea</p></div>' + (signup
       ? '<div class="screen-head" style="text-align:center"><h1>Join Cute Affections</h1><p>Choose CAF or CAP. CAFs are Cute Affection Friends who subscribe; CAPs are Cute Affection Providers who self-select and receive the ♥ CAP badge. CAP access is always free. A CAP may optionally pick a preferred suggested amount at signup, or skip and suggest a subscription ($10/$20/$30/$40) later, while chatting. CAPs are not screened or vetted. Admins can read all messages for safety — see <a href="#/rules">Rules</a>.</p></div>'
       : '<div class="screen-head" style="text-align:center"><h1>Welcome back</h1><p>Log in to your CAPs, diary DMs and subscriptions.</p></div>') +
       '<form class="card form" id="auth-form">' +
@@ -711,7 +711,7 @@
     try { attested = sessionStorage.getItem('ca_adult') === '1'; } catch (e) {}
     if (!me && !attested) {
       root.innerHTML = '<div class="gate-screen"><div style="text-align:center;margin:14px 0">' +
-        '<img src="logo.png" alt="" width="92" height="92" style="border-radius:24px">' +
+        '<img src="logo.png" alt="cuteyea logo" width="92" height="92" style="border-radius:24px"><p class="brand-wordmark">cuteyea</p>' +
         '<h1 style="margin-top:14px">Providing platonic companionship across the globe</h1>' +
         '<p class="muted">Connect without cheating.</p></div>' +
         '<div class="start-card"><label class="consent"><input type="checkbox" id="chat-adult"><span>I am 18+. Platonic only; admins can read messages for safety.</span></label>' +
@@ -733,7 +733,7 @@
 
   function startRandomChat(seq, root) {
     var st = null, renderedKey = '', lastMsgSig = '', failures = 0, stopped = false;
-    root.innerHTML = '<div class="waiting-screen"><div class="pulse-rings"><img class="waiting-logo" src="logo.png" alt=""></div>' +
+    root.innerHTML = '<div class="waiting-screen"><div class="pulse-rings"><img class="waiting-logo" src="logo.png" alt="cuteyea logo"></div>' +
       '<h2>Connecting…</h2><p id="chat-connect-status">Finding a new friend for you. If our server was asleep, waking it can take up to a minute.</p>' +
       '<span class="typing-dots" aria-hidden="true"><i></i><i></i><i></i></span></div>';
 
@@ -749,7 +749,7 @@
 
     function renderWaiting() {
       renderedKey = 'waiting'; lastMsgSig = '';
-      root.innerHTML = '<div class="waiting-screen"><div class="pulse-rings"><img class="waiting-logo" src="logo.png" alt=""></div>' +
+      root.innerHTML = '<div class="waiting-screen"><div class="pulse-rings"><img class="waiting-logo" src="logo.png" alt="cuteyea logo"></div>' +
         '<h2>Finding a new friend for you…</h2>' +
         '<p>You are <b id="chat-me-name"></b>. Subscribers meet their CAP first; then random visitors meet available logged-in friends (♥ CAP first).</p>' +
         '<p>Platonic friendship only. Admins can read messages for safety. Contact details are blocked.</p>' +
@@ -1270,20 +1270,20 @@
 
   /* ---------- router ---------- */
   var TITLES = {
-    '/': 'Cute Affections — Providing platonic companionship across the globe',
-    '/chat': 'Random chat | Cute Affections',
-    '/cafs': 'CAP | Cute Affections',
-    '/feed': 'Feed | Cute Affections',
-    '/login': 'Log in | Cute Affections',
-    '/signup': 'Sign up | Cute Affections',
-    '/messages': 'Messages | Cute Affections',
-    '/subscriptions': 'My subscriptions | Cute Affections',
-    '/admin': 'Admin | Cute Affections',
-    '/about': 'How it works | Cute Affections',
-    '/rules': 'Rules | Cute Affections',
-    '/terms': 'Terms | Cute Affections',
-    '/privacy': 'Privacy | Cute Affections',
-    '/refund': 'Refunds | Cute Affections'
+    '/': 'cuteyea — Connect with emotional support friends without cheating on your partner',
+    '/chat': 'Random chat | cuteyea',
+    '/cafs': 'CAP | cuteyea',
+    '/feed': 'Feed | cuteyea',
+    '/login': 'Log in | cuteyea',
+    '/signup': 'Sign up | cuteyea',
+    '/messages': 'Messages | cuteyea',
+    '/subscriptions': 'My subscriptions | cuteyea',
+    '/admin': 'Admin | cuteyea',
+    '/about': 'How it works | cuteyea',
+    '/rules': 'Rules | cuteyea',
+    '/terms': 'Terms | cuteyea',
+    '/privacy': 'Privacy | cuteyea',
+    '/refund': 'Refunds | cuteyea'
   };
   function route() {
     runCleanups();
@@ -1295,7 +1295,7 @@
     var query = new URLSearchParams(qIndex >= 0 ? raw.slice(qIndex + 1) : '');
     if (path.length > 1) path = path.replace(/\/+$/, '');
     var seg = path.split('/').filter(Boolean).map(decodeURIComponent);
-    document.title = TITLES[path] || (seg[0] === 'u' && seg[1] ? '@' + seg[1] + ' | Cute Affections' : 'Cute Affections');
+    document.title = TITLES[path] || (seg[0] === 'u' && seg[1] ? '@' + seg[1] + ' | cuteyea' : 'Cute Affections');
     document.body.setAttribute('data-route', path);
     var tabFor = (path === '/' || path === '/chat') ? 'chat'
       : path === '/cafs' ? 'cafs'

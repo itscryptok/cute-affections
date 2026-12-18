@@ -367,3 +367,12 @@ th{color:var(--navy);background:var(--lav2)}
 .offer-card .row{gap:10px;flex-wrap:wrap}
 
 .home-desc{color:#d9d2f5;font-size:15px;line-height:1.45;margin:6px auto 0;max-width:340px;text-align:center}
+
+.brand-name{font-weight:800;letter-spacing:.01em;text-transform:lowercase}
+.home-brand{color:#fff;font-weight:800;font-size:22px;letter-spacing:.02em;margin:2px 0 0;text-transform:lowercase}
+.brand-wordmark{color:var(--navy);font-weight:800;font-size:20px;margin:6px 0 0;text-transform:lowercase}
+.gate-screen .brand-wordmark{color:#fff}
+.brand-name{color:#fff;display:inline}
+.topbar .brand{flex:none}
+.topbar .brand-mark{height:30px}
+@media(max-width:760px){.brand span.brand-name{display:inline !important}}
