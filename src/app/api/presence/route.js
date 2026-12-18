@@ -2,12 +2,15 @@ import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { currentUser } from '@/lib/auth';
 import { ensureParticipant, tryMatchAll } from '@/lib/random';
+import { badgeCounts } from '@/lib/notify';
+import { processDueCheckins } from '@/lib/checkins';
 
 export async function GET() {
   const u = await currentUser();
   if (!u) return NextResponse.json({ loggedIn: false });
+  await processDueCheckins();
   const p = await db.participant.findUnique({ where: { userId: u.id } });
-  return NextResponse.json({ loggedIn: true, available: !!u.availableForRandom, state: p?.state || 'OFFLINE', currentChatId: p?.currentChatId || null });
+  return NextResponse.json({ loggedIn: true, available: !!u.availableForRandom, state: p?.state || 'OFFLINE', currentChatId: p?.currentChatId || null, ...(await badgeCounts(u.id)) });
 }
 
 export async function POST(req) {
@@ -23,8 +26,9 @@ export async function POST(req) {
       await db.participant.update({ where: { id: participant.id }, data: { lastSeenAt: new Date() } });
     }
     await tryMatchAll();
+    await processDueCheckins(); // heartbeat poll delivers due check-ins (throttled, no cron at $0)
     const p = await db.participant.findUnique({ where: { id: participant.id } });
-    return NextResponse.json({ available: !!u.availableForRandom, state: p.state, currentChatId: p.currentChatId });
+    return NextResponse.json({ available: !!u.availableForRandom, state: p.state, currentChatId: p.currentChatId, ...(await badgeCounts(u.id)) });
   }
   const on = !!available;
   await db.user.update({ where: { id: u.id }, data: { availableForRandom: on } });
