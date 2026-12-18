@@ -462,3 +462,28 @@ body[data-route^="/messages/"] .site-footer{display:none}
 .verify-banner .verify-resend{min-height:40px;padding:8px 16px;background:#fff;color:var(--navy);border:1.5px solid var(--purple)}
 .verify-banner-status{flex-basis:100%;color:var(--purple-dark);font-weight:650}
 .verify-banner-status:empty{display:none}
+
+/* Batch 3: profile editing + onboarding checklist + avatar photos.
+   Cards are white in both themes, so text colors stay explicit dark. */
+.avatar-img{object-fit:cover;border-radius:50%;flex:none;background:var(--lav)}
+.checklist{color:#141b3d}
+.checklist h3{color:var(--navy)}
+.checklist-pct{color:var(--purple-dark);font-size:20px}
+.progress-track{height:12px;border-radius:999px;background:var(--lav);overflow:hidden;margin:10px 0 6px}
+.progress-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,var(--purple),var(--purple-dark));transition:width .4s ease}
+.check-list{list-style:none;margin:10px 0;padding:0;display:grid;gap:10px}
+.check-item{display:flex;gap:10px;align-items:flex-start;color:#141b3d;line-height:1.45}
+.check-item .check-mark{flex:none;width:26px;height:26px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:800;background:var(--lav);color:var(--purple-dark)}
+.check-item.done .check-mark{background:var(--purple);color:#fff}
+.check-item.placeholder{color:var(--muted)}
+.check-detail{display:block;font-size:13px}
+.small-btn{min-height:36px;padding:6px 12px;font-size:13px;margin-left:6px}
+.attest-box{margin-top:8px;background:var(--lav2);border:1px solid var(--line);border-radius:14px;padding:12px;display:grid;gap:10px}
+.attest-box label{display:flex;gap:10px;align-items:flex-start;font-weight:500;line-height:1.5}
+.attest-box input[type="checkbox"]{width:22px;height:22px;flex:none;margin-top:2px}
+.checklist-ready{margin-top:12px;border-top:1px solid var(--line);padding-top:12px}
+.edit-avatar-row{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}
+.edit-avatar-row>div{flex:1;min-width:220px;display:grid;gap:8px}
+.field-note{margin:0;font-size:13px;line-height:1.45}
+#edit-profile-form input[type="file"]{padding:10px;background:#fff}
+#edit-profile-form textarea{resize:vertical}
