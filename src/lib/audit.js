@@ -1,4 +1,4 @@
-// Admin audit log (Batch 5): one row per moderation action so every ban,
+// Admin audit log (Batch 5; Batch 6 adds ACCOUNT_DELETE): one row per moderation action so every ban,
 // avatar decision, report triage and post hide/remove/restore is traceable
 // to the admin who did it, with their note. Writing the log must never
 // break the action itself — failures are logged to the server console only.
