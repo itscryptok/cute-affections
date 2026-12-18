@@ -18,7 +18,11 @@ export async function POST(req){
   if(exists) return NextResponse.json({error:'Email or handle already taken.'},{status:409});
   let user = await db.user.create({data:{email:email.toLowerCase(),handle:handle.toLowerCase(),
     displayName:displayName||handle,passwordHash:await bcrypt.hash(password,10),role:r,isAdult:true,
-    priceCents:(r==='CAF' && [1000,2000,3000,4000].includes(Number(priceCents))) ? Number(priceCents) : null,bio:r==='CAF'?'Registered Cute Affection Friend. Connect without cheating.':'Here for platonic connection and encouragement.'}});
+    priceCents:(r==='CAF' && [1000,2000,3000,4000].includes(Number(priceCents))) ? Number(priceCents) : null,
+    // Batch 3 checklist: choosing a tier at signup completes the price step;
+    // skipping leaves it for the onboarding checklist to confirm (incl. none).
+    priceChoiceMadeAt:(r==='CAF' && [1000,2000,3000,4000].includes(Number(priceCents))) ? new Date() : null,
+    bio:r==='CAF'?'Registered Cute Affection Friend. Connect without cheating.':'Here for platonic connection and encouragement.'}});
   if(r==='CAF'){ const s = await createSubaccount(user);
     user = await db.user.update({where:{id:user.id},data:{whopSubaccountId:s.subaccountId,kycStatus:s.kycStatus}}); }
   // Email verification (Batch 2): soft gate — the account works immediately;
