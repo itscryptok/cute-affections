@@ -114,3 +114,40 @@ subscription by suggestion" or the preferred tier labelled as a suggestion.
   `prisma/apply-batch3-schema.mjs` through a temporary Render start
   command, then reverted to `npm start` (Batch 2 pattern). No backfill:
   existing users start with an incomplete checklist by design.
+
+## Notifications/unread + surprise check-ins (Batch 4, Dec 18 2026)
+- Unread: `ThreadRead.lastReadAt` per (reader, other); unread = diary DMs +
+  registered random-chat messages after it. `GET /api/conversations` and
+  `GET /api/messages` return real `unreadCount`/`totalUnread`; opening a
+  diary thread marks it read. Pre-Batch-4 history was backfilled as read.
+  Badges: Subs tab + topbar envelope = unread messages; Profile tab +
+  topbar bell = unread notifications; Conversations entries show the
+  message count. Counts ride the existing presence heartbeat poll (8s).
+- Notifications (`Notification` table, `#/notifications`, bell in topbar):
+  NEW_DM, NEW_SUBSCRIBER, OFFER_SUGGESTED, OFFER_ACCEPTED, OFFER_DECLINED,
+  TIP_RECEIVED, CHECKIN_RECEIVED. Mark one/all read; tapping navigates to
+  the relevant thread/chat/subs. API: `GET/POST /api/notifications`.
+  **No push and no email yet** — email provider is still a pending human
+  loop (Batch 2); the client polls.
+- Surprise check-ins & jokes (`#/checkins`, CAF composer; entry also in
+  Subs/Profile): pick one of 12 seeded platonic templates
+  (`src/lib/checkin-templates.js`) or write your own (contact filter +
+  crisis check both block the broadcast, 422, logged with no excerpt),
+  audience = all active subscribers (resolved at delivery) or selected,
+  send now or schedule (composer timezone -> stored UTC). Delivery creates
+  a diary DM from the CAF (`Message.kind` CHECKIN|JOKE) + notification.
+  CAF sees sent/scheduled list and can cancel scheduled. Friends opt
+  in/out in Subs/Profile/check-ins — **default ON with a clear opt-out**
+  (chosen so surprises work from day one; opting out stops future ones,
+  including already-scheduled, since opt-in is re-checked at delivery).
+  API: `GET/POST /api/checkins` (+ `{action:'cancel'|'process-due'}`),
+  opt-in via `PATCH /api/profile {checkinsOptIn}`.
+- **Scheduling limitation ($0, no cron service):** due check-ins are
+  processed on API requests/polls (presence heartbeat, notifications,
+  conversations, thread poll, check-ins endpoints), throttled per
+  instance. If nobody is using the app and the free API is asleep, a
+  scheduled check-in delivers on the next request after its time — late,
+  never lost. A real scheduler is the upgrade path off the free tier.
+- Schema applied once via `prisma/apply-batch4-schema.mjs` through a
+  temporary Render start command, then reverted to `npm start`
+  (Batch 2/3 pattern; shared paid emus-db, schema cute_affections).
