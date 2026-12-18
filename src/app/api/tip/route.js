@@ -19,7 +19,7 @@ export async function POST(req) {
   if (limited) return limited;
   const { handle, amountCents, payerName, cardLast4 } = await req.json().catch(() => ({}));
   const recipient = await db.user.findUnique({ where: { handle: String(handle || '').toLowerCase() } });
-  if (!recipient) return NextResponse.json({ error: 'Recipient not found — tips go to a logged-in user.' }, { status: 404 });
+  if (!recipient || recipient.status === 'DELETED') return NextResponse.json({ error: 'Recipient not found — tips go to a logged-in user.' }, { status: 404 });
   if (user && recipient.id === user.id) return NextResponse.json({ error: 'You cannot tip yourself.' }, { status: 400 });
   const amt = Math.round(Number(amountCents));
   if (!amt || amt < 100 || amt > 50000) return NextResponse.json({ error: 'Tip must be between $1 and $500.' }, { status: 400 });
