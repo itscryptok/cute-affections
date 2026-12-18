@@ -4,8 +4,18 @@ import { db } from '@/lib/db';
 import { setSession, makeToken, selfUser } from '@/lib/auth';
 import { createSubaccount } from '@/lib/whop';
 import { issueAuthToken, PURPOSE } from '@/lib/auth-tokens';
+import { clientIp, dbHit, rateLimited, LIMITS } from '@/lib/rate-limit';
 export async function POST(req){
+  // Rate limiting (Batch 5, DB-backed so it survives restarts): generous
+  // per-IP and per-email signup caps — abuse-only, normal signup unaffected.
+  const ip = clientIp(req);
+  const ipRetry = await dbHit(LIMITS.signupIp.bucket, `ip:${ip}`, LIMITS.signupIp.limit, LIMITS.signupIp.windowMs);
+  if (ipRetry) return rateLimited(ipRetry, 'Too many accounts created from this connection — please try again later.');
   const b = await req.json().catch(()=>({}));
+  if (b.email) {
+    const emailRetry = await dbHit(LIMITS.signupEmail.bucket, `email:${String(b.email).toLowerCase()}`, LIMITS.signupEmail.limit, LIMITS.signupEmail.windowMs);
+    if (emailRetry) return rateLimited(emailRetry, 'Too many signup attempts for that email — please try again later.');
+  }
   const {email,password,handle,displayName,role,adult,consent,priceCents} = b; // CAF amount at signup is OPTIONAL (skip = null); CAF access is always free
   if(!email||!password||password.length<8) return NextResponse.json({error:'Email and a password of 8+ characters required.'},{status:400});
   if(!/^[a-z0-9_]{3,20}$/i.test(handle||'')) return NextResponse.json({error:'Handle: 3-20 letters, numbers or underscores.'},{status:400});
