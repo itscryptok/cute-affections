@@ -28,5 +28,5 @@ export async function POST(req){
   const sub = ex
     ? await db.subscription.update({where:{id:ex.id},data:{status:'ACTIVE',priceCents:s.priceCents,platformCutCents:s.platformCutCents,whopSubscriptionId:s.subscriptionId,cancelledAt:null,cancelAtPeriodEnd:false,currentPeriodEnd:new Date(Date.now()+30*864e5)}})
     : await db.subscription.create({data:{clientId:u.id,cafId:caf.id,status:'ACTIVE',priceCents:s.priceCents,platformCutCents:s.platformCutCents,whopSubscriptionId:s.subscriptionId,currentPeriodEnd:new Date(Date.now()+30*864e5)}});
-  return NextResponse.json({status:'ACTIVE',dmUnlocked:true,priceCents:sub.priceCents,platformCutCents:sub.platformCutCents,mock:true,provider:{handle:caf.handle,displayName:caf.displayName}});
+  return NextResponse.json({status:'ACTIVE',dmUnlocked:true,priceCents:sub.priceCents,platformCutCents:sub.platformCutCents,mock:true,caf:{handle:caf.handle,displayName:caf.displayName}});
 }

@@ -3,9 +3,9 @@
    thing talks to the separate API service (window.CA_API_BASE, see config.js;
    override per-load with ?api=http://localhost:3000 for local testing).
    Auth: Authorization: Bearer <localStorage ca_token>.
-   Terminology (Dec 18 2026): providers are CAF (registered Cute Affection Friends),
-   clients are CAF (Cute Affection Friends). Internal DB role values are
-   unchanged: role 'CAF' = provider CAF, role 'CLIENT' = client CAF.
+   Terminology (Dec 18 2026): CAFs are registered Cute Affection Friends,
+   clients are just friends. Internal DB role values are
+   unchanged: role 'CAF' = registered friend, role 'CLIENT' = friend.
    CAF access is always free; amount at signup is optional (skip/decide later). In chat a CAF suggests
    a $10/$20/$30/$40 tier as an offer card; friend accepts/declines.
    Anonymous random chat: x-anon-token <localStorage ca_anon>, persisted from
@@ -327,7 +327,7 @@
     });
   }
 
-  /* ---------- CAF directory (route #/cafs kept; internal role 'CAF' = provider CAF) ---------- */
+  /* ---------- CAF directory (route #/cafs kept; internal role 'CAF' = registered friend) ---------- */
   function viewCafs(seq, query) {
     app.innerHTML = '<div class="screen-head"><h1>CAF ♥</h1>' +
       '<p>Connect with emotional support friends without cheating on your partner.</p><p>CAFs (registered Cute Affection Friends) are self-registered with the ♥ CAF badge — not screened or vetted. Chat is free — a CAF may suggest a subscription ($10/$20/$30/$40) while you chat. Admins monitor messages and enforce the platonic rules.</p></div>' +
@@ -1184,7 +1184,7 @@
       '<a href="#/privacy">Privacy</a><a href="#/refund">Refunds &amp; cancellation</a></nav></div>',
     rules: '<h1>Rules — Connect without cheating</h1><div class="card">' +
       '<p><b>Platonic friendship only.</b> No romance, flirting, dating, sexual content, photos for attraction, meetings, or contact outside Cute Affections.</p>' +
-      '<p><b>Not therapy.</b> CAFs are providers of platonic companionship, not therapists, counsellors or medical professionals. No diagnosis or treatment. In crisis, call/text <b>988</b> (US) or emergency services.</p>' +
+      '<p><b>Not therapy.</b> CAFs are registered friends offering platonic companionship, not therapists, counsellors or medical professionals. No diagnosis or treatment. In crisis, call/text <b>988</b> (US) or emergency services.</p>' +
       '<p><b>Admins can read all messages.</b> Diary DMs are private from other members, but platform admins monitor messages for safety and rule enforcement. Do not share anything you need kept from the platform.</p>' +
       '<p><b>No contact details.</b> Phone numbers (digits or spelled out), emails, social handles and links are blocked in posts and DMs. Attempts are logged; repeat attempts can suspend or ban your account.</p>' +
       '<p><b>Random chat:</b> visitors may chat without an account as a Stranger. The same platonic rules, admin visibility and contact-detail blocking apply. Anonymous sessions can be banned.</p>' +

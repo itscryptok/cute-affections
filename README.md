@@ -42,10 +42,9 @@ username; Next person at bottom. Palette: light purple + deep navy.
 Screenshots: screenshots-v2/ (landing, waiting, chat).
 
 ## Terminology + pricing (Dec 18, 2026)
-Providers are **CAF** (registered Cute Affection Friends); clients are **CAF** (Cute
-Affection Friends). Internal DB role values are unchanged to avoid breaking
-accounts: role `CAF` = provider CAF, role `CLIENT` = client CAF. Route
-`#/cafs` and API `/api/cafs` are kept (response also carries `caps` alias).
+CAFs are **registered Cute Affection Friends**; clients are just **friends**. Internal DB role values are unchanged to avoid breaking
+accounts: role `CAF` = registered friend, role `CLIENT` = friend. Route
+`#/cafs` and API `/api/cafs` are kept.
 CAF access is always free. At signup a CAF may **optionally** pick a
 preferred suggested amount ($10/$20/$30/$40 option buttons) or Skip/decide
 later; it is editable in profile settings. While chatting, a CAF taps
