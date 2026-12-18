@@ -21,12 +21,24 @@ function corsHeaders(origin) {
   };
 }
 
+// Security headers (Batch 5) on every API response. The API serves JSON
+// only, so its CSP can be maximally strict: nothing may load or frame it.
+export const SECURITY_HEADERS = {
+  'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'no-referrer',
+  'Cross-Origin-Resource-Policy': 'cross-origin', // static frontend is another origin by design
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=()',
+};
+
 export function middleware(req) {
   const headers = corsHeaders(req.headers.get('origin'));
   if (req.method === 'OPTIONS') {
-    return new NextResponse(null, { status: 204, headers: headers || {} });
+    return new NextResponse(null, { status: 204, headers: { ...SECURITY_HEADERS, ...(headers || {}) } });
   }
   const res = NextResponse.next();
+  for (const [k, v] of Object.entries(SECURITY_HEADERS)) res.headers.set(k, v);
   if (headers) for (const [k, v] of Object.entries(headers)) res.headers.set(k, v);
   return res;
 }
