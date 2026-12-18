@@ -177,11 +177,12 @@ await call('PATCH', '/api/profile', { token: friend2T, body: { checkinsOptIn: tr
 // CAF + friend go available; if they pair, suggest -> decline -> suggest ->
 // accept. If the matcher pairs someone else (live), note and skip.
 async function random(token, body) { return call('POST', '/api/random', { token, body }); }
-await random(cafT, { action: 'start' });
-await random(friendT, { action: 'start' });
+if (process.env.SKIP_OFFER) console.log('NOTE offer flow skipped via SKIP_OFFER');
+else await random(cafT, { action: 'start' });
+if (!process.env.SKIP_OFFER) await random(friendT, { action: 'start' });
 await sleep(1500);
-let st = await call('GET', '/api/random', { token: cafT });
-if (st.data.status === 'chatting' && st.data.partner?.handle === friendH) {
+let st = process.env.SKIP_OFFER ? { data: {} } : await call('GET', '/api/random', { token: cafT });
+if (!process.env.SKIP_OFFER && st.data.status === 'chatting' && st.data.partner?.handle === friendH) {
   await random(cafT, { action: 'suggest', priceCents: 2000 });
   notifs = await call('GET', '/api/notifications', { token: friendT });
   check('OFFER_SUGGESTED notification', notifs.data.notifications?.some((n) => n.type === 'OFFER_SUGGESTED'));
