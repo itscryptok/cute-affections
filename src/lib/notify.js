@@ -11,6 +11,7 @@
 // messages from `other` after lastReadAt (anonymous Strangers have no
 // username/thread and never count). Opening the diary thread marks read.
 import { db } from './db';
+import { logError } from './monitoring';
 
 export { NOTIFICATION_TYPES } from './notification-types';
 import { NOTIFICATION_TYPES } from './notification-types';
@@ -31,7 +32,7 @@ export async function notify(userId, { type, title, body = '', actorHandle = nul
       },
     });
   } catch (e) {
-    console.error('[notify] failed', type, e?.message || e);
+    logError('notify', e, { detail: `type ${type}` });
     return null;
   }
 }
@@ -45,7 +46,7 @@ export async function markThreadRead(userId, otherId) {
       update: { lastReadAt: new Date() },
     });
   } catch (e) {
-    console.error('[notify] markThreadRead failed', e?.message || e);
+    logError('notify.mark-thread-read', e);
   }
 }
 
@@ -106,7 +107,7 @@ export async function unreadByOther(userId) {
       }
     }
   } catch (e) {
-    console.error('[notify] unreadByOther failed', e?.message || e);
+    logError('notify.unread-by-other', e);
   }
   let total = 0;
   for (const n of counts.values()) total += n;
