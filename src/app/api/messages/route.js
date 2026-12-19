@@ -4,6 +4,7 @@ import { currentUser, publicUser } from '@/lib/auth';
 import { checkContact, flagCheck, crisisCheck, CRISIS_REASON, DELETED_NOTICE } from '@/lib/filter';
 import { notify, markThreadRead, unreadByOther } from '@/lib/notify';
 import { processDueCheckins } from '@/lib/checkins';
+import { isCaf } from '@/lib/payments';
 import { clientIp, checkLimits, LIMITS } from '@/lib/rate-limit';
 async function dmAllowed(a,b){
   const sub = await db.subscription.findFirst({where:{status:'ACTIVE',OR:[{clientId:a,cafId:b},{clientId:b,cafId:a}]}});
@@ -64,8 +65,11 @@ export async function GET(req){
       {senderId:me.id,receiverId:other.id},{senderId:other.id,receiverId:me.id}]},
       orderBy:{createdAt:'asc'},take:200}) : history;
     if (subscribed || readOnly) await markThreadRead(me.id, other.id); // opening the thread marks it read
+    const iSubscribe = sub?.clientId === me.id && subscribed;
     return NextResponse.json({
-      partner: publicUser(other),
+      partner: { ...publicUser(other), isCaf: isCaf(other) },
+      subscribedToPartner: iSubscribe,
+      subscribedToMe: sub?.cafId === me.id && subscribed,
       partnerDeleted,
       readOnly,
       subscribed,
