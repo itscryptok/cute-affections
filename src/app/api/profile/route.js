@@ -3,6 +3,7 @@ import { db } from '@/lib/db';
 import { currentUser, publicUser, selfUser } from '@/lib/auth';
 import { checkContact, DELETED_NOTICE } from '@/lib/filter';
 import { processAvatarDataUrl } from '@/lib/avatar';
+import { createSubaccount } from '@/lib/whop';
 export const dynamic = 'force-dynamic';
 // Mirrors src/app/u/[handle]/page.js.
 export async function GET(req) {
@@ -97,8 +98,17 @@ export async function PATCH(req) {
     }
     data.availability = b.availability;
   }
-  if (has('capacity') || has('priceCents')) {
-    if (me.role !== 'CAF') return NextResponse.json({ error: 'Only CAFs set capacity and a subscription price.' }, { status: 403 });
+  // Dec 19 dual role: a Friend can register as CAF on the same account
+  // (keeps every Friend ability — tip/subscribe other CAFs, diary DMs).
+  const becomingCaf = b.becomeCaf === true && me.role !== 'CAF';
+  if (becomingCaf) {
+    if (me.role === 'ADMIN') return NextResponse.json({ error: 'Admin accounts cannot become CAF.' }, { status: 403 });
+    data.role = 'CAF';
+    const sub = await createSubaccount(me).catch(() => null);
+    if (sub && !me.whopSubaccountId) { data.whopSubaccountId = sub.subaccountId; data.kycStatus = sub.kycStatus; }
+  }
+  if ((has('capacity') || has('priceCents')) && me.role !== 'CAF' && !becomingCaf) {
+    return NextResponse.json({ error: 'Only CAFs set capacity and a subscription price.' }, { status: 403 });
   }
   if (has('capacity')) {
     const cap = Number(b.capacity);
@@ -121,7 +131,7 @@ export async function PATCH(req) {
     }
     data.checkinsOptIn = b.checkinsOptIn; // surprise check-ins/jokes opt-in/out (default ON)
   }
-  if (b.conductAttestation === true && me.role === 'CAF') {
+  if (b.conductAttestation === true && (me.role === 'CAF' || becomingCaf)) {
     data.conductAttestedAt = me.conductAttestedAt || now; // idempotent; first timestamp kept
   }
   if (b.avatarRemove === true) {
