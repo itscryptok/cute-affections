@@ -552,3 +552,20 @@ body[data-route^="/messages/"] .site-footer{display:none}
 .danger-zone .form{display:grid;gap:10px;margin-top:10px}
 button.danger{background:#fff;color:var(--danger);border:1.5px solid #e5a3a3;font-weight:750}
 button.danger:hover{background:#fee2e2}
+
+/* CAF money icons (Dec 19): small icon buttons below username, tooltip on
+   first tap / hover, payment on second tap. */
+.money-icons{display:inline-flex;gap:6px;margin-top:16px;vertical-align:top}
+.money-icon{position:relative;width:36px;height:36px;min-height:36px;padding:0;border-radius:999px;
+  display:inline-flex;align-items:center;justify-content:center;
+  background:linear-gradient(135deg,var(--purple),var(--purple-dark));color:#fff;
+  box-shadow:0 4px 12px rgba(11,21,51,.22)}
+.money-icon.is-subscribed{background:var(--navy)}
+.money-icon .money-tip{position:absolute;left:50%;bottom:calc(100% + 7px);transform:translateX(-50%) translateY(2px);
+  background:var(--navy);color:#fff;font-size:12px;font-weight:700;line-height:1;
+  padding:6px 9px;border-radius:999px;white-space:nowrap;pointer-events:none;
+  opacity:0;visibility:hidden;transition:opacity .15s,transform .15s;z-index:30}
+.money-icon.armed .money-tip,.money-icon:hover .money-tip,.money-icon:focus-visible .money-tip{
+  opacity:1;visibility:visible;transform:translateX(-50%) translateY(0)}
+.money-icon.armed{outline:2px solid var(--navy);outline-offset:2px}
+.chat-partner-name .money-icons{display:flex}
