@@ -310,6 +310,7 @@ model Participant {
   queueSince  DateTime?
   lastSeenAt  DateTime @default(now())
   currentChatId String?
+  priorityBypassUntil DateTime? // Dec 19: user skipped priority waiting -> general matching until then
   avoidId     String?
   avoidUntil  DateTime?
   createdAt   DateTime @default(now())
@@ -360,6 +361,9 @@ model RandomMessage {
 }
 model Tip {
   id                    String @id @default(cuid())
+  idempotencyKey        String? @unique
+  currency              String @default("USD")
+  chatId                String?
   payerParticipantId    String?
   payerUserId           String?
   payerLabel            String
@@ -456,4 +460,53 @@ model ReservedHandle {
   handle    String   @unique
   reason    String   @default("account-deleted")
   createdAt DateTime @default(now())
+}
+
+// Payment recipient ledger (Dec 19 2026): one row per tip/subscription
+// payment, payer + recipient CAF account tracked server-side. Mock until
+// Whop payout/cut human loop; whop refs are placeholders in mock mode.
+model PaymentLedger {
+  id                    String   @id @default(cuid())
+  type                  String   // TIP | SUBSCRIPTION
+  sourceId              String?  // Tip.id or Subscription.id
+  payerUserId           String?
+  payerHandle           String?
+  payerLabel            String   @default("")
+  recipientUserId       String
+  recipientHandle       String
+  recipientSubaccountId String?
+  amountCents           Int
+  currency              String   @default("USD")
+  platformCutCents      Int
+  netCents              Int
+  status                String   @default("PAID") // PAID (mock) | ACTIVE
+  mock                  Boolean  @default(true)
+  whopRef               String?
+  subscriptionId        String?
+  chatId                String?
+  idempotencyKey        String?  @unique
+  createdAt             DateTime @default(now())
+  @@unique([type, sourceId])
+  @@index([recipientUserId, createdAt])
+  @@index([payerUserId, createdAt])
+  @@index([createdAt])
+}
+
+// Tip priority credit (Dec 19 2026): a registered payer's tip earns priority
+// matching to that CAF on next login/chat entry. Consumed only after an
+// actual priority match; offline/busy/skip retains it. Subscription
+// priority is derived from active Subscription rows and ranks above tips.
+model PriorityCredit {
+  id           String    @id @default(cuid())
+  payerUserId  String
+  cafUserId    String
+  cafHandle    String
+  sourceType   String    @default("TIP")
+  sourceId     String?
+  status       String    @default("PENDING") // PENDING | CONSUMED
+  createdAt    DateTime  @default(now())
+  consumedAt   DateTime?
+  consumedChatId String?
+  @@index([payerUserId, status, createdAt])
+  @@index([cafUserId, status])
 }
