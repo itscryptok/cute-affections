@@ -4,6 +4,7 @@ import { ensureParticipant, participantState, endChat, tryMatchAll } from '@/lib
 import { checkContact, flagCheck, crisisCheck, CRISIS_REASON, DELETED_NOTICE } from '@/lib/filter';
 import { createSubscription } from '@/lib/whop';
 import { notify } from '@/lib/notify';
+import { isCaf, recordLedger } from '@/lib/payments';
 import { clientIp, checkLimits, LIMITS } from '@/lib/rate-limit';
 
 function shape(st, user, anonToken = null) {
@@ -15,9 +16,13 @@ function shape(st, user, anonToken = null) {
     partner: st.partner ? {
       id: st.partner.id, displayName: st.partner.displayName, handle: st.partner.handle,
       role: st.partner.role, kind: st.partner.kind,
+      // Dec 19: tip/subscribe icons ONLY for a registered CAF partner.
+      isCaf: isCaf(st.partnerUser),
       priceCents: st.partnerUser?.priceCents ?? null,
       subscribed: !!st.subscribed,
+      subscribedToMe: !!st.subscribedToMe,
     } : null,
+    priority: st.priority || null,
     chatId: st.chat?.id || null,
     messages: st.messages,
   };
@@ -60,13 +65,18 @@ export async function POST(req) {
   if (action === 'start') {
     if (!participant.currentChatId) {
       await db.participant.update({ where: { id: participant.id },
-        data: { state: 'WAITING', wantsChat: true, available: true, queueSince: participant.queueSince || new Date(), lastSeenAt: new Date() } });
+        data: { state: 'WAITING', wantsChat: true, available: true, priorityBypassUntil: null, queueSince: participant.queueSince || new Date(), lastSeenAt: new Date() } });
       if (user) await db.user.update({ where: { id: user.id }, data: { availableForRandom: true } }).catch(() => {});
     }
   } else if (action === 'next') {
     if (participant.currentChatId) await endChat(participant.currentChatId, 'next', participant.id);
     await db.participant.update({ where: { id: participant.id },
-      data: { state: 'WAITING', wantsChat: true, available: true, queueSince: new Date(), lastSeenAt: new Date() } });
+      data: { state: 'WAITING', wantsChat: true, available: true, priorityBypassUntil: new Date(Date.now() + 30 * 60000), queueSince: new Date(), lastSeenAt: new Date() } });
+  } else if (action === 'skip-priority') {
+    // Dec 19: priority CAF offline/busy — release the hold and match
+    // generally. Tip credit is retained (consumed only on a real match).
+    await db.participant.update({ where: { id: participant.id },
+      data: { state: 'WAITING', wantsChat: true, available: true, priorityBypassUntil: new Date(Date.now() + 30 * 60000), queueSince: new Date(), lastSeenAt: new Date() } });
   } else if (action === 'leave') {
     if (participant.currentChatId) await endChat(participant.currentChatId, 'left', participant.id);
     await db.participant.update({ where: { id: participant.id },
@@ -120,16 +130,29 @@ export async function POST(req) {
           body:'Chat stays free — you can suggest again another time.',
           actorHandle: user?.handle || null, link:'#/chat' });
       } else {
-        if (!user) return NextResponse.json({ error: 'Sign up or log in as a CAF to accept this subscription.' }, { status: 401 });
+        if (!user) return NextResponse.json({ error: 'Sign up or log in to accept this subscription.' }, { status: 401 });
         const cafUser = await db.user.findUnique({ where: { id: st0.partner.userId || '' } });
-        if (!cafUser) return NextResponse.json({ error: 'CAF not found.' }, { status: 404 });
+        if (!cafUser || !isCaf(cafUser)) return NextResponse.json({ error: 'Subscriptions go to a registered CAF only.' }, { status: 403 });
+        if (cafUser.id === user.id) return NextResponse.json({ error: 'You cannot subscribe to yourself.' }, { status: 400 });
         const s = await createSubscription({ client: user, caf: cafUser, priceCents: offer.offerPriceCents });
         const ex = await db.subscription.findUnique({ where: { clientId_cafId: { clientId: user.id, cafId: cafUser.id } } });
         const data = { status: 'ACTIVE', priceCents: s.priceCents, platformCutCents: s.platformCutCents,
           whopSubscriptionId: s.subscriptionId, cancelledAt: null, cancelAtPeriodEnd: false,
           currentPeriodEnd: new Date(Date.now() + 30 * 864e5) };
-        if (ex) await db.subscription.update({ where: { id: ex.id }, data });
-        else await db.subscription.create({ data: { clientId: user.id, cafId: cafUser.id, ...data } });
+        const wasActive = ex?.status === 'ACTIVE' && (!ex.currentPeriodEnd || ex.currentPeriodEnd > new Date());
+        const subRow = ex
+          ? await db.subscription.update({ where: { id: ex.id }, data })
+          : await db.subscription.create({ data: { clientId: user.id, cafId: cafUser.id, ...data } });
+        if (!wasActive) {
+          await recordLedger({ type: 'SUBSCRIPTION', sourceId: subRow.id, subscriptionId: subRow.id,
+            payerUserId: user.id, payerHandle: user.handle, payerLabel: user.displayName,
+            recipientUserId: cafUser.id, recipientHandle: cafUser.handle,
+            recipientSubaccountId: cafUser.whopSubaccountId || `mock_sub_${cafUser.handle}`,
+            amountCents: s.priceCents, platformCutCents: s.platformCutCents,
+            netCents: s.priceCents - s.platformCutCents, status: 'ACTIVE',
+            whopRef: s.subscriptionId, chatId: participant.currentChatId,
+            idempotencyKey: `sub:${subRow.id}:${subRow.currentPeriodEnd?.getTime() || ''}` }).catch(() => {});
+        }
         await db.randomMessage.update({ where: { id: offer.id }, data: { offerStatus: 'ACCEPTED' } });
         await notify(cafUser.id, { type:'OFFER_ACCEPTED',
           title:`${user.displayName} accepted your $${offer.offerPriceCents/100}/month suggestion`,
