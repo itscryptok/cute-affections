@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { currentUser, publicUser } from '@/lib/auth';
+import { ledgerRow } from '@/lib/payments';
 export const dynamic = 'force-dynamic';
 // Mirrors src/app/admin/page.js data needs. Admin only; passwordHash is never
 // included. User email/whopSubaccountId are included because the admin page
@@ -11,7 +12,7 @@ export async function GET(req) {
   const statusParam = (new URL(req.url).searchParams.get('status') || 'ALL').toUpperCase();
   const reportWhere = ['OPEN', 'RESOLVED', 'DISMISSED'].includes(statusParam) ? { status: statusParam } : {};
   const [users, dmMsgs, flaggedPosts, attempts, reports, subs, randomMsgs, tips, anons, randomReports,
-    moderatedPosts, flaggedDms, flaggedRandom, auditLog, participants] = await Promise.all([
+    moderatedPosts, flaggedDms, flaggedRandom, auditLog, participants, ledger] = await Promise.all([
     db.user.findMany({ orderBy: { createdAt: 'desc' } }),
     db.message.findMany({ orderBy: { createdAt: 'desc' }, take: 100, include: { sender: true, receiver: true } }),
     db.post.findMany({ where: { flagged: true }, orderBy: { createdAt: 'desc' }, include: { author: true } }),
@@ -29,6 +30,7 @@ export async function GET(req) {
     db.randomMessage.findMany({ where: { flagged: true }, orderBy: { createdAt: 'desc' }, take: 100, include: { sender: true } }),
     db.adminAuditLog.findMany({ orderBy: { createdAt: 'desc' }, take: 100 }),
     db.participant.findMany({ take: 500 }),
+    db.paymentLedger.findMany({ orderBy: { createdAt: 'desc' }, take: 100 }).catch(() => []),
   ]);
   const dm = dmMsgs.map(m => ({
     kind: 'dm', id: m.id, body: m.body, createdAt: m.createdAt,
@@ -130,6 +132,7 @@ export async function GET(req) {
       cancelAtPeriodEnd: s.cancelAtPeriodEnd, currentPeriodEnd: s.currentPeriodEnd,
       createdAt: s.createdAt, client: publicUser(s.client), caf: publicUser(s.caf),
     })),
+    paymentLedger: ledger.map(ledgerRow),
     tips: tips.map(t => ({
       id: t.id, payerLabel: t.payerLabel, recipientHandle: t.recipientHandle,
       recipientSubaccountId: t.recipientSubaccountId, amountCents: t.amountCents,
