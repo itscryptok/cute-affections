@@ -321,3 +321,26 @@ subscription by suggestion" or the preferred tier labelled as a suggestion.
   shared paid emus-db, schema cute_affections). Existing Batch 4/5 indexes
   (notifications, check-ins, reports status/reported, audit, rate-limit,
   revoked tokens) were already in place and are unchanged.
+
+## Dec 19, 2026 — CAF-only icons, dual role, priority, ledger
+- Tip/Subscribe are small icon buttons **below the partner username** in
+  random chat + diary DM, shown **only for a registered CAF** partner
+  (never Stranger/Friend/self). First tap = tooltip ("Tip"/"Subscribe"/
+  "Subscribed"), second tap = payment/manage sheet. Server also rejects
+  tip/subscribe to non-CAF (403) and self-pay (400).
+- **Dual role:** a Friend can register as CAF on the same account
+  (profile → "Become a CAF", optional $10/$20/$30/$40); CAFs keep Friend
+  abilities (tip/subscribe other CAFs, CAF↔CAF matching).
+- **Priority matching:** active subscription = top priority next login;
+  a tip grants a `PriorityCredit` (most recent first) consumed only after
+  an actual priority match. Offline/busy priority CAF = waiting with
+  "Skip priority" (credit retained). Block/report overrides priority.
+- **Recipient ledger:** `PaymentLedger` tracks payer, recipient CAF
+  account/handle, type, amount/currency, cut/net, status, mock flag, Whop
+  ref/subaccount placeholder, subscription/chat ids, idempotency key.
+  CAF sees received, payer sees sent + priority status in Subs; admin
+  audits in `#/admin`. Payments remain **mock** (Whop payout/cut human loop).
+- Schema applied via `prisma/apply-dec19-schema.mjs` (temporary Render
+  start command, reverted to `npm start`); existing tips/subs backfilled
+  into the ledger. Tests: `tests/dec19-e2e.mjs` (local + live ALL PASS),
+  screenshots `screenshots-dec19/`.
