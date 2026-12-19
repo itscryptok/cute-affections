@@ -3,6 +3,7 @@ import { db } from '@/lib/db';
 import { currentUser, publicUser } from '@/lib/auth';
 import { unreadByOther } from '@/lib/notify';
 import { processDueCheckins } from '@/lib/checkins';
+import { prioritySummary } from '@/lib/payments';
 
 export const dynamic = 'force-dynamic';
 
@@ -126,6 +127,10 @@ export async function GET() {
   }
 
   const { counts: unreadCounts, total: totalUnread } = await unreadByOther(me.id);
+  const priority = await prioritySummary(me.id);
+  const priorityByCaf = new Map();
+  for (const c of priority.tipCredits) if (!priorityByCaf.has(c.cafId)) priorityByCaf.set(c.cafId, 'TIP');
+  for (const c of priority.subscriptions) priorityByCaf.set(c.cafId, 'SUBSCRIPTION');
   const conversations = [];
   for (const e of byUser.values()) {
     const other = userById.get(e.otherId);
@@ -150,6 +155,7 @@ export async function GET() {
       subscriptionStatus: sub ? sub.status : null,
       subscriptionPriceCents: sub ? sub.priceCents : null,
       unreadCount: unreadCounts.get(e.otherId) || 0,
+      priority: priorityByCaf.get(e.otherId) || null,
     });
   }
   conversations.sort((a, b) => new Date(b.lastAt || 0) - new Date(a.lastAt || 0));
