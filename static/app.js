@@ -50,6 +50,63 @@
     if (role === 'ADMIN') return ' <span class="badge admin">ADMIN</span>';
     return '';
   }
+
+  /* ---------- CAF money icons (Dec 19 2026) ----------
+     Tip + Subscribe small icons BELOW a partner username, ONLY when the
+     partner is a registered CAF (never Stranger/Friend/self). First tap
+     shows the tooltip naming it; second tap opens payment/manage. */
+  function idemKey() {
+    try { return crypto.randomUUID(); } catch (e) {
+      return 'k' + Date.now() + Math.random().toString(36).slice(2, 12);
+    }
+  }
+  var TIP_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v10M15 9.2c-.6-.8-1.7-1.2-3-1.2-1.7 0-3 .9-3 2.1 0 2.9 6.1 1.6 6.1 4 0 1.2-1.3 2.1-3.1 2.1-1.4 0-2.6-.5-3.2-1.4"/></svg>';
+  var SUB_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M11 20s-7-4.3-9-9c-1.2-2.9.6-6 3.7-6C8 5 9.7 6.4 11 8c1.3-1.6 3-3 5.3-3 3.1 0 4.9 3.1 3.7 6-.5 1.2-1.3 2.4-2.3 3.5"/><path d="M18.5 15v6M15.5 18h6"/></svg>';
+  function cafMoneyIcons(partner, subscribed) {
+    if (!partner || !partner.handle) return '';
+    if (!(partner.isCaf === true || partner.role === 'CAF')) return '';
+    if (me && me.handle === partner.handle) return '';
+    var subLabel = subscribed ? 'Subscribed' : 'Subscribe';
+    return '<span class="money-icons" data-money-icons>' +
+      '<button type="button" class="money-icon" data-money-icon="tip" aria-label="Tip @' + esc(partner.handle) + '" aria-expanded="false">' +
+      TIP_SVG + '<span class="money-tip" role="tooltip">Tip</span></button>' +
+      '<button type="button" class="money-icon' + (subscribed ? ' is-subscribed' : '') + '" data-money-icon="subscribe" aria-label="' + subLabel + ' @' + esc(partner.handle) + '" aria-expanded="false">' +
+      SUB_SVG + '<span class="money-tip" role="tooltip">' + subLabel + '</span></button></span>';
+  }
+  function closeMoneyTooltips(except) {
+    document.querySelectorAll('.money-icon.armed').forEach(function (b) {
+      if (b !== except) { b.classList.remove('armed'); b.setAttribute('aria-expanded', 'false'); }
+    });
+  }
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest('[data-money-icons]')) closeMoneyTooltips(null);
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') closeMoneyTooltips(null);
+  });
+  function wireMoneyIcons(root, partner, opts) {
+    opts = opts || {};
+    if (!root || root.dataset.moneyWired) return;
+    root.dataset.moneyWired = '1';
+    root.addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-money-icon]');
+      if (!btn) return;
+      e.preventDefault(); e.stopPropagation();
+      if (!btn.classList.contains('armed')) {
+        closeMoneyTooltips(btn);
+        btn.classList.add('armed'); btn.setAttribute('aria-expanded', 'true');
+        return; // first tap: tooltip only, no payment
+      }
+      closeMoneyTooltips(null);
+      var kind = btn.getAttribute('data-money-icon');
+      if (kind === 'tip') { openTipModal(partner, opts.chatId || null); return; }
+      if (opts.subscribed) { openManageSubModal(partner, opts.onDone, opts.onError); return; }
+      if (!me) { location.hash = '#/signup'; return; }
+      if (partner.priceCents) openSubscribeModal(partner, opts.onDone, opts.onError);
+      else openAskSubscribeModal(partner, opts.onAsk);
+    });
+  }
+
   function avatar(user, size) {
     size = size || 44;
     var data = user && user.avatarData;
@@ -586,15 +643,15 @@
     if (me) { location.hash = '#/feed'; return; }
     var signup = mode === 'signup';
     app.innerHTML = '<div style="text-align:center;margin:10px 0 16px"><img src="logo.png" alt="cuteyea logo" width="84" height="84" style="border-radius:22px"><p class="brand-wordmark">cuteyea</p></div>' + (signup
-      ? '<div class="screen-head" style="text-align:center"><h1>Join Cute Affections</h1><p>Choose friend or CAF. Friends subscribe; CAFs are registered Cute Affection Friends who self-select and receive the ♥ CAF badge. CAF access is always free. A CAF may optionally pick a preferred suggested amount at signup, or skip and suggest a subscription ($10/$20/$30/$40) later, while chatting. CAFs are not screened or vetted. Admins can read all messages for safety — see <a href="#/rules">Rules</a>.</p></div>'
+      ? '<div class="screen-head" style="text-align:center"><h1>Join Cute Affections</h1><p>You can be both: a CAF who receives tips and subscriptions, and a Friend inspired by another CAF you tip or subscribe to. CAFs are registered Cute Affection Friends who self-select and receive the ♥ CAF badge. CAF access is always free. A CAF may optionally pick a preferred suggested amount at signup, or skip and suggest a subscription ($10/$20/$30/$40) later, while chatting. CAFs are not screened or vetted. Admins can read all messages for safety — see <a href="#/rules">Rules</a>.</p></div>'
       : '<div class="screen-head" style="text-align:center"><h1>Welcome back</h1><p>Log in to your CAFs, diary DMs and subscriptions.</p></div>') +
       '<form class="card form" id="auth-form">' +
       (signup
         ? '<label>Display name<input name="displayName" required placeholder="Your name or nickname"></label>' +
           '<label>Handle<input name="handle" required placeholder="nickname123"></label>' +
           '<fieldset><legend>I am joining as</legend>' +
-          '<label class="radio"><input type="radio" name="role" value="CLIENT" checked> Friend — I want to subscribe to a CAF</label>' +
-          '<label class="radio"><input type="radio" name="role" value="CAF"> CAF — I am a registered Cute Affection Friend ♥ (free access, badge on my profile; I suggest subscriptions in chat)</label><fieldset><legend>Preferred suggested subscription (optional, CAFs only)</legend><div class="price-options"><label class="price-option"><input type="radio" name="priceCents" value="1000"><span>$10<small>/month</small></span></label><label class="price-option"><input type="radio" name="priceCents" value="2000"><span>$20<small>/month</small></span></label><label class="price-option"><input type="radio" name="priceCents" value="3000"><span>$30<small>/month</small></span></label><label class="price-option"><input type="radio" name="priceCents" value="4000"><span>$40<small>/month</small></span></label><label class="price-option"><input type="radio" name="priceCents" value="" checked><span>Skip<small>decide later</small></span></label></div><p class="muted">Optional — signup completes either way. This only sets the amount you prefer to suggest; you can change it later or suggest a different amount in chat.</p></fieldset></fieldset>'
+          '<label class="radio"><input type="radio" name="role" value="CLIENT" checked> Friend — I want to tip/subscribe to a CAF (I can also become a CAF later, same account)</label>' +
+          '<label class="radio"><input type="radio" name="role" value="CAF"> CAF — registered Cute Affection Friend ♥ (free access, badge, receive tips/subscriptions; I can also tip/subscribe to other CAFs)</label><fieldset><legend>Preferred suggested subscription (optional, CAFs only)</legend><div class="price-options"><label class="price-option"><input type="radio" name="priceCents" value="1000"><span>$10<small>/month</small></span></label><label class="price-option"><input type="radio" name="priceCents" value="2000"><span>$20<small>/month</small></span></label><label class="price-option"><input type="radio" name="priceCents" value="3000"><span>$30<small>/month</small></span></label><label class="price-option"><input type="radio" name="priceCents" value="4000"><span>$40<small>/month</small></span></label><label class="price-option"><input type="radio" name="priceCents" value="" checked><span>Skip<small>decide later</small></span></label></div><p class="muted">Optional — signup completes either way. This only sets the amount you prefer to suggest; you can change it later or suggest a different amount in chat.</p></fieldset></fieldset>'
         : '') +
       '<label>Email<input name="email" type="email" required autocomplete="email"></label>' +
       '<label>Password<input name="password" type="password" required minlength="8" autocomplete="' + (signup ? 'new-password' : 'current-password') + '"></label>' +
@@ -786,6 +843,21 @@
       (isCaf ? ' (Whop KYC comes later and does not count yet)' : '') + '</p>' +
       '<ul class="check-list">' + items + '</ul>' + footer + '</section>';
   }
+
+  function becomeCafCard(u) {
+    if (!u || u.role === 'CAF' || u.role === 'ADMIN') return '';
+    return '<section class="card" id="become-caf"><h3 style="margin-top:0">Become a CAF — same account</h3>' +
+      '<p class="muted">Register as a Cute Affection Friend to receive tips and subscriptions and wear the ♥ CAF badge. ' +
+      'You stay a Friend too: you can still tip and subscribe to other CAFs who inspire you. CAF access is always free; ' +
+      'a preferred suggested amount ($10/$20/$30/$40) is optional — or suggest in chat later. CAFs are self-registered, not screened or vetted.</p>' +
+      '<div class="price-options">' +
+      [1000, 2000, 3000, 4000].map(function (t) {
+        return '<label class="price-option"><input type="radio" name="becomePrice" value="' + t + '"><span>' + money(t) + '<small>/month</small></span></label>';
+      }).join('') +
+      '<label class="price-option"><input type="radio" name="becomePrice" value="" checked><span>Skip<small>decide later</small></span></label></div>' +
+      '<p class="error status-line" data-become-error></p>' +
+      '<button type="button" id="become-caf-btn">Register me as CAF ♥</button></section>';
+  }
   function editProfileForm(u, self) {
     var isCaf = u.role === 'CAF';
     var avatarStatus = (self && self.avatarStatus) || 'NONE';
@@ -897,6 +969,22 @@
     });
   }
   function wireProfileSelf(seq, handle) {
+    var becomeBtn = document.getElementById('become-caf-btn');
+    if (becomeBtn) becomeBtn.addEventListener('click', function () {
+      var picked = document.querySelector('input[name=becomePrice]:checked');
+      var errEl = document.querySelector('[data-become-error]');
+      becomeBtn.disabled = true; becomeBtn.textContent = 'Registering…';
+      api('/api/profile', { method: 'PATCH', timeout: 75000, body: {
+        becomeCaf: true,
+        priceCents: picked && picked.value ? Number(picked.value) : null
+      } }).then(function (d) {
+        if (d && d.user) setMe(d.user);
+        viewProfile(seq, handle);
+      }).catch(function (err) {
+        becomeBtn.disabled = false; becomeBtn.textContent = 'Register me as CAF ♥';
+        if (errEl) errEl.textContent = err.message;
+      });
+    });
     var attestBtn = document.getElementById('attest-btn');
     if (attestBtn) attestBtn.addEventListener('click', function () {
       var check = document.getElementById('attest-check');
@@ -1108,6 +1196,11 @@
           'Subscribe ' + money(u.priceCents) + '/month — suggested by ' + esc(u.displayName) + '</button>' +
           '<p class="error status-line" data-sub-error></p></div>';
       }
+      if (u.role === 'CAF' && !isSelf) {
+        subBox += '<div style="margin-top:10px"><button class="ghost" data-action="tip-open" data-handle="' + esc(u.handle) +
+          '" data-name="' + esc(u.displayName) + '">Tip @' + esc(u.handle) + '</button>' +
+          '<span class="muted"> Tips and subscriptions go only to registered CAFs and earn priority matching next login.</span></div>';
+      }
       document.getElementById('profile-body').innerHTML =
         '<div class="card"><div class="row">' + avatar(u, 72) + '<div>' +
         '<h1 style="font-size:30px;margin:0">' + esc(u.displayName) + badge(u.role) + '</h1>' +
@@ -1137,13 +1230,18 @@
             '<span aria-hidden="true">›</span></a>' +
             optInCard(!self || self.checkinsOptIn !== false)
           : '') +
-        (isSelf ? checklistCard(self) + editProfileForm(u, self) : '') +
+        (isSelf ? becomeCafCard(u) + checklistCard(self) + editProfileForm(u, self) : '') +
         '<h2>Posts</h2>' +
         (posts.length ? posts.map(function (p) { return postCard(Object.assign({ author: u }, p), false); }).join('')
           : '<p class="muted">No posts yet.</p>');
       if (isSelf) { wireProfileSelf(seq, handle); wireOptInToggles(document.getElementById('profile-body')); renderBadges(); }
     }).catch(function (e) {
       if (seq !== routeSeq) return;
+      if (u.role === 'CAF' && !isSelf) {
+        subBox += '<div style="margin-top:10px"><button class="ghost" data-action="tip-open" data-handle="' + esc(u.handle) +
+          '" data-name="' + esc(u.displayName) + '">Tip @' + esc(u.handle) + '</button>' +
+          '<span class="muted"> Tips and subscriptions go only to registered CAFs and earn priority matching next login.</span></div>';
+      }
       document.getElementById('profile-body').innerHTML = e.status === 404
         ? '<div class="card"><h1>Not found</h1><p>No one here by that handle. <a href="#/cafs">Browse CAFs</a></p></div>'
         : errorCard(e.message);
@@ -1231,7 +1329,8 @@
         el.innerHTML =
           '<div class="thread-head"><div class="chat-partner-top">' + avatar(other, 46) +
           '<div class="chat-partner-name"><b>' + esc(other.displayName) + badge(other.role) + '</b>' +
-          '<span class="muted">@' + esc(other.handle) + (other.replyWindows ? ' · replies ' + esc(other.replyWindows) : '') + '</span></div>' +
+          '<span class="muted">@' + esc(other.handle) + (other.replyWindows ? ' · replies ' + esc(other.replyWindows) : '') + '</span>' +
+          cafMoneyIcons(other, data.subscribedToPartner === true) + '</div>' +
           '<a class="button ghost-link" href="#/messages">All</a></div>' +
           '<p class="chat-safety">Diary DM — admins can read this thread for safety. Phone numbers, emails, handles and links are blocked.</p></div>' +
           (readOnly
@@ -1245,6 +1344,11 @@
               '<form class="composer" id="dm-form"><p class="error status-line" data-form-error></p>' +
               '<div class="composer-row"><textarea name="body" rows="1" placeholder="Write your diary entry…" aria-label="Diary message"></textarea>' +
               '<button class="send-btn" aria-label="Send diary entry">➤</button></div></form>');
+        wireMoneyIcons(el.querySelector('[data-money-icons]'), other, {
+          subscribed: data.subscribedToPartner === true,
+          onDone: function () { lastSig = null; load(false); },
+          onError: function () {}
+        });
         var dmList = document.getElementById('dm-list');
         if (dmList) dmList.scrollTop = dmList.scrollHeight;
         var form = document.getElementById('dm-form');
@@ -1336,7 +1440,9 @@
           '<span class="conv-preview">' + esc(preview) + '</span>' +
           '<span class="conv-status ' + (subscribed ? 'is-sub' : '') + '">' +
           (partnerDeleted ? 'Deleted user — tap to view thread history'
-            : subscribed ? 'Subscribed — tap to open diary DM' : 'Not subscribed — tap for profile, Subscribe &amp; Tip') +
+            : subscribed ? 'Subscribed — priority matching next login · tap to open diary DM'
+            : c.priority === 'TIP' ? 'Tip priority pending — matched to this CAF first next login'
+            : 'Not subscribed — tap for profile, Subscribe &amp; Tip') +
           '</span></span></a>';
       }).join('') + '</div>';
     }).catch(function (e) {
@@ -1361,6 +1467,22 @@
       var subscribers = asArray(data, ['subscribers']);
       var tipsReceived = asArray(data, ['tipsReceived']);
       var html = optInCard(data.checkinsOptIn !== false);
+      var priority = data.priority || { subscriptions: [], tipCredits: [] };
+      var ledgerSent = asArray(data, ['ledgerSent']);
+      var ledgerReceived = asArray(data, ['ledgerReceived']);
+      html += '<h2>Priority matching</h2>';
+      if (priority.subscriptions.length || priority.tipCredits.length) {
+        html += priority.subscriptions.map(function (x) {
+          return '<div class="card"><b>Priority: subscribed CAF</b> — @' + esc(x.handle) +
+            '<span class="muted"> Matched to them first next time you log on, when they are available.</span></div>';
+        }).join('');
+        html += priority.tipCredits.map(function (x) {
+          return '<div class="card"><b>Tip priority pending</b> — @' + esc(x.handle) +
+            '<span class="muted"> Matched to them first next login; the credit is used only after that match happens.</span></div>';
+        }).join('');
+      } else {
+        html += '<p class="muted">Tip or subscribe to a CAF and you will be matched to them first next time you log on.</p>';
+      }
       if (me && me.role === 'CAF') {
         html += '<a class="card conv-entry" href="#/checkins"><b>☀ Surprise check-ins &amp; jokes</b>' +
           '<span class="muted">Compose for your ' + subscribers.length + ' active subscriber' +
@@ -1399,6 +1521,21 @@
               '<p class="error status-line" data-sub-error></p>'
             : '') + '</div>';
       }).join('');
+      if (ledgerReceived.length) {
+        html += '<h2>Payments you received (recipient ledger)</h2>' + ledgerReceived.map(function (l) {
+          return '<div class="card">' + esc(l.type === 'TIP' ? 'Tip' : 'Subscription') + ' ' + money(l.amountCents) +
+            ' from ' + (l.payerHandle ? '@' + esc(l.payerHandle) : esc(l.payerLabel || 'a friend')) +
+            ' → you @' + esc(l.recipientHandle) + ' · you receive ' + money(l.netCents) +
+            ' · ' + esc(l.status) + (l.mock ? ' · mock' : '') + ' · ' + esc(fmtDate(l.createdAt)) + '</div>';
+        }).join('');
+      }
+      if (ledgerSent.length) {
+        html += '<h2>Payments you sent</h2>' + ledgerSent.map(function (l) {
+          return '<div class="card">' + esc(l.type === 'TIP' ? 'Tip' : 'Subscription') + ' ' + money(l.amountCents) +
+            ' to @' + esc(l.recipientHandle) + ' · they receive ' + money(l.netCents) +
+            ' · ' + esc(l.status) + (l.mock ? ' · mock' : '') + ' · ' + esc(fmtDate(l.createdAt)) + '</div>';
+        }).join('');
+      }
       html += '<h2>Tips you sent</h2>';
       html += tips.length
         ? tips.map(function (t) {
@@ -1753,29 +1890,28 @@
       else if (text) setNotice(text, true);
     }
 
-    function renderWaiting() {
-      renderedKey = 'waiting'; lastMsgSig = '';
+    function renderWaiting(priority) {
+      renderedKey = 'waiting:' + (priority ? priority.type : ''); lastMsgSig = '';
       root.innerHTML = '<div class="waiting-screen">' +
         '<h2>Connecting...</h2>' +
-        '<p>Finding a friend to connect you to</p>' +
+        '<p>' + (priority
+          ? 'Looking for your priority CAF first — subscribers and tippers are matched to their CAF before general matching.'
+          : 'Finding a friend to connect you to') + '</p>' +
         '<div class="waiting-heart" aria-hidden="true">💜</div>' +
         '<p>Platonic friendship only. Admins can read messages for safety. Contact details are blocked.</p>' +
         '<span class="typing-dots" aria-hidden="true"><i></i><i></i><i></i></span>' +
         '<p class="error status-line" id="chat-error"></p><p class="ok" id="chat-notice"></p>' +
+        (priority ? '<button data-chat-action="skip-priority" style="min-width:220px">Skip priority — match me generally</button>' +
+          '<p class="muted">Your tip priority is kept if you skip; it is used only when you are actually matched to that CAF.</p>' : '') +
         '<button class="ghost" data-chat-action="leave" style="min-width:180px">Stop waiting</button></div>';
     }
-    function partnerActions(p) {
-      var iAmCap = me && me.role === 'CAF';
-      if (iAmCap) {
+    function partnerActions(p, myRole) {
+      // Suggest is the CAF's own action; tip/subscribe icons for the
+      // partner live below their username (cafMoneyIcons).
+      if ((myRole === 'CAF' || (me && me.role === 'CAF')) && p.handle && !(me && me.handle === p.handle) && !p.subscribedToMe) {
         return '<button class="tip-btn" data-chat-action="suggest">Suggest subscription</button>';
       }
-      if (!p.handle) return '';
-      return '<button class="tip-btn" data-chat-action="tip">Tip my time</button>' +
-        (p.subscribed
-          ? '<a class="button ghost-link" href="#/subscriptions">Subscribed ✓ Manage</a>'
-          : p.priceCents
-            ? '<button class="ghost" data-chat-action="subscribe">Subscribe ' + money(p.priceCents) + '/mo</button>'
-            : '<button class="ghost" data-chat-action="ask-suggest">Ask ' + esc(p.displayName) + ' to suggest a subscription</button>');
+      return '';
     }
     function renderChat(p) {
       renderedKey = 'chat:' + (st.chatId || '') + ':' + (p.handle || p.displayName);
@@ -1783,8 +1919,9 @@
       root.innerHTML =
         '<div class="chat-partner"><div class="chat-partner-top">' + avatar(p, 46) +
         '<div class="chat-partner-name"><b>' + esc(p.displayName) + badge(p.role) + '</b>' +
-        '<span class="muted">' + (p.handle ? '@' + esc(p.handle) : 'Random visitor') + ' · you are <span id="chat-me-name"></span></span></div>' +
-        '<div class="chat-partner-actions" id="chat-partner-actions">' + partnerActions(p) + '</div></div>' +
+        '<span class="muted">' + (p.handle ? '@' + esc(p.handle) : 'Random visitor') + ' · you are <span id="chat-me-name"></span></span>' +
+        cafMoneyIcons(p, p.subscribed) + '</div>' +
+        '<div class="chat-partner-actions" id="chat-partner-actions">' + partnerActions(p, st && st.me && st.me.role) + '</div></div>' +
         '<p class="chat-safety">Platonic friendship only — no romance, dating or therapy. Admins can read this chat; contact details are blocked. In crisis call/text 988 (US).</p>' +
         '<div class="chat-tools">' +
         '<button class="ghost" data-chat-action="report">Report</button>' +
@@ -1799,6 +1936,20 @@
         '<div class="chat-bottom-actions">' +
         '<button type="button" class="next-btn" data-chat-action="next">Next person →</button>' +
         '<button type="button" class="ghost leave-btn" data-chat-action="leave">Leave</button></div></form>';
+      wireMoneyIcons(root.querySelector('[data-money-icons]'), p, {
+        subscribed: p.subscribed, chatId: st && st.chatId,
+        onDone: function (d) {
+          setNotice(d && d.cancelled ? 'Subscription will end at period end — undo anytime in Subscriptions.'
+            : 'Subscribed to @' + p.handle + ' — priority matching to this CAF next time you log on. Manage or cancel anytime in Subscriptions.');
+          poll();
+        },
+        onError: setError,
+        onAsk: function () {
+          post('/api/random', { action: 'message', body: 'Hi! Please suggest a subscription amount for me — $10, $20, $30 or $40/month?' })
+            .then(function (d) { setNotice('Asked — they can suggest an amount right here in chat.'); if (d && d.status) applyState(d); })
+            .catch(function (err) { setError(err.message); });
+        }
+      });
       document.getElementById('chat-form').addEventListener('submit', function (e) {
         e.preventDefault();
         var ta = e.target.querySelector('textarea');
@@ -1821,12 +1972,16 @@
       if (seq !== routeSeq || stopped || !d || !d.status) return;
       st = d; failures = 0;
       if (d.status === 'waiting' || d.status === 'idle') {
-        if (renderedKey !== 'waiting') renderWaiting();
+        var wkey = 'waiting:' + (d.priority ? d.priority.type : '');
+        if (renderedKey !== wkey) renderWaiting(d.priority);
       } else if (d.status === 'chatting' && d.partner) {
         var key = 'chat:' + (d.chatId || '') + ':' + (d.partner.handle || d.partner.displayName);
         if (key !== renderedKey) renderChat(d.partner);
         var actions = document.getElementById('chat-partner-actions');
-        if (actions) actions.innerHTML = partnerActions(d.partner);
+        if (actions) {
+          var aHtml = partnerActions(d.partner, d.me && d.me.role);
+          if (actions.innerHTML !== aHtml) actions.innerHTML = aHtml;
+        }
         var msgs = d.messages || [];
         var sig = msgs.length + ':' + (msgs.length ? msgs[msgs.length - 1].id : '');
         if (sig !== lastMsgSig) {
@@ -1885,6 +2040,8 @@
           .then(function () { location.hash = '#/'; });
       } else if (action === 'next') {
         setNotice(''); act('next');
+      } else if (action === 'skip-priority') {
+        setNotice(''); act('skip-priority');
       } else if (action === 'report') {
         act('report').then(function () { setNotice('Reported. Admins will review this chat.'); });
       } else if (action === 'block') {
@@ -1896,27 +2053,15 @@
             if (d && d.status) applyState(d);
           }).catch(function (err) { setError(err.message); });
         });
-      } else if (action === 'ask-suggest') {
-        post('/api/random', { action: 'message', body: 'Hi! Please suggest a subscription amount for me — $10, $20, $30 or $40/month?' })
-          .then(function (d) { setNotice('Asked — they can suggest an amount right here in chat.'); if (d && d.status) applyState(d); })
-          .catch(function (err) { setError(err.message); });
       } else if (action === 'accept-offer' || action === 'decline-offer') {
         var offerId = btn.getAttribute('data-offer');
         post('/api/random', { action: action, offerId: offerId }).then(function (d) {
           setNotice(action === 'accept-offer' ? 'Subscribed ✓ Diary DM unlocked — manage or cancel anytime in Subscriptions.' : 'No problem — chat stays free.');
           if (d && d.status) applyState(d);
         }).catch(function (err) {
-          if (err.status === 401) { setError('Sign up or log in as a CAF to accept.'); }
+          if (err.status === 401) { setError('Sign up or log in to accept.'); }
           else setError(err.message);
         });
-      } else if (action === 'tip' && st.partner && st.partner.handle) {
-        openTipModal(st.partner);
-      } else if (action === 'subscribe' && st.partner && st.partner.handle) {
-        if (!st.loggedIn && !me) { location.hash = '#/signup'; return; }
-        openSubscribeModal(st.partner, function (d) {
-          setNotice('Subscribed to ' + st.partner.displayName + ' — ' + money(d.priceCents) + '/month, suggested by ' + st.partner.displayName + '. When you come online, you will be paired with them first. Manage or cancel anytime in Subscriptions — cancelling keeps access until the end of the paid period.');
-          poll();
-        }, setError);
       }
     });
 
@@ -1972,13 +2117,14 @@
   function closeSubscribeModal() { if (subBackdrop) { subBackdrop.remove(); subBackdrop = null; } }
   function openSubscribeModal(partner, onDone, onError) {
     closeSubscribeModal();
+    var subKey = idemKey();
     var name = partner.displayName || partner.handle;
     subBackdrop = document.createElement('div');
     subBackdrop.className = 'modal-backdrop';
     subBackdrop.innerHTML = '<div class="modal card" role="dialog" aria-modal="true" aria-label="Confirm subscription">' +
-      '<h3 style="margin-top:0">Subscribe to ' + esc(name) + '</h3><div data-sub-body>' +
+       '<h3 style="margin-top:0">Subscribe to ' + esc(name) + ' <span class="muted">@' + esc(partner.handle) + '</span></h3><div data-sub-body>' +
       '<p style="font-size:22px"><b>' + money(partner.priceCents) + '/month</b></p>' +
-      '<p class="muted">Suggested by ' + esc(name) + ' (CAF). Unlocks their private diary DM and priority pairing when you come online. Cancel anytime — access continues to the end of the paid period. Mock checkout — no real card is charged yet.</p>' +
+      '<p class="muted">Suggested by ' + esc(name) + ' (CAF). Recipient: <b>@' + esc(partner.handle) + '</b> (registered CAF). Unlocks their private diary DM and <b>priority matching to this CAF next time you log on</b>. Cancel anytime — access continues to the end of the paid period. Mock checkout — no real card is charged yet.</p>' +
       '<p class="error status-line" data-sub-modal-error></p>' +
       '<div class="row"><button data-sub-confirm>Confirm — subscribe ' + money(partner.priceCents) + '/month</button>' +
       '<button type="button" class="ghost" data-sub-cancel>Not now</button></div></div></div>';
@@ -1989,7 +2135,7 @@
       var btn = subBackdrop.querySelector('[data-sub-confirm]');
       var errEl = subBackdrop.querySelector('[data-sub-modal-error]');
       btn.disabled = true; btn.textContent = 'Subscribing…'; errEl.textContent = '';
-      post('/api/subscribe', { handle: partner.handle, action: 'subscribe' }).then(function (d) {
+      post('/api/subscribe', { handle: partner.handle, action: 'subscribe', idempotencyKey: subKey }).then(function (d) {
         closeSubscribeModal();
         if (onDone) onDone(d);
       }).catch(function (err) {
@@ -2000,16 +2146,66 @@
     });
   }
 
+
+  /* Manage subscription sheet (second tap on Subscribed icon): cancel at
+     period end / undo — existing paths preserved. */
+  function openManageSubModal(partner, onDone, onError) {
+    closeSubscribeModal();
+    subBackdrop = document.createElement('div');
+    subBackdrop.className = 'modal-backdrop';
+    subBackdrop.innerHTML = '<div class="modal card" role="dialog" aria-modal="true" aria-label="Manage subscription">' +
+      '<h3 style="margin-top:0">Subscribed to @' + esc(partner.handle) + '</h3>' +
+      '<p class="muted">Your subscription gives you priority matching to this CAF when you log on, plus the diary DM. ' +
+      'Cancelling keeps access and priority until the end of the paid period, and can be undone.</p>' +
+      '<p class="error status-line" data-sub-modal-error></p>' +
+      '<div class="row"><a class="button" href="#/subscriptions">Manage in Subscriptions</a>' +
+      '<button type="button" class="ghost danger" data-manage-cancel>Cancel at period end</button>' +
+      '<button type="button" class="ghost" data-sub-cancel>Close</button></div></div>';
+    document.body.appendChild(subBackdrop);
+    subBackdrop.addEventListener('click', function (e) {
+      if (e.target === subBackdrop || e.target.closest('[data-sub-cancel]')) { closeSubscribeModal(); return; }
+      if (!e.target.closest('[data-manage-cancel]')) return;
+      post('/api/subscribe', { handle: partner.handle, action: 'cancel' }).then(function (d) {
+        closeSubscribeModal();
+        if (onDone) onDone(Object.assign({ cancelled: true }, d));
+      }).catch(function (err) {
+        subBackdrop.querySelector('[data-sub-modal-error]').textContent = err.message;
+        if (onError) onError(err.message);
+      });
+    });
+  }
+  /* Subscribe sheet when CAF has no suggested amount yet. */
+  function openAskSubscribeModal(partner, onAsk) {
+    closeSubscribeModal();
+    subBackdrop = document.createElement('div');
+    subBackdrop.className = 'modal-backdrop';
+    subBackdrop.innerHTML = '<div class="modal card" role="dialog" aria-modal="true" aria-label="Subscribe">' +
+      '<h3 style="margin-top:0">Subscribe to @' + esc(partner.handle) + '</h3>' +
+      '<p class="muted">This CAF has not suggested a subscription amount yet ($10/$20/$30/$40). ' +
+      'Ask them to suggest one in chat — accepting gives you priority matching to them next time you log on. ' +
+      'Mock checkout: no real card is charged yet.</p>' +
+      '<div class="row">' + (onAsk ? '<button data-ask-send>Ask @' + esc(partner.handle) + ' to suggest</button>' : '<a class="button" href="#/chat">Chat free — ask them to suggest</a>') +
+      '<button type="button" class="ghost" data-sub-cancel>Not now</button></div></div>';
+    document.body.appendChild(subBackdrop);
+    subBackdrop.addEventListener('click', function (e) {
+      if (e.target === subBackdrop || e.target.closest('[data-sub-cancel]')) { closeSubscribeModal(); return; }
+      if (e.target.closest('[data-ask-send]')) { closeSubscribeModal(); if (onAsk) onAsk(); }
+    });
+  }
+
   /* ---------- tip modal ---------- */
   var tipBackdrop = null;
   function closeTipModal() { if (tipBackdrop) { tipBackdrop.remove(); tipBackdrop = null; } }
-  function openTipModal(partner) {
+  function openTipModal(partner, chatId) {
     closeTipModal();
+    var tipKey = idemKey();
     var amount = 500;
     tipBackdrop = document.createElement('div');
     tipBackdrop.className = 'modal-backdrop';
     tipBackdrop.innerHTML = '<div class="modal card" role="dialog" aria-modal="true" aria-label="Tip my time">' +
-      '<h3 style="margin-top:0">Tip my time — @' + esc(partner.handle) + '</h3><div data-tip-body>' +
+       '<h3 style="margin-top:0">Tip @' + esc(partner.handle) + '</h3><div data-tip-body>' +
+      '<p class="muted">Recipient: <b>@' + esc(partner.handle) + '</b> (registered CAF). ' +
+      (me ? 'This tip gives you <b>priority matching to this CAF next time you log on</b>.' : 'Sign up or log in so this tip earns you priority matching to this CAF next time.') + '</p>' +
       '<form class="form" data-tip-form><div class="row tip-amounts">' +
       [300, 500, 1000, 2000].map(function (a) {
         return '<button type="button" class="' + (a === amount ? '' : 'ghost') + '" data-tip-amount="' + a + '" aria-pressed="' + (a === amount) + '">' + money(a) + '</button>';
@@ -2049,13 +2245,14 @@
       var errEl = form.querySelector('[data-tip-error]');
       errEl.textContent = ''; payBtn.disabled = true;
       post('/api/tip', {
-        handle: partner.handle, amountCents: amount,
+        handle: partner.handle, amountCents: amount, chatId: chatId || null,
+        idempotencyKey: tipKey,
         payerName: f.get('payerName'), cardLast4: f.get('cardLast4')
       }).then(function (d) {
         tipBackdrop.querySelector('[data-tip-body]').innerHTML =
           '<p class="ok">Tip recorded (mock checkout — no real charge or payout). ' + money(d.amountCents) + ' to @' + esc(d.recipientHandle) +
           '; platform cut ' + money(d.platformCutCents) +
-          ', they receive ' + money(d.netCents) + '.</p><button data-tip-cancel>Done</button>';
+          ', they receive ' + money(d.netCents) + '.' + (d.priority ? ' Priority matching to @' + esc(d.recipientHandle) + ' is saved for your next login.' : '') + '</p><button data-tip-cancel>Done</button>';
       }).catch(function (err) { payBtn.disabled = false; errEl.textContent = err.message; });
     });
   }
@@ -2169,6 +2366,7 @@
         var subs = asArray(data, ['subs', 'subscriptions']);
         var randomMsgs = asArray(data, ['randomMsgs', 'randomMessages']);
         var tips = asArray(data, ['tips']);
+        var ledger = asArray(data, ['paymentLedger']);
         var anons = asArray(data, ['anons', 'anonSessions']);
         var randomReports = asArray(data, ['randomReports']);
         var avatarQueue = asArray(data, ['avatarQueue']);
@@ -2256,6 +2454,12 @@
             (m.flagged ? '<div class="error">' + esc(m.flagReason || '') + '</div>' : '') + '</td></tr>';
         }));
 
+        html += '<h2>Payment recipient ledger</h2>' + table(['When', 'Type', 'Payer → Recipient CAF', 'Amount / cut / net', 'Status'], ledger.map(function (l) {
+          return '<tr><td>' + esc(fmtDate(l.createdAt)) + '</td><td>' + esc(l.type) + '</td><td>' +
+            esc(l.payerHandle ? '@' + l.payerHandle : (l.payerLabel || 'anonymous')) + ' → @' + esc(l.recipientHandle) +
+            '</td><td>' + money(l.amountCents) + ' / ' + money(l.platformCutCents) + ' / ' + money(l.netCents) +
+            '</td><td>' + esc(l.status) + (l.mock ? ' · mock' : '') + '</td></tr>';
+        }));
         html += '<h2>Tips</h2>' + table(['When', 'Payer → Recipient', 'Amount / cut / net', 'Subaccount'], tips.map(function (t) {
           return '<tr><td>' + esc(fmtDate(t.createdAt)) + '</td><td>' + esc(t.payerLabel || '') + ' → @' + esc(t.recipientHandle) +
             '</td><td>' + money(t.amountCents) + ' / ' + money(t.platformCutCents) + ' / ' + money(t.netCents) +
@@ -2357,8 +2561,8 @@
       '<div class="card"><p style="margin:0">Every life needs a few people who simply know what to say — the ones whose words settle your mind and remind you that you are seen. cuteyea exists to bring that kind of companionship to life partners who have grown emotionally distant, yet still long for warmth, laughter and a spark in their days. Here, that connection stays purely platonic — a friendship that refreshes your spirit without ever crossing the line, so you can feel alive again while remaining fully committed to the partner you chose. You have only one life to live, and you deserve to live it happily.</p></div>' +
       '<div class="card"><h3 style="margin-top:0">Start with a conversation</h3>' +
       '<p>Tap <b>Start chatting</b> — no signup needed. You are paired with a random person for kind, platonic companionship: affectionate words that soothe and comfort, surprise check-ins and jokes, and someone who asks how you are, really.</p>' +
-      '<p><b>Pairing order:</b> subscribers are paired with their CAF first when they come online; random visitors meet an available logged-in friend next (♥ CAF badge first); two random visitors may be paired; if everyone is busy, you wait briefly while we find a new friend. Tap <b>Next person</b> anytime.</p>' +
-      '<p><b>Tip &amp; subscribe:</b> beside a logged-in username in chat, <b>Tip my time</b> sends them a tip and <b>Subscribe</b> unlocks their private diary DM plus priority pairing. <b>CAF access is always free</b> — picking a preferred amount at signup is optional — while chatting, a CAF may <b>suggest</b> a subscription ($10/$20/$30/$40) and the friend accepts or declines the offer card in chat. Cancel anytime — access continues to the end of the paid period and cancelling can be undone.</p></div>' +
+      '<p><b>Pairing order:</b> when you log on, you are matched first to a CAF you subscribe to; a tip earns priority matching to that CAF on your next login (used only when that match actually happens, most recent tip first). If your priority CAF is offline or busy, you can skip to general matching and keep your tip priority. Then random visitors meet an available logged-in friend (♥ CAF badge first); two random visitors may be paired. Blocked pairs never match. Tap <b>Next person</b> anytime.</p>' +
+      '<p><b>Tip &amp; subscribe:</b> only a <b>registered CAF</b> shows the small tip and subscribe icons below their username in chat — never a Stranger or ordinary Friend, and never yourself. <b>First tap</b> shows the tooltip naming the icon; <b>second tap</b> opens payment to that CAF. Subscribing unlocks their private diary DM plus priority matching; tipping earns priority matching next login. You can be <b>both</b>: a CAF receiving tips/subscriptions and a Friend inspired by another CAF you tip or subscribe to — a Friend can register as CAF on the same account from their profile. <b>CAF access is always free</b> — picking a preferred amount at signup is optional — while chatting, a CAF may <b>suggest</b> a subscription ($10/$20/$30/$40) and the friend accepts or declines the offer card in chat. Cancel anytime — access continues to the end of the paid period and cancelling can be undone.</p></div>' +
       '<div class="card"><h3 style="margin-top:0">The boundaries</h3>' +
       '<p>Platonic friendship only — no romance, flirting, dating, sexual content, meetings, or therapy. For married &amp; committed people who intend to stay faithful. Connect without cheating.</p>' +
       '<p>Admins can read all messages for safety. Phone numbers (digits or spelled out), emails, handles and links are blocked. CAFs are self-registered and are <b>not screened or vetted</b>.</p>' +
@@ -2476,6 +2680,8 @@
       }).catch(function (err) {
         if (err.status === 401) location.hash = '#/login';
       });
+    } else if (action === 'tip-open') {
+      openTipModal({ handle: handle, displayName: btn.getAttribute('data-name') });
     } else if (action === 'subscribe-open') {
       openSubscribeModal({ handle: handle, displayName: btn.getAttribute('data-name'), priceCents: Number(btn.getAttribute('data-price')) },
         function () { if (reloadView) reloadView(); });
