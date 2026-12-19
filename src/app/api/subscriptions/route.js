@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { currentUser, publicUser } from '@/lib/auth';
+import { ledgerRow, prioritySummary } from '@/lib/payments';
 export const dynamic = 'force-dynamic';
 // Mirrors src/app/subscriptions/page.js: my subscriptions + tips I sent.
 export async function GET() {
@@ -18,7 +19,17 @@ export async function GET() {
     db.tip.findMany({ where: { recipientUserId: me.id },
       orderBy: { createdAt: 'desc' }, take: 20 }).catch(() => []),
   ]) : [[], []];
+  const [ledgerSent, ledgerReceived, priority] = await Promise.all([
+    db.paymentLedger.findMany({ where: { payerUserId: me.id }, orderBy: { createdAt: 'desc' }, take: 50 }).catch(() => []),
+    me.role === 'CAF'
+      ? db.paymentLedger.findMany({ where: { recipientUserId: me.id }, orderBy: { createdAt: 'desc' }, take: 50 }).catch(() => [])
+      : Promise.resolve([]),
+    prioritySummary(me.id),
+  ]);
   return NextResponse.json({
+    ledgerSent: ledgerSent.map(ledgerRow),
+    ledgerReceived: ledgerReceived.map(ledgerRow),
+    priority,
     subscriptions: subs.map(s => ({
       id: s.id, status: s.status, priceCents: s.priceCents,
       platformCutCents: s.platformCutCents,
@@ -37,7 +48,7 @@ export async function GET() {
     })),
     tipsReceived: tipsReceived.map(t => ({
       id: t.id, amountCents: t.amountCents, platformCutCents: t.platformCutCents,
-      netCents: t.netCents, payerLabel: t.payerLabel,
+      netCents: t.netCents, payerLabel: t.payerLabel, payerUserId: t.payerUserId,
       status: t.status, createdAt: t.createdAt,
     })),
     checkinsOptIn: me.checkinsOptIn !== false,
