@@ -88,32 +88,45 @@ async function activeSubs() {
   const now = Date.now();
   return subs.filter(s => !s.currentPeriodEnd || s.currentPeriodEnd.getTime() > now);
 }
-function pairScore(a, b, subs) {
+async function pendingCredits() {
+  // Most recent tip first (Dec 19 owner order).
+  return db.priorityCredit.findMany({ where: { status: 'PENDING' }, orderBy: { createdAt: 'desc' } }).catch(() => []);
+}
+// Priority relation between two waiting participants:
+// 0 = active subscription, 1 = pending tip credit, null = none.
+// credit = the credit row that would be consumed on a tip-priority match.
+function priorityOf(a, b, subs, credits) {
+  if (!a.userId || !b.userId || a.userId === b.userId) return null;
+  const sub = subs.some(s => (s.clientId === a.userId && s.cafId === b.userId) ||
+                             (s.clientId === b.userId && s.cafId === a.userId));
+  if (sub) return { rank: 0, credit: null };
+  const credit = credits.find(c => (c.payerUserId === a.userId && c.cafUserId === b.userId) ||
+                                   (c.payerUserId === b.userId && c.cafUserId === a.userId));
+  if (credit) return { rank: 1, credit };
+  return null;
+}
+function pairScore(a, b, subs, credits) {
   // lower = higher priority; null = not allowed
-  const sub = (x, y) => x.userId && y.userId && subs.some(s => s.clientId === x.userId && s.cafId === y.userId);
-  if (sub(a, b) || sub(b, a)) return 0;                       // 1 subscriber <-> subscribed
-  if (a.kind === 'ANON' && b.kind === 'USER') return b.role === 'CAF' ? 1 : 2; // 2 random -> logged-in (CAF first)
-  if (b.kind === 'ANON' && a.kind === 'USER') return a.role === 'CAF' ? 1 : 2;
-  if (a.kind === 'ANON' && b.kind === 'ANON') return 3;       // 3 random <-> random
-  // logged CAF (registered friend) <-> logged friend (client) may chat free;
-  // CAF can suggest a subscription tier inside the chat.
-  if (a.kind === 'USER' && b.kind === 'USER' && ((a.role === 'CAF') !== (b.role === 'CAF'))) return 2;
+  const pr = priorityOf(a, b, subs, credits);
+  if (pr) return pr.rank; // 0 subscription, 1 tip credit — above all general
+  if (a.kind === 'ANON' && b.kind === 'USER') return b.role === 'CAF' ? 2 : 3;
+  if (b.kind === 'ANON' && a.kind === 'USER') return a.role === 'CAF' ? 2 : 3;
+  if (a.kind === 'ANON' && b.kind === 'ANON') return 4;
+  // Logged-in pairs: at least one CAF (dual role Dec 19 — a CAF is also a
+  // Friend who may chat with, tip and subscribe to another CAF).
+  if (a.kind === 'USER' && b.kind === 'USER' && (a.role === 'CAF' || b.role === 'CAF')) return 3;
   return null;
 }
 
 export async function tryMatchAll() {
   await expireStale();
   const subs = await activeSubs();
+  const credits = await pendingCredits();
   for (let iter = 0; iter < 20; iter++) {
     const waiting = await db.participant.findMany({
       where: { state: 'WAITING', wantsChat: true, lastSeenAt: { gt: new Date(Date.now() - FRESH_MS) } },
       orderBy: { queueSince: 'asc' } });
     if (waiting.length < 2) return;
-    // Block enforcement (Batch 1, Dec 18 2026): a registered pair with a
-    // Block row in EITHER direction is never matched in random chat — this
-    // covers in-chat blocks and DM/profile blocks alike, and outlives the
-    // 24h avoid window. Anonymous participants have no userId, so they are
-    // covered by the 24h avoid only.
     const waitingUserIds = waiting.map(w => w.userId).filter(Boolean);
     const blocks = waitingUserIds.length > 1
       ? await db.block.findMany({ where: { blockerId: { in: waitingUserIds }, blockedId: { in: waitingUserIds } } })
@@ -121,42 +134,100 @@ export async function tryMatchAll() {
     const blockedPair = (a, b) => !!(a.userId && b.userId &&
       blocks.some(bl => (bl.blockerId === a.userId && bl.blockedId === b.userId) ||
                         (bl.blockerId === b.userId && bl.blockedId === a.userId)));
+    // Priority targets per waiting user (subscription CAFs, then tip CAFs).
+    // A user with a priority target is HELD for that CAF (offline/busy =
+    // waiting with a Skip option) unless they bypassed, or every target is
+    // blocked/avoided — block/report always overrides priority.
+    const targetsOf = (w) => {
+      if (!w.userId) return [];
+      const t = [];
+      for (const s of subs) if (s.clientId === w.userId) t.push(s.cafId);
+      for (const c of credits) if (c.payerUserId === w.userId && !t.includes(c.cafUserId)) t.push(c.cafUserId);
+      return t;
+    };
+    const byUserId = new Map(waiting.filter(w => w.userId).map(w => [w.userId, w]));
+    const heldForPriority = (w) => {
+      const targets = targetsOf(w);
+      if (!targets.length) return false;
+      if (w.priorityBypassUntil && w.priorityBypassUntil > new Date()) return false;
+      // Held unless every target is present-but-blocked/avoided.
+      return targets.some(tid => {
+        const t = byUserId.get(tid);
+        if (!t) return true; // offline/busy: hold, Skip releases
+        if (blockedPair(w, t)) return false;
+        if (w.avoidId === t.id && w.avoidUntil && w.avoidUntil > new Date()) return false;
+        if (t.avoidId === w.id && t.avoidUntil && t.avoidUntil > new Date()) return false;
+        return true;
+      });
+    };
     let best = null;
     for (let i = 0; i < waiting.length; i++) for (let j = i + 1; j < waiting.length; j++) {
       const a = waiting[i], b = waiting[j];
       if (blockedPair(a, b)) continue;
       if (a.avoidId === b.id && a.avoidUntil && a.avoidUntil > new Date()) continue;
       if (b.avoidId === a.id && b.avoidUntil && b.avoidUntil > new Date()) continue;
-      const score = pairScore(a, b, subs);
+      const score = pairScore(a, b, subs, credits);
       if (score === null) continue;
-      // random-random only if no logged-in user is waiting available
-      if (score === 3 && waiting.some(w => w.kind === 'USER')) continue;
-      const cand = { a, b, score, wait: (a.queueSince?.getTime() || 0) + (b.queueSince?.getTime() || 0) };
-      if (!best || cand.score < best.score || (cand.score === best.score && cand.wait < best.wait)) best = cand;
+      const pr = priorityOf(a, b, subs, credits);
+      if (!pr && (heldForPriority(a) || heldForPriority(b))) continue;
+      // Priority target blocked/avoided: released payer gets a small
+      // general-matching boost so block override does not strand them.
+      const released = (w) => targetsOf(w).length > 0 && !heldForPriority(w) &&
+        !(w.priorityBypassUntil && w.priorityBypassUntil > new Date());
+      const effScore = score - (!pr && (released(a) || released(b)) ? 0.5 : 0);
+      if (score === 4 && waiting.some(w => w.kind === 'USER' && !heldForPriority(w))) continue;
+      const cand = { a, b, score: effScore, credit: pr?.credit || null,
+        creditAt: pr?.credit ? pr.credit.createdAt.getTime() : 0,
+        wait: (a.queueSince?.getTime() || 0) + (b.queueSince?.getTime() || 0) };
+      if (!best || cand.score < best.score ||
+          (cand.score === best.score && cand.creditAt > best.creditAt) ||
+          (cand.score === best.score && cand.creditAt === best.creditAt && cand.wait < best.wait)) best = cand;
     }
     if (!best) return;
     const chat = await db.chatSession.create({ data: { members: { create: [{ participantId: best.a.id }, { participantId: best.b.id }] } } });
     await db.participant.updateMany({ where: { id: { in: [best.a.id, best.b.id] } },
       data: { state: 'CHATTING', currentChatId: chat.id, queueSince: null } });
+    // Consume the tip credit ONLY now that the priority match actually
+    // happened (atomic: only a still-PENDING row can be consumed).
+    if (best.credit) {
+      await db.priorityCredit.updateMany({
+        where: { id: best.credit.id, status: 'PENDING' },
+        data: { status: 'CONSUMED', consumedAt: new Date(), consumedChatId: chat.id },
+      }).catch(() => {});
+      const ix = credits.findIndex(c => c.id === best.credit.id);
+      if (ix >= 0) credits.splice(ix, 1);
+    }
   }
 }
 
 export async function participantState(p) {
   await tryMatchAll();
   const me = await db.participant.findUnique({ where: { id: p.id } });
-  if (!me.currentChatId) return { me, status: me.state === 'WAITING' ? 'waiting' : 'idle', chat: null, partner: null, messages: [] };
+  if (!me.currentChatId) {
+    let priority = null;
+    if (me.userId && me.state === 'WAITING' && !(me.priorityBypassUntil && me.priorityBypassUntil > new Date())) {
+      const [subs, credits] = await Promise.all([activeSubs(), pendingCredits()]);
+      const sub = subs.find(s => s.clientId === me.userId);
+      const credit = credits.find(c => c.payerUserId === me.userId);
+      if (sub) priority = { type: 'SUBSCRIPTION' };
+      else if (credit) priority = { type: 'TIP' };
+    }
+    return { me, status: me.state === 'WAITING' ? 'waiting' : 'idle', chat: null, partner: null, messages: [], priority };
+  }
   const chat = await db.chatSession.findUnique({ where: { id: me.currentChatId },
     include: { members: { include: { participant: true } }, messages: { orderBy: { createdAt: 'asc' }, take: 200 } } });
   if (!chat || chat.status !== 'ACTIVE') return { me, status: 'waiting', chat: null, partner: null, messages: [] };
   const partner = chat.members.find(m => m.participantId !== me.id)?.participant || null;
-  let partnerUser = null, subscribed = false;
+  let partnerUser = null, subscribed = false, subscribedToMe = false;
   if (partner?.userId) {
     partnerUser = await db.user.findUnique({ where: { id: partner.userId } });
     if (me.userId) {
       const s = await db.subscription.findUnique({ where: { clientId_cafId: { clientId: me.userId, cafId: partner.userId } } });
       subscribed = !!(s && s.status === 'ACTIVE' && (!s.currentPeriodEnd || s.currentPeriodEnd > new Date()));
+      const s2 = await db.subscription.findUnique({ where: { clientId_cafId: { clientId: partner.userId, cafId: me.userId } } });
+      subscribedToMe = !!(s2 && s2.status === 'ACTIVE' && (!s2.currentPeriodEnd || s2.currentPeriodEnd > new Date()));
     }
   }
-  return { me, status: 'chatting', chat, partner, partnerUser, subscribed,
+  return { me, status: 'chatting', chat, partner, partnerUser, subscribed, subscribedToMe,
     messages: chat.messages.map(m => ({ id: m.id, body: m.body, mine: m.senderId === me.id, at: m.createdAt, kind: m.kind || 'TEXT', offerPriceCents: m.offerPriceCents ?? null, offerStatus: m.offerStatus ?? null })) };
 }
