@@ -841,7 +841,7 @@
           '<label>Handle<input name="handle" required placeholder="nickname123"></label>' +
           '<fieldset><legend>I am joining as</legend>' +
           '<label class="radio"><input type="radio" name="role" value="CLIENT" checked> Friend — I\'m here for companionship (I can also become a CAF later, same account)</label>' +
-          '<label class="radio"><input type="radio" name="role" value="CAF"><span>CAF — registered Cute Affection Friend ♥. I\'ll be supporting guests with companionship time <a href="#/about?section=caf">See how it works</a></span></label><fieldset><legend>Preferred suggested subscription (optional, CAFs only)</legend><div class="price-options"><label class="price-option"><input type="radio" name="priceCents" value="1000"><span>$10<small>/month</small></span></label><label class="price-option"><input type="radio" name="priceCents" value="2000"><span>$20<small>/month</small></span></label><label class="price-option"><input type="radio" name="priceCents" value="3000"><span>$30<small>/month</small></span></label><label class="price-option"><input type="radio" name="priceCents" value="4000"><span>$40<small>/month</small></span></label><label class="price-option"><input type="radio" name="priceCents" value="" checked><span>Skip<small>decide later</small></span></label></div><p class="muted">Optional — signup completes either way. This only sets the amount you prefer to suggest; you can change it later or suggest a different amount in chat.</p></fieldset></fieldset>'
+          '<label class="radio"><input type="radio" name="role" value="CAF"><span>CAF — registered Cute Affection Friend ♥. I\'ll be supporting guests with companionship time <a href="#/how-it-works">See how it works</a></span></label><fieldset><legend>Preferred suggested subscription (optional, CAFs only)</legend><div class="price-options"><label class="price-option"><input type="radio" name="priceCents" value="1000"><span>$10<small>/month</small></span></label><label class="price-option"><input type="radio" name="priceCents" value="2000"><span>$20<small>/month</small></span></label><label class="price-option"><input type="radio" name="priceCents" value="3000"><span>$30<small>/month</small></span></label><label class="price-option"><input type="radio" name="priceCents" value="4000"><span>$40<small>/month</small></span></label><label class="price-option"><input type="radio" name="priceCents" value="" checked><span>Skip<small>decide later</small></span></label></div><p class="muted">Optional — signup completes either way. This only sets the amount you prefer to suggest; you can change it later or suggest a different amount in chat.</p></fieldset></fieldset>'
         : '') +
       '<label>Email<input name="email" type="email" required autocomplete="email"></label>' +
       '<label>Password<input name="password" type="password" required minlength="8" autocomplete="' + (signup ? 'new-password' : 'current-password') + '"></label>' +
@@ -2048,7 +2048,7 @@
         '<p class="error status-line" id="chat-gate-error"></p>' +
         '<button id="chat-gate-start" class="start-btn">Start chatting</button>' +
         '<p class="online-count" id="chat-online-count" aria-live="polite"></p></div>' +
-        '<p class="home-links"><a href="#/login">Log in</a> \u00b7 <a href="#/signup">Sign up</a> \u00b7 <a href="#/about">About</a></p></div>';
+        '<p class="home-links"><a href="#/login">Log in</a> \u00b7 <a href="#/signup">Sign up</a> \u00b7 <a href="#/about">About</a> \u00b7 <a href="#/how-it-works">How it works</a></p></div>';
       wireHomeDesc();
       wireOnlineCount(document.getElementById('chat-online-count'));
       document.getElementById('chat-gate-start').addEventListener('click', function () {
@@ -2806,12 +2806,8 @@
       '<p>cuteyea is <b>platonic companionship only</b> — no romance, flirting, dating, sexual content, meetings, or contact outside cuteyea. It is <b>not therapy</b>, counselling or medical care, and CAFs are not therapists or other professionals. For adults <b>18+</b> who intend to stay faithful to their partner. Connect without cheating.</p>' +
       '<p>In crisis call/text <b>988</b> (US) or your local emergency number. cuteyea is companionship, not crisis care.</p></div>' +
       '<div class="card"><h3 style="margin-top:0">How it works</h3>' +
-      '<p>Tap <b>Start chatting</b> — no account needed. Unregistered users enter as a <b>Guest</b> (shown as Guest #xxxx). Registered clients are <b>Friends</b>. <b>CAFs</b> are registered Cute Affection Friends who wear the ♥ CAF badge and support Guests and Friends with companionship time. One person can be both a CAF and a Friend on the same account. CAFs are self-registered — <b>not screened or vetted</b>.</p>' +
-      '<p><b>Spontaneous chat &amp; New chat:</b> you are paired with someone online, or wait in line until someone joins. Tap <b>New chat</b> anytime to move on — it looks for another online <b>CAF first, then a Friend, then a Guest, and the Host CAF again only if no one else is available</b>. Starting a New chat replaces any other active chat session for your identity. Blocked pairs never match.</p>' +
-      '<p><b>Priority:</b> an active subscription matches you to that CAF first next time you log on, when they are available. A tip earns a priority credit for that CAF on your next login, used only when that match actually happens.</p></div>' +
-      '<div class="card"><h3 style="margin-top:0">Diary, subscribe &amp; tip</h3>' +
-      '<p>Chat is free. A subscription unlocks a private diary DM with that CAF plus priority matching; a tip earns priority matching. <b>Amounts are never thrown in your face:</b> you only see a CAF\'s amount after you click <b>Subscribe</b> on their profile page, or tap the subscribe/tip icon below their username in chat (first tap shows the tooltip, tap again to open payment). Only a registered CAF shows those icons — never a Guest, ordinary Friend, Sample CAF, or yourself.</p>' +
-      '<p>CAF access is always free. A CAF may optionally set a preferred suggested amount, or suggest one while chatting for the Friend to accept or decline. Cancel anytime — access continues to the end of the paid period and cancelling can be undone. Every tip/subscription is tracked to the recipient CAF account. Payments are currently mock: no real card is charged and no payout is made yet.</p></div>' +
+      '<p>Start chatting as a Guest with no account, meet CAFs, Friends and Guests in spontaneous platonic conversation, and tap <b>New chat</b> anytime to move on. Subscriptions unlock a private diary DM and priority matching; tips earn priority too.</p>' +
+      '<p><a href="#/how-it-works"><b>Read how it works →</b></a></p></div>' +
       '<div class="card" id="about-caf"><h3 style="margin-top:0">CAF</h3>' +
       '<p>You can provide conversational companionship and get rewarded for your time. <a href="#/cafs">Read more here</a></p>' +
       '<p><b>Sample CAFs</b> in the directory are clearly labelled placeholder profiles, not real people — they never come online, chat, or receive tips/subscriptions, and they hide away once enough real people have signed up.</p>' +
@@ -2822,11 +2818,20 @@
       '<p>Read the <a href="#/terms">Terms of Service</a>, <a href="#/rules">Rules</a>, <a href="#/privacy">Privacy</a> and <a href="#/refund">Refunds &amp; cancellation</a>.</p></div>' +
       '<div class="card"><p style="margin:0">You can <a href="#" data-install-app><b>add cuteyea as an app to your phone and other mobile devices</b></a> — tap <b>Add</b> on Android or <b>How</b> on iOS to put it on your home screen, no app store needed.</p></div>' +
       '<div class="card" id="about-menu"><h3 style="margin-top:0">Menu</h3><nav class="menu-list">' +
-      '<a href="#/about">About</a><a href="#/cafs">♥ CAF</a><a href="#/feed">Feed</a><a href="#/conversations">Conversations</a><a href="#/messages">Messages</a>' +
+      '<a href="#/about">About</a><a href="#/how-it-works">How it works</a><a href="#/cafs">♥ CAF</a><a href="#/feed">Feed</a><a href="#/conversations">Conversations</a><a href="#/messages">Messages</a>' +
       '<a href="#/subscriptions">My subscriptions</a><a href="#/notifications">Notifications</a>' +
       '<a href="#" data-install-app>Add as an app to your phone</a>' +
       '<a href="#/checkins">Surprise check-ins &amp; jokes</a><a href="#/rules">Rules</a><a href="#/terms">Terms of Service</a>' +
       '<a href="#/privacy">Privacy</a><a href="#/refund">Refunds &amp; cancellation</a></nav></div>',
+    'how-it-works': '<div class="screen-head about-head"><h1>How it works</h1><p>Connect with anyone across the world. Build companionship and know what is going on in real life elsewhere, without the pressure of dating.</p><p class="about-motto">You have one life to live — live it to the fullest through healthy, no-strings-attached conversation with people across the globe.</p></div>' +
+      '<div class="card"><h3 style="margin-top:0">Starting a chat</h3>' +
+      '<p>Tap <b>Start chatting</b> — no account needed. Unregistered users enter as a <b>Guest</b> (shown as Guest #xxxx). Registered clients are <b>Friends</b>. <b>CAFs</b> are registered Cute Affection Friends who wear the ♥ CAF badge and support Guests and Friends with companionship time. One person can be both a CAF and a Friend on the same account. CAFs are self-registered — <b>not screened or vetted</b>.</p>' +
+      '<p><b>Spontaneous chat &amp; New chat:</b> you are paired with someone online, or wait in line until someone joins. Tap <b>New chat</b> anytime to move on — it looks for another online <b>CAF first, then a Friend, then a Guest, and the Host CAF again only if no one else is available</b>. Starting a New chat replaces any other active chat session for your identity. Blocked pairs never match.</p>' +
+      '<p><b>Priority:</b> an active subscription matches you to that CAF first next time you log on, when they are available. A tip earns a priority credit for that CAF on your next login, used only when that match actually happens.</p></div>' +
+      '<div class="card"><h3 style="margin-top:0">Diary, subscribe &amp; tip</h3>' +
+      '<p>Chat is free. A subscription unlocks a private diary DM with that CAF plus priority matching; a tip earns priority matching. <b>Amounts are never thrown in your face:</b> you only see a CAF\'s amount after you click <b>Subscribe</b> on their profile page, or tap the subscribe/tip icon below their username in chat (first tap shows the tooltip, tap again to open payment). Only a registered CAF shows those icons — never a Guest, ordinary Friend, Sample CAF, or yourself.</p>' +
+      '<p>CAF access is always free. A CAF may optionally set a preferred suggested amount, or suggest one while chatting for the Friend to accept or decline. Cancel anytime — access continues to the end of the paid period and cancelling can be undone. Every tip/subscription is tracked to the recipient CAF account. Payments are currently mock: no real card is charged and no payout is made yet.</p></div>' +
+      '<div class="card"><p style="margin:0">New here? <a href="#/about"><b>About cuteyea</b></a> · <a href="#/cafs"><b>Meet the CAFs</b></a> · <a href="#/chat"><b>Start chatting</b></a></p></div>',
     rules: "<h1>Rules \u2014 Connect without cheating</h1><div class=\"card\">" +
       "<p><b>Platonic friendship only.</b> No romance, flirting, dating, sexual content, photos for attraction, meetings, or contact outside Cute Affections.</p>" +
       "<p><b>Not therapy.</b> CAFs are registered Cute Affection Friends offering platonic companionship, not therapists, counsellors or medical professionals. No diagnosis or treatment. If your words suggest you may harm yourself, we show you a support card: in crisis, call/text <b>988</b> (US) or your local emergency number.</p>" +
@@ -3014,6 +3019,7 @@
     '/admin': 'Admin | cuteyea',
     '/addy': 'addy — cuteyea admin',
     '/about': 'About | cuteyea',
+    '/how-it-works': 'How it works | cuteyea',
     '/rules': 'Rules | cuteyea',
     '/terms': 'Terms of Service | cuteyea',
     '/privacy': 'Privacy | cuteyea',
@@ -3084,6 +3090,7 @@
     }
   }
   if ((location.pathname === '/about' || location.pathname === '/about/') && !location.hash) history.replaceState(null, '', '/#/about');
+  if ((location.pathname === '/how-it-works' || location.pathname === '/how-it-works/') && !location.hash) history.replaceState(null, '', '/#/how-it-works');
   window.addEventListener('hashchange', route);
 
   /* ---------- burger toggle: show/hide How it works ---------- */
