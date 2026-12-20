@@ -657,3 +657,12 @@ button.danger:hover{background:#fee2e2}
 .topbar .brand{gap:8px}
 .topbar .brand-sub{display:inline !important;font-size:13px;font-weight:400;letter-spacing:.01em;color:#d9d2f5;white-space:nowrap}
 @media(max-width:380px){.topbar .brand-sub{font-size:12px}}
+
+/* PWA/chat gate matches website home (owner Dec 20): dark hero, readable wordmark/links */
+.gate-screen{height:100%;overflow-y:auto;background:radial-gradient(560px 380px at 90% 0,rgba(124,92,214,.55),transparent 62%),radial-gradient(480px 360px at -10% 88%,rgba(201,184,255,.28),transparent 60%),linear-gradient(180deg,#0b1533,#14215a 72%,#1d2b6b);padding:18px 16px 28px}
+.gate-screen .home-brand{color:#fff}
+.gate-screen .home-desc{color:#e6defc}
+.gate-screen .home-motto{color:#fff}
+.gate-screen .home-links,.gate-screen .home-links a{color:#e6defc}
+.gate-screen{overflow-x:hidden}
+.gate-screen .home-desc,.gate-screen .home-motto{max-width:100%}
