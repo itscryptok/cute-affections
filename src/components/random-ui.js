@@ -2,8 +2,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
+function chatClientId() {
+  try {
+    let v = sessionStorage.getItem('ca_chat_client');
+    if (!v) { v = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 14); sessionStorage.setItem('ca_chat_client', v); }
+    return v;
+  } catch { return 'c' + Math.random().toString(36).slice(2, 14); }
+}
 async function post(url, body) {
-  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-chat-client': chatClientId() }, body: JSON.stringify(body) });
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(d.error || 'Something went wrong');
   return d;
@@ -91,7 +98,7 @@ export function RandomChat() {
   const bottomRef = useRef(null);
 
   async function refresh() {
-    try { const r = await fetch('/api/random'); const d = await r.json(); if (r.ok) setSt(d); else setErr(d.error || ''); }
+    try { const r = await fetch('/api/random', { headers: { 'x-chat-client': chatClientId() } }); const d = await r.json(); if (r.ok) { setSt(d); if (d.partnerLeft) setNotice('Your partner left. Finding someone new…'); } else setErr(d.status === 'replaced' ? 'A new chat was started in another session, so this one ended.' : (d.error || '')); }
     catch {}
   }
   useEffect(() => {
