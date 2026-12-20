@@ -702,6 +702,8 @@
      counted separately from people. Refreshes every 15s. */
   function wireOnlineCount(el) {
     if (!el) return;
+    el.className = 'online-count is-quiet';
+    el.innerHTML = '<span class="online-dot" aria-hidden="true"></span><span>Checking who\u2019s online\u2026</span>';
     var stopped = false;
     function render(d) {
       var on = (d && d.online) || {}, wait = (d && d.waiting) || {};
@@ -2061,15 +2063,16 @@
     var attested = false;
     attested = store.get('ca_adult') === '1'; try { attested = attested || sessionStorage.getItem('ca_adult') === '1'; } catch (e) {}
     if (!me && !attested) {
-      root.innerHTML = '<div class="gate-screen"><div style="text-align:center;margin:14px 0">' +
-        '<img src="logo.png" alt="cuteyea logo" width="92" height="92" style="border-radius:24px"><p class="brand-wordmark">cuteyea</p>' +
-        '<h1 style="margin-top:14px"><span style="display:block">Spontaneous chats</span><span style="display:block">Platonic companionship</span></h1>' +
-        '<p class="muted">Enter as a Guest — no account needed. Connect without cheating.</p></div>' +
+      root.innerHTML = '<div class="gate-screen home-screen">' +
+        '<img class="home-logo" src="logo-wide.png" alt="cuteyea logo"><p class="home-brand">cuteyea</p>' +
+        '<h1><span>Spontaneous chats</span><span>Platonic companionship</span></h1>' +
+        '<p class="home-desc">Connect with anyone across the world. Build companionship without the pressure of dating.</p>' +
+        '<p class="home-motto">You have one life to live \u2014 live it to the fullest through healthy, no-strings-attached conversation with people across the globe.</p>' +
         '<div class="start-card"><label class="consent"><input type="checkbox" id="chat-adult"><span>I am 18+. I am entering as a Guest. Platonic only; admins can read messages for safety. I accept the <a href="#/terms">Terms of Service</a>.</span></label>' +
         '<p class="error status-line" id="chat-gate-error"></p>' +
         '<p class="online-count" id="chat-online-count" aria-live="polite"></p>' +
         '<button id="chat-gate-start" class="start-btn">Start chatting</button></div>' +
-        '<p class="home-links" style="color:var(--muted)"><a href="#/about">About</a></p></div>';
+        '<p class="home-links"><a href="#/login">Log in</a> \u00b7 <a href="#/signup">Sign up</a> \u00b7 <a href="#/about">About</a></p></div>';
       wireOnlineCount(document.getElementById('chat-online-count'));
       document.getElementById('chat-gate-start').addEventListener('click', function () {
         if (!document.getElementById('chat-adult').checked) {
@@ -3297,21 +3300,34 @@
   }
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
     window.addEventListener('load', function () {
-      navigator.serviceWorker.register('sw.js').then(function (reg) {
-        if (reg.waiting && navigator.serviceWorker.controller) showUpdateBanner(reg.waiting);
+      navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (reg) {
+        if (reg.waiting && navigator.serviceWorker.controller) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
         reg.addEventListener('updatefound', function () {
           var worker = reg.installing;
           if (!worker) return;
           worker.addEventListener('statechange', function () {
-            if (worker.state === 'installed' && navigator.serviceWorker.controller) showUpdateBanner(worker);
+            if (worker.state === 'installed' && navigator.serviceWorker.controller) worker.postMessage({ type: 'SKIP_WAITING' });
           });
         });
       }).catch(function () { /* PWA is progressive enhancement */ });
       var refreshing = false;
       navigator.serviceWorker.addEventListener('controllerchange', function () {
         if (refreshing) return;
+        try {
+          var last = +sessionStorage.getItem('ca_sw_reload_at') || 0;
+          if (Date.now() - last < 15000) return;
+          sessionStorage.setItem('ca_sw_reload_at', String(Date.now()));
+        } catch (e) {}
         refreshing = true;
         location.reload();
+      });
+      navigator.serviceWorker.ready.then(function (reg) {
+        function checkUpdate() { reg.update().catch(function () {}); }
+        checkUpdate();
+        setInterval(checkUpdate, 60000);
+        document.addEventListener('visibilitychange', function () { if (!document.hidden) checkUpdate(); });
+        window.addEventListener('focus', checkUpdate);
+        window.addEventListener('pageshow', checkUpdate);
       });
     });
   }
