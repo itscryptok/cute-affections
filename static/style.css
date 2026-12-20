@@ -623,3 +623,8 @@ button.danger:hover{background:#fee2e2}
 @media(display-mode:standalone){
   .topbar{padding-top:calc(10px + env(safe-area-inset-top,0px))}
 }
+
+/* top logo subtitle: small regular text beside logo (owner Dec 20) */
+.topbar .brand{gap:8px}
+.topbar .brand-sub{display:inline !important;font-size:13px;font-weight:400;letter-spacing:.01em;color:#d9d2f5;white-space:nowrap}
+@media(max-width:380px){.topbar .brand-sub{font-size:12px}}
