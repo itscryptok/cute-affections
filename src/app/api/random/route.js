@@ -6,6 +6,7 @@ import { createSubscription } from '@/lib/whop';
 import { notify } from '@/lib/notify';
 import { isCaf, recordLedger } from '@/lib/payments';
 import { clientIp, checkLimits, LIMITS } from '@/lib/rate-limit';
+import { recordActivity } from '@/lib/activity';
 
 function shape(st, user, anonToken = null) {
   return {
@@ -123,6 +124,7 @@ export async function POST(req) {
       data: { state: 'OFFLINE', wantsChat: false, available: false, currentChatId: null, queueSince: null } });
     if (user) await db.user.update({ where: { id: user.id }, data: { availableForRandom: false } }).catch(() => {});
     releaseChatSession(participant.id, clientId);
+    await recordActivity(participant, 'left', 'left');
     return NextResponse.json({ status: 'idle', anonToken: anonToken || null });
   } else if (action === 'message') {
     const text = String(body.body || '').trim();
@@ -219,6 +221,10 @@ export async function POST(req) {
     }
   } else {
     return NextResponse.json({ error: 'Unknown action.' }, { status: 400 });
+  }
+  if (action === 'start' || action === 'next' || action === 'skip-priority') {
+    const fresh = await db.participant.findUnique({ where: { id: participant.id } }).catch(() => null);
+    if (fresh && !fresh.currentChatId) await recordActivity(fresh, 'waiting', 'waiting');
   }
   await tryMatchAll();
   if (!chatSessionOwner(participant.id, clientId)) return replacedResponse(anonToken);
