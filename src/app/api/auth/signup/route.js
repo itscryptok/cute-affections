@@ -6,6 +6,7 @@ import { createSubaccount } from '@/lib/whop';
 import { issueAuthToken, PURPOSE } from '@/lib/auth-tokens';
 import { clientIp, dbHit, rateLimited, LIMITS } from '@/lib/rate-limit';
 import { logError } from '@/lib/monitoring';
+import { placeholderState } from '@/lib/placeholder';
 export async function POST(req){
   // Rate limiting (Batch 5, DB-backed so it survives restarts): generous
   // per-IP and per-email signup caps — abuse-only, normal signup unaffected.
@@ -46,6 +47,8 @@ export async function POST(req){
     const r = await issueAuthToken(user, PURPOSE.VERIFY);
     emailVerificationSent = !!(r.sent && r.delivered);
   } catch (err) { logError('signup.verify-email', err, { detail: 'verification email failed' }); }
+  // Sample CAFs auto-hide when this signup is the 20th real account.
+  await placeholderState(db).catch(() => null);
   await setSession(user.id, user.sessionVersion || 0);
   return NextResponse.json({user:selfUser(user), token:makeToken(user.id, user.sessionVersion || 0), emailVerificationSent});
 }
