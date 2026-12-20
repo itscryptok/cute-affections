@@ -1,7 +1,6 @@
 import { db } from '@/lib/db';
 import { Badge, Avatar } from '@/components/ui';
 import { StartChat } from '@/components/random-ui';
-import { money } from '@/lib/format';
 export const dynamic='force-dynamic';
 export const metadata={title:'cuteyea — Spontaneous chats — Platonic companionship',
  description:'Cuteyea connects you with people around the world for spontaneous chats that are intended to lead to genuine companionship — sharing humor, laughs, thoughtful life events and experiences without the pressure of turning into a romantic date.'};
@@ -26,7 +25,7 @@ export default async function Home(){
       <div className="row"><Avatar user={c}/><div><a href={`/u/${c.handle}`}><b>{c.displayName}</b></a> <Badge role={c.role}/>
       <div className="muted">@{c.handle} · {c.timezone}</div></div></div>
       <p>{c.bio}</p><p className="muted">{c.styleTags} · {c.languages}</p>
-      <p><b>{money(c.priceCents)}/month</b> · replies {c.replyWindows}</p></div>)}</div>
+      <p><b>Free to chat</b> · replies {c.replyWindows}</p></div>)}</div>
     <p className="muted">Platonic friendship only. No romance, flirting, dating, sexual content, meetings, or therapy. Admins can read messages for safety; contact details are blocked. CAFs are self-registered, not screened or vetted.</p>
   </>;
 }
