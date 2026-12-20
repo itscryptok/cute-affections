@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { currentUser, publicUser } from '@/lib/auth';
 import { isOnlineNow } from '@/lib/presence-online';
+import { placeholderState, visibleInDirectory } from '@/lib/placeholder';
 export const dynamic = 'force-dynamic';
 // Mirrors src/app/cafs/page.js filtering. Accepts the API param names
 // (search, timezone, language) and the page's (q, tz, lang), plus
@@ -18,6 +19,8 @@ export async function GET(req) {
   const maxCents = Number(sp.get('maxCents') || 0);
   const avail = sp.get('availability') || sp.get('avail') || '';
   const onlineOnly = ['1', 'true', 'yes'].includes((sp.get('online') || '').toLowerCase());
+  // Sample CAF placeholders auto-hide once real signups reach 20.
+  const phState = await placeholderState(db).catch(() => null);
   let cafs = await db.user.findMany({ where: { role: 'CAF', status: 'ACTIVE' },
     include: { subsAsCaf: { where: { status: 'ACTIVE' }, select: { id: true } } },
     orderBy: { createdAt: 'asc' } }).catch(() => []);
@@ -29,7 +32,8 @@ export async function GET(req) {
     : [];
   const seenByUser = new Map(participants.map(p => [p.userId, p.lastSeenAt]));
   const now = Date.now();
-  for (const c of cafs) c.online = isOnlineNow([seenByUser.get(c.id), c.lastSeenAt], now);
+  for (const c of cafs) c.online = !c.placeholder && isOnlineNow([seenByUser.get(c.id), c.lastSeenAt], now);
+  cafs = cafs.filter(c => visibleInDirectory(c, phState));
   cafs = cafs.filter(c =>
     (!q || `${c.displayName} ${c.handle} ${c.bio} ${c.styleTags}`.toLowerCase().includes(q)) &&
     (!tz || c.timezone === tz) && (!lang || c.languages.toLowerCase().includes(lang)) &&
