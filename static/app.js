@@ -243,17 +243,80 @@
   function runCleanups() { cleanups.forEach(function (fn) { try { fn(); } catch (e) {} }); cleanups = []; }
 
   /* ---------- API ---------- */
-  // Retries only network/timeout/502/503/504 (API asleep or waking) and only
-  // when the caller opts in — idempotent GETs and random-chat "start".
-  // Non-idempotent POSTs (message, tip, subscribe, signup) are never retried.
+  // Cold-start resilience (owner order Dec 20 2026): the free API sleeps
+  // after ~15 min idle and after every deploy restart, and a cold wake can
+  // take ~a minute. Users must never see a waking/server error for that:
+  //  1. Page load (and app-return) immediately pings /api/health so the
+  //     wake starts before the user taps anything.
+  //  2. Every API call first waits for health (shared promise) if the API
+  //     has not answered recently, then sends — so non-idempotent POSTs
+  //     (signup, message, tip) are never fired into a sleeping server.
+  //  3. Transient failures (network, timeout, 502/503/504 from the host
+  //     proxy while it restarts) auto-retry with backoff for up to ~90s.
+  //     Network retries only for safe/idempotent calls; 502/503/504 means
+  //     the request never reached the app, so those retry for any call.
+  //  4. Only after the full window does a gentle connection message show.
+  var WAKE_WINDOW_MS = 90000;
+  var apiAwakeAt = 0;      // last time the API answered anything
+  var wakePromise = null;  // shared in-flight health wait
+  function gentleConnError(cause, status) {
+    var err = new Error('Connection is taking longer than usual. Please check your connection, then try again.');
+    err.network = true; err.cause = cause || null; if (status) err.status = status;
+    return err;
+  }
+  function pingHealth(timeoutMs) {
+    var ctrl = ('AbortController' in window) ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, timeoutMs) : null;
+    return fetch(API_BASE + '/api/health', { method: 'GET', signal: ctrl ? ctrl.signal : undefined })
+      .then(function (r) {
+        if (timer) clearTimeout(timer);
+        if (r.ok) { apiAwakeAt = Date.now(); return true; }
+        return false;
+      }, function () { if (timer) clearTimeout(timer); return false; });
+  }
+  // Wait until the API answers health, up to deadline. Resolves true/false.
+  function ensureAwake(deadline, onRetry, started) {
+    if (Date.now() - apiAwakeAt < 45000) return Promise.resolve(true);
+    if (wakePromise) return wakePromise;
+    var n = 0;
+    wakePromise = (function loop() {
+      var remaining = deadline - Date.now();
+      if (remaining <= 0) { wakePromise = null; return Promise.resolve(false); }
+      return pingHealth(Math.min(25000, remaining)).then(function (ok) {
+        if (ok) { wakePromise = null; return true; }
+        if (Date.now() >= deadline) { wakePromise = null; return false; }
+        n++;
+        if (onRetry) onRetry(n, Math.round((Date.now() - (started || Date.now())) / 1000));
+        return sleep(Math.min(1500 + n * 500, 3000)).then(loop);
+      });
+    })();
+    return wakePromise;
+  }
+  // Fire-and-forget wake on load / app return.
+  function wakeApi() {
+    if (Date.now() - apiAwakeAt < 45000) return;
+    ensureAwake(Date.now() + WAKE_WINDOW_MS).catch(function () {});
+  }
+  function safeToRetryNetwork(path, method, opts) {
+    if (opts.idempotent || method === 'GET') return true;
+    if (path === '/api/presence') return true;
+    if (path === '/api/random') {
+      var a = opts.body && opts.body.action;
+      return a !== 'message' && a !== 'suggest';
+    }
+    return path === '/api/auth/login' || path === '/api/auth/forgot-password' ||
+      path === '/api/auth/resend-verification' || path === '/api/notifications';
+  }
   function api(path, opts) {
     opts = opts || {};
     var method = opts.method || 'GET';
-    var timeout = opts.timeout || 20000;
-    var retries = opts.retries || 0;
     var started = Date.now();
+    var deadline = started + (opts.wakeMs || WAKE_WINDOW_MS);
+    var maxRetries = opts.retries != null ? opts.retries : Infinity;
     var slowTimer = null;
     if (opts.onSlow) slowTimer = setTimeout(function () { opts.onSlow(); }, 2500);
+    function done(d) { if (slowTimer) clearTimeout(slowTimer); return d; }
+    function fail(e) { if (slowTimer) clearTimeout(slowTimer); throw e; }
 
     function attempt(n, retried401) {
       var headers = { 'x-chat-client': CHAT_CLIENT };
@@ -262,6 +325,8 @@
       if (token) headers['Authorization'] = 'Bearer ' + token;
       var anon = store.get('ca_anon');
       if (anon) headers['x-anon-token'] = anon;
+      var remaining = Math.max(1000, deadline - Date.now());
+      var timeout = Math.min(opts.timeout || 25000, remaining);
       var ctrl = ('AbortController' in window) ? new AbortController() : null;
       var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, timeout) : null;
       return fetch(API_BASE + path, {
@@ -274,49 +339,57 @@
         if (anonHeader) store.set('ca_anon', anonHeader);
         return r.json().catch(function () { return {}; }).then(function (data) {
           if (data && (data.anonToken || data.anon_token)) store.set('ca_anon', data.anonToken || data.anon_token);
-          // Store a session token whenever the API returns one: login/
-          // signup/change-password, plus Batch 5 refresh-on-activity
-          // tokens from /api/me and the presence heartbeat.
           if (data && (data.token || data.sessionToken || data.accessToken)) {
             store.set('ca_token', data.token || data.sessionToken || data.accessToken);
           }
-          if (r.ok) return data;
+          if (r.ok) { apiAwakeAt = Date.now(); return data; }
+          if (r.status === 502 || r.status === 503 || r.status === 504) {
+            apiAwakeAt = 0; // host proxy: app restarting/asleep, request not processed
+            if (n < maxRetries && Date.now() < deadline) return backoff(n);
+            throw gentleConnError(null, r.status);
+          }
+          apiAwakeAt = Date.now(); // any real app answer means it is up
           var err = new Error((data && data.error) || ('Request failed (' + r.status + ')'));
           err.status = r.status;
           err.data = data;
-          // Stale/expired token: drop it and retry once as anonymous, so a
-          // dead session never blocks random chat or public pages.
           if (r.status === 401 && token && !retried401 && path.indexOf('/api/auth/') !== 0) {
             clearAuth();
             return attempt(n, true);
           }
-          if ((r.status === 502 || r.status === 503 || r.status === 504) && n < retries) return backoff(n);
           throw err;
         });
       }, function (netErr) {
         if (timer) clearTimeout(timer);
-        if (n < retries) return backoff(n);
-        var err = new Error('Could not reach the Cute Affections server. It may still be waking up — please try again in a moment.');
-        err.network = true; err.cause = netErr;
-        throw err;
+        apiAwakeAt = 0;
+        if (safeToRetryNetwork(path, method, opts) && n < maxRetries && Date.now() < deadline) return backoff(n);
+        throw gentleConnError(netErr);
       });
       function backoff(n2) {
-        var delay = Math.min(1000 * Math.pow(2, n2), 8000);
         if (opts.onRetry) opts.onRetry(n2 + 1, Math.round((Date.now() - started) / 1000));
-        return sleep(delay).then(function () { return attempt(n2 + 1, retried401); });
+        // Re-wait for health before the next attempt (shared promise).
+        return sleep(Math.min(1200 + n2 * 600, 3000))
+          .then(function () { return ensureAwake(deadline, opts.onRetry, started); })
+          .then(function () {
+            if (Date.now() >= deadline) throw gentleConnError(null);
+            return attempt(n2 + 1, retried401);
+          });
       }
     }
-    return attempt(0, false).then(function (d) { if (slowTimer) clearTimeout(slowTimer); return d; },
-      function (e) { if (slowTimer) clearTimeout(slowTimer); throw e; });
+    if (opts.noWake) return attempt(0, false).then(done, fail);
+    return ensureAwake(deadline, opts.onRetry, started).then(function (awake) {
+      if (!awake && !safeToRetryNetwork(path, method, opts)) throw gentleConnError(null);
+      return attempt(0, false);
+    }).then(done, fail);
   }
-  // GET with wake-up retries (free-tier API can take ~a minute to wake).
   function loadApi(path, opts) {
     opts = opts || {};
-    return api(path, { timeout: opts.timeout || 15000, retries: opts.retries != null ? opts.retries : 6, onRetry: opts.onRetry });
+    return api(path, { timeout: opts.timeout || 25000, retries: opts.retries, wakeMs: opts.wakeMs, onRetry: opts.onRetry });
   }
   function post(path, body, opts) {
     opts = opts || {};
-    return api(path, { method: 'POST', body: body || {}, timeout: opts.timeout || 20000, retries: opts.retries || 0, onRetry: opts.onRetry, onSlow: opts.onSlow });
+    return api(path, { method: 'POST', body: body || {}, timeout: opts.timeout, retries: opts.retries,
+      wakeMs: opts.wakeMs, noWake: opts.noWake, idempotent: opts.idempotent,
+      onRetry: opts.onRetry, onSlow: opts.onSlow });
   }
 
   /* ---------- auth state / nav / presence ---------- */
@@ -466,12 +539,12 @@
   }
   function startPresence() {
     if (!me || presenceTimer) return;
-    api('/api/presence', { timeout: 15000, retries: 3 }).then(function (d) {
+    api('/api/presence', { timeout: 15000, wakeMs: 30000 }).then(function (d) {
       if (d && d.loggedIn) { presence = d; renderPresence(); applyBadgeCounts(d); }
     }).catch(function () {});
     presenceTimer = setInterval(function () {
       if (!me) return;
-      post('/api/presence', { heartbeat: true }, { timeout: 10000 }).then(function (d) {
+      post('/api/presence', { heartbeat: true }, { timeout: 10000, wakeMs: 20000 }).then(function (d) {
         if (d && presence) { presence = Object.assign({}, presence, d); renderPresence(); }
         applyBadgeCounts(d); // badge poll rides the existing heartbeat
       }).catch(function () {});
@@ -481,7 +554,7 @@
   // Returning from another app: heartbeat immediately (timers were suspended).
   function resumePresence() {
     if (!me || (document.visibilityState && document.visibilityState !== 'visible')) return;
-    post('/api/presence', { heartbeat: true }, { timeout: 10000 }).then(function (d) {
+    post('/api/presence', { heartbeat: true }, { timeout: 10000, wakeMs: 20000 }).then(function (d) {
       if (d && presence) { presence = Object.assign({}, presence, d); renderPresence(); }
       applyBadgeCounts(d);
     }).catch(function () {});
@@ -492,11 +565,11 @@
   window.addEventListener('pageshow', resumePresence);
 
   /* ---------- shared fragments ---------- */
-  function wakingCard(what) {
+  function connectingCard(what) {
     return '<div class="card waking"><div class="spinner" aria-hidden="true"></div>' +
-      '<p><b>Waking up our little server…</b></p>' +
-      '<p class="muted">Loading ' + esc(what) + '. Our server naps when nobody is around, so the first load can take up to a minute.</p>' +
-      '<p class="muted status-line" data-waking-status></p></div>';
+      '<p><b>Connecting…</b></p>' +
+      '<p class="muted">Loading ' + esc(what) + '.</p>' +
+      '<p class="muted status-line" data-connect-status></p></div>';
   }
   function errorCard(message) {
     return '<div class="card"><p class="error">' + esc(message) + '</p>' +
@@ -570,8 +643,8 @@
     var grid = document.getElementById('caf-grid');
     if (!grid) return;
     loadApi('/api/cafs', { onRetry: function (n, secs) {
-      var s = grid.querySelector('[data-waking-status]');
-      if (s) s.textContent = 'Still waking… (' + secs + 's) Hang tight.';
+      var s = grid.querySelector('[data-connect-status]');
+      if (s) s.textContent = 'Connecting… (' + secs + 's)';
     } }).then(function (data) {
       if (seq !== routeSeq) return;
       var cafs = asArray(data, ['cafs', 'users', 'items']).slice(0, 6);
@@ -636,12 +709,12 @@
       if (!adult.checked) { err.textContent = 'Please attest you are 18 or older first.'; return; }
       err.textContent = '';
       btn.disabled = true; btn.textContent = 'Connecting…';
-      status.textContent = 'Connecting… waking our server can take up to a minute.';
+      status.textContent = 'Connecting…';
       store.set('ca_adult', '1'); try { sessionStorage.setItem('ca_adult', '1'); } catch (e) {}
       post('/api/random', { action: 'start' }, {
-        timeout: 15000, retries: 8,
+        timeout: 25000,
         onRetry: function (n, secs) {
-          status.textContent = 'Still waking… (' + secs + 's) You are in line.';
+          status.textContent = 'Connecting… (' + secs + 's) You are in line.';
         }
       }).then(function () {
         location.hash = '#/chat';
@@ -666,7 +739,7 @@
       '<li><b>Dual role</b> — you can also be a Friend on the same account and tip or subscribe to other CAFs who inspire you.</li>' +
       '</ul></div>' +
       '<img class="cover-small" src="cover.jpg" alt="A quiet morning diary and coffee moment">' +
-      '<div id="cafs-body">' + wakingCard('registered Cute Affection Friends') + '</div>';
+      '<div id="cafs-body">' + connectingCard('registered Cute Affection Friends') + '</div>';
     reloadView = function () { viewCafs(seq, query); };
     loadApi('/api/cafs').then(function (data) {
       if (seq !== routeSeq) return;
@@ -714,7 +787,7 @@
 
   /* ---------- feed ---------- */
   function viewFeed(seq) {
-    app.innerHTML = '<div class="screen-head"><h1>Feed</h1><p>Kind posts from CAFs and friends.</p></div><div id="feed-body">' + wakingCard('the feed') + '</div>';
+    app.innerHTML = '<div class="screen-head"><h1>Feed</h1><p>Kind posts from CAFs and friends.</p></div><div id="feed-body">' + connectingCard('the feed') + '</div>';
     reloadView = function () { viewFeed(seq); };
     loadApi('/api/feed').then(function (data) {
       if (seq !== routeSeq) return;
@@ -790,7 +863,7 @@
       errEl.textContent = ''; btn.disabled = true; btn.textContent = 'Working…';
       post('/api/auth/' + mode, body, {
         timeout: 75000,
-        onSlow: function () { statusEl.textContent = 'Waking our server… this can take up to a minute on the first try.'; }
+        onSlow: function () { statusEl.textContent = 'Connecting…'; }
       }).then(function (data) {
         var user = data && (data.user || (data.handle ? data : null));
         if (user) { setMe(user); startPresence(); location.hash = '#/feed'; }
@@ -1276,7 +1349,7 @@
     });
   }
   function viewProfile(seq, handle) {
-    app.innerHTML = '<div id="profile-body">' + wakingCard('@' + handle) + '</div>';
+    app.innerHTML = '<div id="profile-body">' + connectingCard('@' + handle) + '</div>';
     reloadView = function () { viewProfile(seq, handle); };
     loadApi('/api/profile?handle=' + encodeURIComponent(handle)).then(function (data) {
       if (seq !== routeSeq) return;
@@ -1367,7 +1440,7 @@
     app.innerHTML = '<div class="screen-head"><h1>Messages</h1>' +
       '<p>Diary DMs unlock with an active subscription. Admins can read messages for safety. Contact details are blocked.</p>' +
       '<p style="margin-top:10px"><a class="button ghost-link" href="#/conversations">Conversations by username</a></p></div>' +
-      '<div id="threads-body">' + wakingCard('your messages') + '</div>';
+      '<div id="threads-body">' + connectingCard('your messages') + '</div>';
     reloadView = function () { viewMessages(seq); };
     loadApi('/api/messages').then(function (data) {
       if (seq !== routeSeq) return;
@@ -1413,11 +1486,11 @@
   }
   function viewThread(seq, handle) {
     if (!requireLogin()) return;
-    app.innerHTML = '<div id="thread-body" class="chat-screen"><div class="gate-screen">' + wakingCard('your diary thread') + '</div></div>';
+    app.innerHTML = '<div id="thread-body" class="chat-screen"><div class="gate-screen">' + connectingCard('your diary thread') + '</div></div>';
     reloadView = function () { viewThread(seq, handle); };
     var lastSig = null;
     function load(first) {
-      return loadApi('/api/messages?handle=' + encodeURIComponent(handle), { retries: first ? 6 : 0 }).then(function (data) {
+      return loadApi('/api/messages?handle=' + encodeURIComponent(handle), { wakeMs: first ? undefined : 20000 }).then(function (data) {
         if (seq !== routeSeq) return;
         var other = (data && (data.other || data.user || data.partner)) || { handle: handle, displayName: handle };
         var sub = data.subscription || data.sub || null;
@@ -1516,7 +1589,7 @@
     app.innerHTML = '<div class="screen-head"><h1>Conversations</h1>' +
       '<p>Everyone you have chatted with, stacked by username — most recent first. ' +
       'Admins can read messages for safety. Guests have no username and are not listed.</p></div>' +
-      '<div id="conv-body">' + wakingCard('your conversations') + '</div>';
+      '<div id="conv-body">' + connectingCard('your conversations') + '</div>';
     loadApi('/api/conversations').then(function (data) {
       if (seq !== routeSeq) return;
       applyBadgeCounts(data);
@@ -1567,7 +1640,7 @@
     if (!requireLogin()) return;
     app.innerHTML = '<div class="screen-head"><h1>My subscriptions</h1><p>Cancel anytime — access and priority pairing continue to period end, and you can undo.</p>' +
       '<p style="margin-top:10px"><a class="button ghost-link" href="#/conversations">Conversations <span class="pill-badge" data-conv-badge hidden></span></a> ' +
-      '<a class="button ghost-link" href="#/notifications">🔔 Notifications</a></p></div><div id="subs-body">' + wakingCard('your subscriptions') + '</div>';
+      '<a class="button ghost-link" href="#/notifications">🔔 Notifications</a></p></div><div id="subs-body">' + connectingCard('your subscriptions') + '</div>';
     reloadView = function () { viewSubscriptions(seq); };
     loadApi('/api/subscriptions').then(function (data) {
       if (seq !== routeSeq) return;
@@ -1707,10 +1780,10 @@
       'In-app only for now — no push or email yet.</p></div>' +
       '<div class="row" style="margin-bottom:10px"><button type="button" class="ghost" id="notif-read-all">Mark all read</button>' +
       '<span class="muted" id="notif-count" aria-live="polite"></span></div>' +
-      '<div id="notif-body">' + wakingCard('your notifications') + '</div>';
+      '<div id="notif-body">' + connectingCard('your notifications') + '</div>';
     reloadView = function () { viewNotifications(seq); };
     function load(first) {
-      return loadApi('/api/notifications', { retries: first ? 6 : 0 }).then(function (data) {
+      return loadApi('/api/notifications', { wakeMs: first ? undefined : 20000 }).then(function (data) {
         if (seq !== routeSeq) return;
         applyBadgeCounts(data);
         var list = asArray(data, ['notifications', 'items']);
@@ -1802,7 +1875,7 @@
     app.innerHTML = '<div class="screen-head"><h1>Surprise check-ins &amp; jokes</h1>' +
       '<p>Send a kind, platonic check-in or a gentle joke to your subscribers\' diary DMs — now, or scheduled. ' +
       'Friends who opted out never receive them.</p></div>' +
-      '<div id="checkins-body">' + wakingCard('your check-ins') + '</div>';
+      '<div id="checkins-body">' + connectingCard('your check-ins') + '</div>';
     reloadView = function () { viewCheckins(seq); };
     loadApi('/api/checkins').then(function (data) {
       if (seq !== routeSeq) return;
@@ -2129,9 +2202,14 @@
           setError(e.message);
         });
     }
+    var pollInFlight = false;
     function poll() {
-      if (stopped || seq !== routeSeq) return;
-      api('/api/random', { timeout: 10000 }).then(applyState).catch(function (e) {
+      if (stopped || seq !== routeSeq || pollInFlight) return;
+      pollInFlight = true;
+      api('/api/random', { timeout: 10000, wakeMs: 30000 }).then(function (d) {
+        pollInFlight = false; failures = 0; setError(''); applyState(d);
+      }).catch(function (e) {
+        pollInFlight = false;
         if (seq !== routeSeq || stopped) return;
         if (e.data && e.data.status === 'replaced') {
           stopped = true; clearInterval(timer);
@@ -2146,7 +2224,7 @@
           return;
         }
         failures++;
-        if (failures >= 2) setError('Reconnecting… our server may be waking up.');
+        if (failures >= 2) setError('Reconnecting…');
       });
     }
 
@@ -2172,7 +2250,7 @@
       var action = btn.getAttribute('data-chat-action');
       if (action === 'leave') {
         stopped = true; store.set('ca_chat_id', null);
-        post('/api/random', { action: 'leave' }, { timeout: 8000 }).catch(function () {})
+        post('/api/random', { action: 'leave' }, { timeout: 8000, noWake: true }).catch(function () {})
           .then(function () { location.hash = '#/'; });
       } else if (action === 'next') {
         setNotice(''); act('next');
@@ -2202,10 +2280,10 @@
     });
 
     post('/api/random', { action: 'start' }, {
-      timeout: 15000, retries: 8,
+      timeout: 25000,
       onRetry: function (n, secs) {
         var s = document.getElementById('chat-connect-status');
-        if (s) s.textContent = 'Still waking our server… (' + secs + 's) Hang tight — you are in line.';
+        if (s) s.textContent = 'Connecting… (' + secs + 's) You are in line.';
       }
     }).then(applyState).catch(function (e) {
       if (seq !== routeSeq) return;
@@ -2504,7 +2582,7 @@
   }
   function viewAdmin(seq) {
     if (!requireLogin()) return;
-    app.innerHTML = '<div class="screen-head"><h1>Admin</h1><p>Moderation queue, all messages, flags, users and subscriptions.</p></div><div id="admin-body">' + wakingCard('the admin dashboard') + '</div>';
+    app.innerHTML = '<div class="screen-head"><h1>Admin</h1><p>Moderation queue, all messages, flags, users and subscriptions.</p></div><div id="admin-body">' + connectingCard('the admin dashboard') + '</div>';
     reloadView = function () { viewAdmin(seq); };
     var gate = meLoaded ? Promise.resolve(me) : fetchMe();
     gate.then(function () {
@@ -2803,7 +2881,7 @@
       var target = document.getElementById('about-menu');
       if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } else if (action === 'logout') {
-      post('/api/auth/logout', {}, { timeout: 8000 }).catch(function () {}).then(function () {
+      post('/api/auth/logout', {}, { timeout: 8000, noWake: true }).catch(function () {}).then(function () {
         clearAuth(); location.hash = '#/'; route();
       });
     } else if (action === 'presence-toggle') {
@@ -3209,6 +3287,11 @@
   setInterval(showInstallBanner, 5000); // safety net: trigger always returns
 
   /* ---------- boot ---------- */
+  wakeApi();         // start any cold wake now, before the user taps
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) wakeApi(); });
+  window.addEventListener('focus', wakeApi);
+  window.addEventListener('online', wakeApi);
+  window.addEventListener('pageshow', wakeApi);
   renderNav();       // instant, from cached user if any
   route();           // landing already painted from static HTML
   fetchMe();         // refresh auth state in the background
