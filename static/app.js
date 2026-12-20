@@ -657,45 +657,21 @@
         '<button data-action="retry-cafs">Try again</button></div>';
     });
   }
-  /* Homepage description: collapsed to two lines with a "more" link
-     (owner Dec 20 2026). The full text stays in the DOM/meta; JS trims
-     the visible prefix so prefix + "… more" fits exactly two lines at
-     any width, and "less" collapses again. */
+  /* Homepage intro (short description + one-life line): collapsed to
+     two lines with a clearly visible "more" link below it; tap expands
+     full text, "less" collapses again (owner Dec 20 2026). */
   function wireHomeDesc() {
-    var desc = document.getElementById('home-desc');
-    var textEl = document.getElementById('home-desc-text');
-    var moreBtn = document.getElementById('home-desc-more');
-    if (!desc || !textEl || !moreBtn) return;
-    var full = textEl.textContent.replace(/\s+/g, ' ').trim();
-    var words = full.split(' ');
-    var expanded = false;
-    function fitsTwoLines() {
-      var lh = parseFloat(getComputedStyle(desc).lineHeight) || 22;
-      return desc.getBoundingClientRect().height <= lh * 2 + 4;
-    }
-    function collapse() {
-      expanded = false;
-      moreBtn.textContent = 'more';
-      moreBtn.setAttribute('aria-expanded', 'false');
-      var lo = 1, hi = words.length, best = 1;
-      while (lo <= hi) {
-        var mid = Math.floor((lo + hi) / 2);
-        textEl.textContent = words.slice(0, mid).join(' ') + '…';
-        if (fitsTwoLines()) { best = mid; lo = mid + 1; } else { hi = mid - 1; }
-      }
-      textEl.textContent = words.slice(0, best).join(' ') + '…';
-    }
-    function expand() {
-      expanded = true;
-      textEl.textContent = full;
-      moreBtn.textContent = 'less';
-      moreBtn.setAttribute('aria-expanded', 'true');
-    }
-    moreBtn.addEventListener('click', function () { expanded ? collapse() : expand(); });
-    var onResize = function () { if (!expanded) collapse(); };
-    window.addEventListener('resize', onResize);
-    onCleanup(function () { window.removeEventListener('resize', onResize); });
-    collapse();
+    document.querySelectorAll('[data-home-more]').forEach(function (btn) {
+      if (btn.dataset.wired) return;
+      btn.dataset.wired = '1';
+      var intro = document.getElementById(btn.getAttribute('aria-controls'));
+      if (!intro) return;
+      btn.addEventListener('click', function () {
+        var collapsed = intro.classList.toggle('is-collapsed');
+        btn.textContent = collapsed ? 'more' : 'less';
+        btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+      });
+    });
   }
   /* Live online count (owner Dec 20 2026): know people are online
      BEFORE tapping Start chatting. Counts only, no identities; Host
@@ -2066,13 +2042,14 @@
       root.innerHTML = '<div class="gate-screen home-screen">' +
         '<img class="home-logo" src="logo-wide.png" alt="cuteyea logo"><p class="home-brand">cuteyea</p>' +
         '<h1><span>Spontaneous chats</span><span>Platonic companionship</span></h1>' +
-        '<p class="home-desc">Connect with anyone across the world. Build companionship without the pressure of dating.</p>' +
-        '<p class="home-motto">You have one life to live \u2014 live it to the fullest through healthy, no-strings-attached conversation with people across the globe.</p>' +
+        '<div class="home-intro-wrap"><p class="home-intro is-collapsed" id="chat-home-intro"><span class="home-desc-text">Connect with anyone across the world. Build companionship without the pressure of dating.</span> <span class="home-motto-text">You have one life to live \u2014 live it to the fullest through healthy, no-strings-attached conversation with people across the globe.</span></p>' +
+        '<button type="button" class="home-more-less" data-home-more aria-expanded="false" aria-controls="chat-home-intro">more</button></div>' +
         '<div class="start-card"><label class="consent"><input type="checkbox" id="chat-adult"><span>I am 18+. I am entering as a Guest. Platonic only; admins can read messages for safety. I accept the <a href="#/terms">Terms of Service</a>.</span></label>' +
         '<p class="error status-line" id="chat-gate-error"></p>' +
         '<p class="online-count" id="chat-online-count" aria-live="polite"></p>' +
         '<button id="chat-gate-start" class="start-btn">Start chatting</button></div>' +
         '<p class="home-links"><a href="#/login">Log in</a> \u00b7 <a href="#/signup">Sign up</a> \u00b7 <a href="#/about">About</a></p></div>';
+      wireHomeDesc();
       wireOnlineCount(document.getElementById('chat-online-count'));
       document.getElementById('chat-gate-start').addEventListener('click', function () {
         if (!document.getElementById('chat-adult').checked) {
