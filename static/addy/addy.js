@@ -1,0 +1,474 @@
+/* /addy admin page (Dec 20 2026). Standalone: setup-password first login
+   (one-time setup key), then password login. Session token in
+   sessionStorage only (cleared when the tab closes), sent as x-addy-token.
+   Talks to the separate API service (window.CA_API_BASE). */
+(function () {
+  'use strict';
+  var qs = new URLSearchParams(location.search);
+  var API = (qs.get('api') || window.CA_API_BASE || 'https://cute-affections-api.onrender.com').replace(/\/+$/, '');
+  var app = document.getElementById('app');
+  var topActions = document.getElementById('top-actions');
+  var data = null;
+  var tab = 'flagged';
+  var flagFilter = { status: 'OPEN', q: '' };
+  var userFilter = { q: '', kind: 'all', role: 'all' };
+
+  function token() { try { return sessionStorage.getItem('ca_addy_token'); } catch (e) { return null; } }
+  function setToken(t) {
+    try {
+      if (t) sessionStorage.setItem('ca_addy_token', t);
+      else sessionStorage.removeItem('ca_addy_token');
+    } catch (e) {}
+  }
+  function esc(v) {
+    return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function money(c) { return '$' + ((Number(c) || 0) / 100).toFixed(2); }
+  function fmt(v) { var d = new Date(v); return isNaN(d) ? '' : d.toLocaleString(); }
+
+  function api(path, opts) {
+    opts = opts || {};
+    var headers = {};
+    if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
+    if (token()) headers['x-addy-token'] = token();
+    return fetch(API + path, {
+      method: opts.method || 'GET', headers: headers,
+      body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) {
+        if (r.ok) return d;
+        var err = new Error(d.error || ('Request failed (' + r.status + ')'));
+        err.status = r.status; err.data = d;
+        throw err;
+      });
+    }, function () {
+      throw new Error('Could not reach the server. It may be waking up — try again in a moment.');
+    });
+  }
+  function post(path, body) { return api(path, { method: 'POST', body: body || {} }); }
+
+  /* ---------------- auth screens ---------------- */
+  function renderTop() {
+    topActions.innerHTML = token()
+      ? '<button type="button" class="small" id="logout-btn">Log out</button>' : '';
+    var b = document.getElementById('logout-btn');
+    if (b) b.addEventListener('click', function () {
+      post('/api/addy/auth', { action: 'logout' }).catch(function () {});
+      setToken(null); data = null; boot();
+    });
+  }
+
+  function viewSetup() {
+    renderTop();
+    app.innerHTML = '<div class="card auth-card"><h1>Set your admin password</h1>' +
+      '<p class="muted">First login: enter the one-time setup key you were given, then choose the password for this admin page. The setup key stops working once the password is set.</p>' +
+      '<form id="setup-form">' +
+      '<label for="setup-key">One-time setup key</label>' +
+      '<input id="setup-key" autocomplete="off" autocapitalize="characters" required placeholder="XXXX-XXXX-XXXX-XXXX">' +
+      '<label for="setup-pw">New admin password</label>' +
+      '<input id="setup-pw" type="password" autocomplete="new-password" required placeholder="At least 10 characters, letters + numbers">' +
+      '<label for="setup-pw2">Confirm password</label>' +
+      '<input id="setup-pw2" type="password" autocomplete="new-password" required>' +
+      '<p class="error" id="setup-error" role="alert"></p>' +
+      '<button type="submit">Set password &amp; open admin</button></form></div>';
+    document.getElementById('setup-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var err = document.getElementById('setup-error');
+      var pw = document.getElementById('setup-pw').value;
+      if (pw !== document.getElementById('setup-pw2').value) {
+        err.textContent = 'Passwords do not match.'; return;
+      }
+      err.textContent = 'Setting up…';
+      post('/api/addy/auth', {
+        action: 'setup', password: pw,
+        setupKey: document.getElementById('setup-key').value
+      }).then(function (d) {
+        setToken(d.token); loadDashboard();
+      }).catch(function (e2) { err.textContent = e2.message; });
+    });
+  }
+
+  function viewLogin() {
+    renderTop();
+    app.innerHTML = '<div class="card auth-card"><h1>Admin login</h1>' +
+      '<p class="muted">Enter your admin password to manage flagged conversations and registered users.</p>' +
+      '<form id="login-form">' +
+      '<label for="login-pw">Admin password</label>' +
+      '<input id="login-pw" type="password" autocomplete="current-password" required>' +
+      '<p class="error" id="login-error" role="alert"></p>' +
+      '<button type="submit">Log in</button></form></div>';
+    document.getElementById('login-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var err = document.getElementById('login-error');
+      err.textContent = 'Checking…';
+      post('/api/addy/auth', {
+        action: 'login', password: document.getElementById('login-pw').value
+      }).then(function (d) {
+        setToken(d.token); loadDashboard();
+      }).catch(function (e2) {
+        err.textContent = e2.message;
+        if (e2.data && e2.data.needsSetup) viewSetup();
+      });
+    });
+  }
+
+  /* ---------------- dashboard ---------------- */
+  function loadDashboard() {
+    renderTop();
+    app.innerHTML = '<div class="card"><p>Loading dashboard… (the server may take a moment to wake)</p></div>';
+    api('/api/addy/data').then(function (d) {
+      data = d; renderDashboard();
+    }).catch(function (e) {
+      if (e.status === 401) { setToken(null); boot(); return; }
+      app.innerHTML = '<div class="card"><h1>Could not load</h1><p class="error">' + esc(e.message) +
+        '</p><button type="button" id="retry-btn">Retry</button></div>';
+      document.getElementById('retry-btn').addEventListener('click', loadDashboard);
+    });
+  }
+
+  function personLabel(p) {
+    if (!p) return '—';
+    var name = p.handle ? '@' + p.handle : (p.displayName || 'Guest');
+    var tags = '';
+    if (p.role === 'CAF') tags += ' <span class="badge caf">♥ CAF</span>';
+    else if (p.kind === 'guest') tags += ' <span class="badge">Guest</span>';
+    else if (p.role === 'CLIENT') tags += ' <span class="badge">Friend</span>';
+    if (p.status === 'BANNED') tags += ' <span class="badge banned">Banned</span>';
+    if (p.kind && p.kind !== 'human' && p.kind !== 'guest') tags += ' <span class="badge">' + esc(p.kind) + '</span>';
+    return esc(name) + tags;
+  }
+
+  function renderDashboard() {
+    renderTop();
+    var o = data.overview;
+    var html = '<h1>Admin dashboard</h1>' +
+      '<p class="muted">Flagged conversations, registered users and guest sessions. Admins can read messages for safety (disclosed to users).</p>' +
+      '<div class="stats">' +
+      '<div class="stat"><b>' + o.openFlagged + '</b><span>open flagged</span></div>' +
+      '<div class="stat"><b>' + o.users + '</b><span>registered users</span></div>' +
+      '<div class="stat"><b>' + o.cafs + '</b><span>CAFs (' + o.humanCafs + ' human)</span></div>' +
+      '<div class="stat"><b>' + o.friends + '</b><span>Friends</span></div>' +
+      '<div class="stat"><b>' + o.activeGuestSessions + '</b><span>guests active (10 min)</span></div>' +
+      '<div class="stat"><b>' + o.activeSubscriptions + '</b><span>active subscriptions</span></div>' +
+      '</div>' +
+      '<p class="muted">Accounts: ' + o.kinds.human + ' human · ' + o.kinds.demo + ' demo · ' +
+      o.kinds.qa + ' QA · ' + o.kinds.host + ' host · ' + o.kinds.admin + ' admin</p>' +
+      '<div class="tabs" role="tablist">' +
+      ['flagged', 'users', 'guests', 'settings'].map(function (t) {
+        return '<button type="button" data-tab="' + t + '" class="' + (tab === t ? 'on' : '') + '">' +
+          ({ flagged: 'Flagged conversations', users: 'Registered users', guests: 'Guests', settings: 'Settings' })[t] +
+          '</button>';
+      }).join('') +
+      '<button type="button" class="ghost" id="refresh-btn">Refresh</button></div>' +
+      '<div id="tab-body"></div>';
+    app.innerHTML = html;
+    app.querySelectorAll('[data-tab]').forEach(function (b) {
+      b.addEventListener('click', function () { tab = b.getAttribute('data-tab'); renderDashboard(); });
+    });
+    document.getElementById('refresh-btn').addEventListener('click', loadDashboard);
+    if (tab === 'flagged') renderFlagged();
+    else if (tab === 'users') renderUsers();
+    else if (tab === 'guests') renderGuests();
+    else renderSettings();
+  }
+
+  /* ---- flagged ---- */
+  function renderFlagged() {
+    var body = document.getElementById('tab-body');
+    var items = data.flagged.filter(function (f) {
+      if (flagFilter.status !== 'ALL' && f.status !== flagFilter.status) return false;
+      if (flagFilter.q) {
+        var hay = JSON.stringify(f).toLowerCase();
+        if (hay.indexOf(flagFilter.q.toLowerCase()) < 0) return false;
+      }
+      return true;
+    });
+    body.innerHTML = '<div class="card"><div class="searchbar">' +
+      '<input id="flag-q" type="search" placeholder="Search flagged…" value="' + esc(flagFilter.q) + '">' +
+      '<select id="flag-status">' +
+      ['OPEN', 'RESOLVED', 'DISMISSED', 'ALL'].map(function (s) {
+        return '<option value="' + s + '"' + (flagFilter.status === s ? ' selected' : '') + '>' +
+          (s === 'ALL' ? 'All statuses' : s.charAt(0) + s.slice(1).toLowerCase()) + '</option>';
+      }).join('') + '</select></div>' +
+      (items.length ? items.map(flagItemHtml).join('')
+        : '<p class="muted">Nothing here. No ' + esc(flagFilter.status.toLowerCase()) + ' flagged conversations.</p>') +
+      '</div><div id="conversation-box"></div>';
+    document.getElementById('flag-q').addEventListener('input', function (e) {
+      flagFilter.q = e.target.value; renderFlagged();
+      var q = document.getElementById('flag-q');
+      q.focus(); q.setSelectionRange(q.value.length, q.value.length);
+    });
+    document.getElementById('flag-status').addEventListener('change', function (e) {
+      flagFilter.status = e.target.value; renderFlagged();
+    });
+    body.querySelectorAll('[data-flag-open]').forEach(function (b) {
+      b.addEventListener('click', function () { openConversation(b.getAttribute('data-flag-open')); });
+    });
+    body.querySelectorAll('[data-flag-action]').forEach(function (b) {
+      b.addEventListener('click', function () { flagAction(b); });
+    });
+  }
+
+  function flagItemHtml(f) {
+    var typeLabel = f.type === 'random' ? 'Random chat' : f.type === 'dm' ? 'Diary DM' : 'Post';
+    var html = '<div class="flag-item">' +
+      '<div class="row"><span class="badge' + (f.status === 'OPEN' ? ' open' : '') + '">' + esc(f.status) + '</span>' +
+      '<span class="badge">' + typeLabel + '</span><span class="badge">' + esc(f.source) + '</span>' +
+      '<span class="muted">' + esc(fmt(f.createdAt)) + '</span></div>' +
+      '<p style="margin:8px 0 2px"><b>Reason:</b> ' + esc(f.reason || '—') + '</p>' +
+      '<p style="margin:2px 0">Reported: ' + personLabel(f.reported) +
+      (f.reporter ? ' · Reporter: ' + personLabel(f.reporter) : '') + '</p>' +
+      (f.preview ? '<p class="preview">“' + esc(String(f.preview).slice(0, 240)) + '”</p>' : '') +
+      (f.adminNote ? '<p class="muted">Note: ' + esc(f.adminNote) + '</p>' : '') +
+      '<div class="row">' +
+      '<button type="button" class="small" data-flag-open="' + esc(f.id) + '">View conversation</button>';
+    if (f.reportId) {
+      if (f.status !== 'RESOLVED') html += '<button type="button" class="small ghost" data-flag-action="report-resolve" data-id="' + esc(f.id) + '">Resolve</button>';
+      if (f.status !== 'DISMISSED') html += '<button type="button" class="small ghost" data-flag-action="report-dismiss" data-id="' + esc(f.id) + '">Dismiss</button>';
+      if (f.status !== 'OPEN') html += '<button type="button" class="small ghost" data-flag-action="report-reopen" data-id="' + esc(f.id) + '">Reopen</button>';
+      html += '<button type="button" class="small ghost" data-flag-action="report-note" data-id="' + esc(f.id) + '">Add note</button>';
+    }
+    if (f.type === 'post') {
+      if (f.moderationStatus === 'VISIBLE') html += '<button type="button" class="small ghost" data-flag-action="post-hide" data-id="' + esc(f.id) + '">Hide post</button>';
+      if (f.moderationStatus !== 'VISIBLE') html += '<button type="button" class="small ghost" data-flag-action="post-restore" data-id="' + esc(f.id) + '">Restore post</button>';
+    }
+    if (f.messageId) {
+      html += '<button type="button" class="small ghost" data-flag-action="flag-clear" data-id="' + esc(f.id) + '">Clear flag</button>';
+    }
+    if (f.reported && f.reported.handle && f.reported.status !== 'BANNED') {
+      html += '<button type="button" class="small danger" data-flag-action="ban-user" data-id="' + esc(f.id) + '">Ban @' + esc(f.reported.handle) + '</button>';
+    }
+    if (f.reported && f.reported.kind === 'guest' && f.reported.anonId) {
+      html += '<button type="button" class="small danger" data-flag-action="ban-guest" data-id="' + esc(f.id) + '">Ban guest</button>';
+    }
+    return html + '</div></div>';
+  }
+
+  function findFlag(id) {
+    return data.flagged.filter(function (f) { return f.id === id; })[0];
+  }
+
+  function flagAction(btn) {
+    var f = findFlag(btn.getAttribute('data-id'));
+    var action = btn.getAttribute('data-flag-action');
+    if (!f) return;
+    var body = { action: action };
+    if (action.indexOf('report-') === 0) { body.kind = f.reportKind; body.id = f.reportId; }
+    else if (action.indexOf('post-') === 0) { body.id = f.postId; }
+    else if (action === 'flag-clear') {
+      body.kind = f.type === 'dm' ? 'dm' : 'random'; body.id = f.messageId;
+    } else if (action === 'ban-user') {
+      if (!confirm('Ban @' + f.reported.handle + '? They will be signed out immediately.')) return;
+      body = { action: 'user-ban', handle: f.reported.handle };
+    } else if (action === 'ban-guest') {
+      if (!confirm('Ban this guest session?')) return;
+      body = { action: 'guest-ban', anonId: f.reported.anonId };
+    }
+    if (action === 'report-note' || action === 'report-resolve' || action === 'report-dismiss') {
+      var note = prompt('Admin note (optional):', f.adminNote || '');
+      if (note === null && action === 'report-note') return;
+      if (note) body.note = note;
+    }
+    btn.disabled = true;
+    post('/api/addy/action', body).then(loadDashboard)
+      .catch(function (e) { alert(e.message); btn.disabled = false; });
+  }
+
+  function openConversation(id) {
+    var f = findFlag(id);
+    if (!f) return;
+    var box = document.getElementById('conversation-box');
+    box.innerHTML = '<div class="card"><p>Loading conversation…</p></div>';
+    box.scrollIntoView({ behavior: 'smooth' });
+    var path;
+    if (f.type === 'random') path = '/api/addy/conversation?type=random&chatId=' + encodeURIComponent(f.chatId);
+    else if (f.type === 'dm') path = '/api/addy/conversation?type=dm&a=' + encodeURIComponent(f.dmPair[0]) + '&b=' + encodeURIComponent(f.dmPair[1]);
+    else path = '/api/addy/conversation?type=post&id=' + encodeURIComponent(f.postId);
+    api(path).then(function (c) {
+      box.innerHTML = '<div class="card"><h3>Conversation</h3>' +
+        '<p class="muted">Participants: ' + c.participants.map(function (p) {
+          return esc(p.label) + (p.role === 'CAF' ? ' ♥ CAF' : p.kind === 'guest' ? ' (Guest)' : ' (Friend)');
+        }).join(' · ') + (c.status ? ' · Chat ' + esc(c.status.toLowerCase()) : '') + '</p>' +
+        '<div class="messages">' + (c.messages.length ? c.messages.map(function (m) {
+          return '<div class="msg' + (m.flagged ? ' flagged' : '') + '">' +
+            '<div class="who">' + esc(m.from) + ' <span class="when">' + esc(fmt(m.createdAt)) + '</span>' +
+            (m.flagged ? ' <span class="badge open">flagged: ' + esc(m.flagReason || '') + '</span>' : '') + '</div>' +
+            '<div>' + esc(m.body) + '</div></div>';
+        }).join('') : '<p class="muted">No messages.</p>') + '</div>' +
+        '<button type="button" class="ghost small" id="conv-close">Close</button></div>';
+      document.getElementById('conv-close').addEventListener('click', function () { box.innerHTML = ''; });
+    }).catch(function (e) {
+      box.innerHTML = '<div class="card"><p class="error">' + esc(e.message) + '</p></div>';
+    });
+  }
+
+  /* ---- users ---- */
+  function renderUsers() {
+    var body = document.getElementById('tab-body');
+    var items = data.users.filter(function (u) {
+      if (userFilter.kind !== 'all' && u.kind !== userFilter.kind) return false;
+      if (userFilter.role !== 'all' && u.role !== userFilter.role) return false;
+      if (userFilter.q) {
+        var hay = (u.handle + ' ' + u.displayName + ' ' + u.email).toLowerCase();
+        if (hay.indexOf(userFilter.q.toLowerCase()) < 0) return false;
+      }
+      return true;
+    });
+    body.innerHTML = '<div class="card"><div class="searchbar">' +
+      '<input id="user-q" type="search" placeholder="Search handle, name or email…" value="' + esc(userFilter.q) + '">' +
+      '<select id="user-kind">' +
+      [['all', 'All accounts'], ['human', 'Human'], ['demo', 'Demo'], ['qa', 'QA'], ['host', 'Host'], ['admin', 'Admin']].map(function (o) {
+        return '<option value="' + o[0] + '"' + (userFilter.kind === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
+      }).join('') + '</select>' +
+      '<select id="user-role">' +
+      [['all', 'All roles'], ['CAF', 'CAF'], ['CLIENT', 'Friend'], ['ADMIN', 'Admin']].map(function (o) {
+        return '<option value="' + o[0] + '"' + (userFilter.role === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
+      }).join('') + '</select></div>' +
+      '<p class="muted">' + items.length + ' user(s)</p>' +
+      (items.length ? items.map(userItemHtml).join('') : '<p class="muted">No users match.</p>') +
+      '</div>';
+    document.getElementById('user-q').addEventListener('input', function (e) {
+      userFilter.q = e.target.value; renderUsers();
+      var q = document.getElementById('user-q');
+      q.focus(); q.setSelectionRange(q.value.length, q.value.length);
+    });
+    document.getElementById('user-kind').addEventListener('change', function (e) {
+      userFilter.kind = e.target.value; renderUsers();
+    });
+    document.getElementById('user-role').addEventListener('change', function (e) {
+      userFilter.role = e.target.value; renderUsers();
+    });
+    body.querySelectorAll('[data-user-action]').forEach(function (b) {
+      b.addEventListener('click', function () { userAction(b); });
+    });
+  }
+
+  function userItemHtml(u) {
+    var L = u.ledger;
+    var html = '<div class="user-item">' +
+      '<div class="row"><b>' + esc(u.displayName) + '</b> <span>@' + esc(u.handle) + '</span>' +
+      (u.role === 'CAF' ? '<span class="badge caf">♥ CAF</span>'
+        : u.role === 'ADMIN' ? '<span class="badge">ADMIN</span>' : '<span class="badge">Friend</span>') +
+      '<span class="badge">' + esc(u.kind) + '</span>' +
+      (u.status !== 'ACTIVE' ? '<span class="badge banned">' + esc(u.status) + '</span>' : '') +
+      '</div>' +
+      '<p class="muted" style="margin:4px 0">' + esc(u.email) + ' · joined ' + esc(fmt(u.createdAt)) +
+      ' · email ' + (u.emailVerified ? 'verified' : 'not verified') +
+      ' · availability ' + esc(u.availability) + (u.availableForRandom ? ' (in chat pool)' : '') +
+      (u.priceCents ? ' · suggests ' + money(u.priceCents) : '') + '</p>' +
+      '<p class="muted" style="margin:4px 0">Subs: ' + u.activeSubsAsClient + ' paying · ' +
+      u.activeSubsAsCaf + ' subscribers · Tips received ' + money(L.tipsReceivedCents) +
+      ' · Sub income ' + money(L.subsReceivedCents) + ' · Paid out ' +
+      money(L.tipsSentCents + L.subsPaidCents) + ' (mock ledger)</p>' +
+      '<div class="row">';
+    if (u.status !== 'DELETED' && u.role !== 'ADMIN') {
+      if (u.status !== 'BANNED') html += '<button type="button" class="small danger" data-user-action="user-ban" data-handle="' + esc(u.handle) + '">Ban</button>';
+      else html += '<button type="button" class="small ghost" data-user-action="user-unban" data-handle="' + esc(u.handle) + '">Unban</button>';
+      if (u.status === 'ACTIVE') html += '<button type="button" class="small ghost" data-user-action="user-suspend" data-handle="' + esc(u.handle) + '">Suspend</button>';
+      if (u.status === 'SUSPENDED') html += '<button type="button" class="small ghost" data-user-action="user-unban" data-handle="' + esc(u.handle) + '">Reinstate</button>';
+      html += u.role === 'CAF'
+        ? '<button type="button" class="small ghost" data-user-action="user-role-client" data-handle="' + esc(u.handle) + '">Make Friend</button>'
+        : '<button type="button" class="small ghost" data-user-action="user-role-caf" data-handle="' + esc(u.handle) + '">Make CAF</button>';
+      html += '<button type="button" class="small ghost" data-user-action="user-availability-off" data-handle="' + esc(u.handle) + '">Availability off</button>';
+      if (u.emailVerified) html += '<button type="button" class="small ghost" data-user-action="user-verify-reset" data-handle="' + esc(u.handle) + '">Reset verification</button>';
+      html += '<button type="button" class="small danger" data-user-action="user-delete" data-handle="' + esc(u.handle) + '">Delete account</button>';
+    }
+    return html + '</div></div>';
+  }
+
+  function userAction(btn) {
+    var handle = btn.getAttribute('data-handle');
+    var action = btn.getAttribute('data-user-action');
+    var body = { action: action, handle: handle };
+    if (action === 'user-role-caf') body = { action: 'user-role', handle: handle, role: 'CAF' };
+    if (action === 'user-role-client') body = { action: 'user-role', handle: handle, role: 'CLIENT' };
+    if (action === 'user-ban' && !confirm('Ban @' + handle + '? They will be signed out immediately.')) return;
+    if (action === 'user-delete') {
+      var typed = prompt('Delete @' + handle + ' permanently? Type the handle to confirm:');
+      if (typed === null) return;
+      body.confirm = typed;
+    }
+    btn.disabled = true;
+    post('/api/addy/action', body).then(loadDashboard)
+      .catch(function (e) { alert(e.message); btn.disabled = false; });
+  }
+
+  /* ---- guests ---- */
+  function renderGuests() {
+    var body = document.getElementById('tab-body');
+    body.innerHTML = '<div class="card"><h3>Guest sessions</h3>' +
+      (data.guests.length ? '<table><tr><th>Guest</th><th>Status</th><th>Last seen</th><th></th></tr>' +
+        data.guests.map(function (g) {
+          return '<tr><td>' + esc(g.label) + '</td><td>' + esc(g.status) + '</td><td>' +
+            esc(fmt(g.lastSeenAt)) + '</td><td>' +
+            (g.status === 'BANNED'
+              ? '<button type="button" class="small ghost" data-guest-action="guest-unban" data-id="' + esc(g.id) + '">Unban</button>'
+              : '<button type="button" class="small danger" data-guest-action="guest-ban" data-id="' + esc(g.id) + '">Ban</button>') +
+            '</td></tr>';
+        }).join('') + '</table>'
+        : '<p class="muted">No guest sessions yet.</p>') + '</div>';
+    body.querySelectorAll('[data-guest-action]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        post('/api/addy/action', { action: b.getAttribute('data-guest-action'), anonId: b.getAttribute('data-id') })
+          .then(loadDashboard).catch(function (e) { alert(e.message); });
+      });
+    });
+  }
+
+  /* ---- settings ---- */
+  function renderSettings() {
+    var body = document.getElementById('tab-body');
+    body.innerHTML = '<div class="card"><h3>Change admin password</h3>' +
+      '<form id="pw-form"><label for="pw-current">Current password</label>' +
+      '<input id="pw-current" type="password" autocomplete="current-password" required>' +
+      '<label for="pw-new">New password</label>' +
+      '<input id="pw-new" type="password" autocomplete="new-password" required placeholder="At least 10 characters, letters + numbers">' +
+      '<label for="pw-new2">Confirm new password</label>' +
+      '<input id="pw-new2" type="password" autocomplete="new-password" required>' +
+      '<p class="error" id="pw-error" role="alert"></p>' +
+      '<button type="submit">Change password</button></form>' +
+      '<p class="muted">Changing the password signs out every other admin session.</p></div>' +
+      '<div class="card"><h3>Recent admin actions</h3>' +
+      (data.auditLog.length ? '<table><tr><th>When</th><th>Who</th><th>Action</th><th>Target</th><th>Detail</th></tr>' +
+        data.auditLog.map(function (a) {
+          return '<tr><td>' + esc(fmt(a.createdAt)) + '</td><td>' + esc(a.adminHandle) + '</td><td>' +
+            esc(a.action) + '</td><td>' + esc(a.targetHandle || '') + '</td><td>' +
+            esc(a.detail || '') + (a.note ? ' — ' + esc(a.note) : '') + '</td></tr>';
+        }).join('') + '</table>'
+        : '<p class="muted">No admin actions yet.</p>') + '</div>';
+    document.getElementById('pw-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var err = document.getElementById('pw-error');
+      var pw = document.getElementById('pw-new').value;
+      if (pw !== document.getElementById('pw-new2').value) {
+        err.textContent = 'New passwords do not match.'; return;
+      }
+      post('/api/addy/auth', {
+        action: 'change-password',
+        password: document.getElementById('pw-current').value, newPassword: pw
+      }).then(function (d) {
+        setToken(d.token);
+        err.style.color = 'green'; err.textContent = 'Password changed.';
+      }).catch(function (e2) { err.textContent = e2.message; });
+    });
+  }
+
+  /* ---------------- boot ---------------- */
+  function boot() {
+    renderTop();
+    app.innerHTML = '<div class="card"><p>Loading admin…</p></div>';
+    api('/api/addy/auth').then(function (s) {
+      if (!s.passwordSet) viewSetup();
+      else if (s.authenticated) loadDashboard();
+      else { setToken(null); viewLogin(); }
+    }).catch(function (e) {
+      app.innerHTML = '<div class="card"><h1>Could not reach the server</h1>' +
+        '<p class="error">' + esc(e.message) + '</p>' +
+        '<button type="button" id="retry-btn">Retry</button></div>';
+      document.getElementById('retry-btn').addEventListener('click', boot);
+    });
+  }
+  boot();
+})();
