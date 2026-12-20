@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { addySession } from '@/lib/addy';
+import { listActivity } from '@/lib/activity';
 
 export const dynamic = 'force-dynamic';
 const guestLabel = (label) => String(label || '').replace(/^Stranger\b/, 'Guest');
@@ -20,6 +21,8 @@ const person = (u) => u && ({
 export async function GET(req) {
   const session = await addySession(req).catch(() => null);
   if (!session) return NextResponse.json({ error: 'Log in first.' }, { status: 401 });
+  const activityMinutes = Math.min(10080, Math.max(1,
+    Number(new URL(req.url).searchParams.get('activityMinutes')) || 20));
 
   const [users, reports, randomReports, flaggedDms, flaggedRandom, flaggedPosts,
     anons, participants, ledger, subs, auditLog] = await Promise.all([
@@ -38,6 +41,7 @@ export async function GET(req) {
     db.subscription.findMany({ include: { client: true, caf: true }, orderBy: { createdAt: 'desc' }, take: 500 }),
     db.adminAuditLog.findMany({ orderBy: { createdAt: 'desc' }, take: 50 }),
   ]);
+  const activity = await listActivity(activityMinutes).catch(() => ({ sinceMinutes: activityMinutes, events: [], people: [] }));
 
   const userById = new Map(users.map((u) => [u.id, u]));
   const participantById = new Map(participants.map((p) => [p.id, p]));
@@ -174,6 +178,7 @@ export async function GET(req) {
       id: a.id, label: guestLabel(a.label), status: a.status,
       createdAt: a.createdAt, lastSeenAt: a.lastSeenAt,
     })),
+    activity,
     auditLog: auditLog.map((a) => ({
       id: a.id, adminHandle: a.adminHandle, action: a.action,
       targetType: a.targetType, targetHandle: a.targetHandle,
