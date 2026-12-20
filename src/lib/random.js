@@ -10,7 +10,17 @@ import { sessionSecret } from './session-token';
 // works (tokens are 24 random bytes), it just loses the pepper, and
 // session auth itself fails closed in that state anyway.
 const hash = (v) => crypto.createHash('sha256').update((sessionSecret() || 'no-secret-configured') + v).digest('hex');
-export const FRESH_MS = 25000;
+// Mobile app-switch grace (Dec 20 2026 bug): phones suspend timers/polling
+// when the user switches apps, so lastSeenAt goes stale through no fault of
+// the user. Previously FRESH_MS=25s ended the CHAT (partner-disconnected)
+// after ~25s unseen. Now: a matched chat / queue place survives a temporary
+// disconnect for GRACE_MS; the partner sees "reconnecting" meanwhile.
+// Matching still only pairs people seen recently (MATCH_FRESH_MS) so nobody
+// is matched to someone who has been gone for minutes.
+export const GRACE_MS = 10 * 60 * 1000; // chat/queue survives 10 min unseen
+export const MATCH_FRESH_MS = 90 * 1000; // matchable if seen in last 90s
+export const RECONNECTING_MS = 20 * 1000; // partner unseen this long = reconnecting
+export const FRESH_MS = MATCH_FRESH_MS;
 // Dec 20 terminology: unregistered users are Guests. Normalize legacy
 // Stranger labels already stored in the DB so they never display again.
 export const guestLabel = (label) => String(label || '').replace(/^Stranger\b/, 'Guest');
@@ -64,7 +74,10 @@ export async function ensureParticipant() {
 }
 
 export async function expireStale() {
-  const cutoff = new Date(Date.now() - FRESH_MS);
+  // Only after the full grace period — temporary app switches / screen
+  // locks / network drops never end a chat. Explicit leave/next/block
+  // still end immediately via endChat callers.
+  const cutoff = new Date(Date.now() - GRACE_MS);
   const stale = await db.participant.findMany({ where: { lastSeenAt: { lt: cutoff }, state: { in: ['WAITING', 'CHATTING'] } } });
   for (const p of stale) {
     if (p.currentChatId) await endChat(p.currentChatId, 'partner-disconnected', p.id).catch(() => {});
@@ -233,6 +246,9 @@ export async function participantState(p) {
       subscribedToMe = !!(s2 && s2.status === 'ACTIVE' && (!s2.currentPeriodEnd || s2.currentPeriodEnd > new Date()));
     }
   }
+  const partnerSeenAgoMs = partner?.lastSeenAt ? Date.now() - new Date(partner.lastSeenAt).getTime() : null;
   return { me: { ...me, displayName: guestLabel(me.displayName) }, status: 'chatting', chat, partner: partner ? { ...partner, displayName: guestLabel(partner.displayName) } : partner, partnerUser, subscribed, subscribedToMe,
+    partnerReconnecting: partnerSeenAgoMs != null && partnerSeenAgoMs > RECONNECTING_MS,
+    partnerSeenAgoMs, graceMs: GRACE_MS,
     messages: chat.messages.map(m => ({ id: m.id, body: m.body, mine: m.senderId === me.id, at: m.createdAt, kind: m.kind || 'TEXT', offerPriceCents: m.offerPriceCents ?? null, offerStatus: m.offerStatus ?? null })) };
 }
