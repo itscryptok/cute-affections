@@ -1,11 +1,14 @@
 import { db } from '@/lib/db';
 import { Badge, Avatar } from '@/components/ui';
 import { StartChat } from '@/components/random-ui';
+import { placeholderState, visibleInDirectory } from '@/lib/placeholder';
 export const dynamic='force-dynamic';
 export const metadata={title:'cuteyea — Spontaneous chats — Platonic companionship',
  description:'Cuteyea connects you with people around the world for spontaneous chats that are intended to lead to genuine companionship — sharing humor, laughs, thoughtful life events and experiences without the pressure of turning into a romantic date.'};
 export default async function Home(){
-  const cafs = await db.user.findMany({where:{role:'CAF',status:'ACTIVE'},take:6,orderBy:{createdAt:'asc'}}).catch(()=>[]);
+  const phState = await placeholderState(db).catch(()=>null);
+  const allCafs = await db.user.findMany({where:{role:'CAF',status:'ACTIVE'},orderBy:{createdAt:'asc'}}).catch(()=>[]);
+  const cafs = allCafs.filter(c=>visibleInDirectory(c, phState)).slice(0,6);
   return <>
     <section className="hero"><div>
       <p className="muted">Connect without cheating · for married &amp; committed people who intend to stay faithful</p>
@@ -22,10 +25,10 @@ export default async function Home(){
     </div>
     <h2>Meet some registered Cute Affection Friends</h2>
     <div className="grid">{cafs.map(c=><div className="card" key={c.id}>
-      <div className="row"><Avatar user={c}/><div><a href={`/u/${c.handle}`}><b>{c.displayName}</b></a> <Badge role={c.role}/>
+      <div className="row"><Avatar user={c}/><div><a href={`/u/${c.handle}`}><b>{c.displayName}</b></a> <Badge role={c.role} placeholder={c.placeholder}/>
       <div className="muted">@{c.handle} · {c.timezone}</div></div></div>
       <p>{c.bio}</p><p className="muted">{c.styleTags} · {c.languages}</p>
-      <p><b>Free to chat</b> · replies {c.replyWindows}</p></div>)}</div>
+      {c.placeholder ? <p className="muted">Sample profile — real CAFs are joining soon.</p> : <p><b>Free to chat</b> · replies {c.replyWindows}</p>}</div>)}</div>
     <p className="muted">Platonic friendship only. No romance, flirting, dating, sexual content, meetings, or therapy. Admins can read messages for safety; contact details are blocked. CAFs are self-registered, not screened or vetted.</p>
   </>;
 }
