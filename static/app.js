@@ -2898,6 +2898,7 @@
     '/notifications': 'Notifications | cuteyea',
     '/checkins': 'Surprise check-ins & jokes | cuteyea',
     '/admin': 'Admin | cuteyea',
+    '/addy': 'addy — cuteyea admin',
     '/about': 'How it works | cuteyea',
     '/rules': 'Rules | cuteyea',
     '/terms': 'Terms of Service | cuteyea',
@@ -2930,7 +2931,8 @@
     });
     app.scrollTop = 0;
 
-    if (path === '/') viewHome(seq);
+    if (path === '/addy') { location.href = 'addy/'; return; }
+    else if (path === '/') viewHome(seq);
     else if (path === '/chat') viewChat(seq);
     else if (path === '/cafs') viewCafs(seq, query);
     else if (path === '/feed') viewFeed(seq);
