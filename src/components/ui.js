@@ -10,7 +10,7 @@ export function Avatar({user,size=44}){ const initials=(user.displayName||user.h
 async function post(url,body){ const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   const d=await r.json().catch(()=>({})); if(!r.ok) throw new Error(d.error||'Something went wrong'); return d; }
 export function AuthForm({mode}){
-  const router=useRouter(); const [err,setErr]=useState(''); const [busy,setBusy]=useState(false);
+  const router=useRouter(); const [err,setErr]=useState(''); const [busy,setBusy]=useState(false); const [confirming,setConfirming]=useState(false);
   async function submit(e){ e.preventDefault(); setBusy(true); setErr('');
     const f=new FormData(e.target); const body=Object.fromEntries(f.entries());
     body.adult=f.get('adult')==='on'; body.consent=f.get('consent')==='on';
@@ -55,13 +55,16 @@ export function SubscribeBox({handle,priceCents,active,loggedIn}){
   async function act(action){ setBusy(true); setErr('');
     try{ await post('/api/subscribe',{handle,action}); router.refresh(); }
     catch(x){ setErr(x.message);} setBusy(false); }
-  if(!loggedIn) return <a className="button" href="/login">Log in to subscribe — {money(priceCents)}/month</a>;
+  if(!loggedIn) return <a className="button" href="/login">Subscribe</a>;
   return <div>{err && <p className="error">{err}</p>}
     {active ? <><p className="ok">Subscription active — private diary DM unlocked.</p>
       <a className="button" href={`/messages/${handle}`}>Open diary DM</a>{' '}
       <button className="ghost" disabled={busy} onClick={()=>act('cancel')}>Cancel at period end</button>
       <span className="muted"> Access continues to period end; undo in <a href="/subscriptions">Subscriptions</a>.</span></>
-    : <button disabled={busy} onClick={()=>act('subscribe')}>Subscribe {money(priceCents)}/month — unlock private diary DM (mock checkout)</button>}
+    : confirming ? <><p><b>{money(priceCents)}/month</b> — unlock private diary DM (mock checkout, no real card charged yet). Cancel anytime.</p>
+      <button disabled={busy} onClick={()=>act('subscribe')}>Confirm — subscribe {money(priceCents)}/month</button>{' '}
+      <button className="ghost" disabled={busy} onClick={()=>setConfirming(false)}>Not now</button></>
+    : <button disabled={busy} onClick={()=>setConfirming(true)}>Subscribe</button>}
   </div>;
 }
 export function MessageForm({handle}){
