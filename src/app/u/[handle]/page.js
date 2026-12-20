@@ -22,7 +22,7 @@ export default async function Profile({params}){
       <div className="muted">@{u.handle} · {u.followers.length} followers · {u.following.length} following</div></div></div>
       <p>{u.bio}</p>
       {u.role==='CAF' && <p className="muted">{u.timezone} · {u.languages} · {u.styleTags}<br/>
-        Reply windows: {u.replyWindows} · {u.availability} · {u.subsAsCaf.length}/{u.capacity} subscribers</p>}
+        Reply windows: {u.replyWindows} · {u.availability}</p>}
       <div className="row">{me && me.id!==u.id && <FollowButton handle={u.handle} following={following}/>}
       {me && me.id!==u.id && <ReportBlock handle={u.handle}/>}</div>
       {u.role==='CAF' && (!me || me.id!==u.id) &&
