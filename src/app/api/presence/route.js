@@ -4,6 +4,7 @@ import { currentUser, refreshedToken } from '@/lib/auth';
 import { ensureParticipant, tryMatchAll } from '@/lib/random';
 import { badgeCounts } from '@/lib/notify';
 import { processDueCheckins } from '@/lib/checkins';
+import { recordActivity } from '@/lib/activity';
 
 export async function GET() {
   const u = await currentUser();
@@ -29,6 +30,7 @@ export async function POST(req) {
     await tryMatchAll();
     await processDueCheckins(); // heartbeat poll delivers due check-ins (throttled, no cron at $0)
     const p = await db.participant.findUnique({ where: { id: participant.id } });
+    await recordActivity(p, p.currentChatId ? 'in-chat' : (p.state === 'WAITING' ? 'waiting' : 'browsing'));
     // Refresh-on-activity (Batch 5): swap legacy/>24h-old tokens on heartbeat.
     const token = await refreshedToken(u).catch(() => null);
     return NextResponse.json({ available: !!u.availableForRandom, state: p.state, currentChatId: p.currentChatId, ...(await badgeCounts(u.id)), ...(token ? { token } : {}) });
@@ -44,5 +46,6 @@ export async function POST(req) {
   }
   await tryMatchAll();
   const p = await db.participant.findUnique({ where: { id: participant.id } });
+  await recordActivity(p, on ? 'waiting' : 'left', on ? (p.currentChatId ? 'in-chat' : 'waiting') : 'left');
   return NextResponse.json({ available: on, state: p.state, currentChatId: p.currentChatId });
 }
