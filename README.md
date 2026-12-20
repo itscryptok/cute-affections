@@ -325,8 +325,9 @@ subscription by suggestion" or the preferred tier labelled as a suggestion.
 ## Dec 19, 2026 — CAF-only icons, dual role, priority, ledger
 - Tip/Subscribe are small icon buttons **below the partner username** in
   random chat + diary DM, shown **only for a registered CAF** partner
-  (never Stranger/Friend/self). First tap = tooltip ("Tip"/"Subscribe"/
-  "Subscribed"), second tap = payment/manage sheet. Server also rejects
+  (never Stranger/Friend/self). First tap = underlined tooltip link ("Tip my time"/
+  "Subscribe"/"Subscribed"); tapping the tooltip link or the icon again
+  opens the payment/manage sheet. Server also rejects
   tip/subscribe to non-CAF (403) and self-pay (400).
 - **Dual role:** a Friend can register as CAF on the same account
   (profile → "Become a CAF", optional $10/$20/$30/$40); CAFs keep Friend
