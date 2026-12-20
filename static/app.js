@@ -3297,6 +3297,10 @@
       var refreshing = false;
       navigator.serviceWorker.addEventListener('controllerchange', function () {
         if (refreshing) return;
+        // Never reload mid-splash: it restarts/blanks the loading bar and
+        // delays the homepage. The shell is network-first, so this load
+        // is already fresh; the new worker controls the next open.
+        if (document.getElementById('splash')) return;
         try {
           var last = +sessionStorage.getItem('ca_sw_reload_at') || 0;
           if (Date.now() - last < 15000) return;
