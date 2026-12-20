@@ -24,7 +24,7 @@ export function StartChat() {
       <span>I am 18 or older. I understand this is platonic friendship only — no romance, dating or therapy — and admins can read messages for safety.</span></label>
     {err && <p className="error">{err}</p>}
     <button onClick={start} style={{ fontSize: 19, padding: '14px 22px' }}>Start chatting — no signup needed</button>
-    <p className="muted">You will be paired with a random person. Logged-in friends with a username are paired first; subscribers are paired with their Friend first.</p>
+    <p className="muted">You will be paired with a random person. Enter as a Guest. Subscription and tip priority come first, then an available CAF, then a logged-in Friend.</p>
   </div>;
 }
 
@@ -44,7 +44,7 @@ export function AvailabilityToggle() {
     if (d) setState(s => ({ ...s, ...d }));
   }
   return <span className="row" style={{ gap: 6 }}>
-    <button className="ghost" onClick={toggle} title="Be paired with random visitors">
+    <button className="ghost" onClick={toggle} title="Be paired with Guests in spontaneous chats">
       {state.available ? '● Available for random chats' : '○ Available for random chats'}
     </button>
     {state.currentChatId && <a className="button" href="/chat">Open chat</a>}
@@ -126,7 +126,7 @@ export function RandomChat() {
   if (st.status === 'waiting' || st.status === 'idle') {
     return <div className="card" style={{ textAlign: 'center', padding: 36 }}>
       <h2>Connecting...</h2>
-      <p className="muted">Finding a friend to connect you to</p>
+      <p className="muted">Finding someone to connect you to</p>
       <div className="waiting-heart" aria-hidden="true">💜</div>
       <p className="muted">Platonic friendship only. Admins can read messages for safety. Contact details are blocked.</p>
       {err && <p className="error">{err}</p>}
@@ -142,7 +142,7 @@ export function RandomChat() {
           <b style={{ fontSize: 20 }}>{p.displayName}</b>{' '}
           {p.role === 'CAF' && <span className="badge">♥ CAF</span>}
           {p.handle && <span className="muted"> @{p.handle}</span>}
-          {!p.handle && <span className="muted"> (random visitor)</span>}
+          {!p.handle && <span className="muted"> (Guest)</span>}
         </div>
         {p.handle && <div className="row">
           <button onClick={() => setTipOpen(true)}>Tip my time</button>
