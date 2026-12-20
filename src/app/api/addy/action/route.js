@@ -111,6 +111,9 @@ export async function POST(req) {
     if (target.status === 'DELETED') {
       return NextResponse.json({ error: 'This account has been deleted.' }, { status: 409 });
     }
+    if (target.placeholder && ['user-delete', 'user-ban', 'user-suspend', 'user-role'].includes(action)) {
+      return NextResponse.json({ error: 'Sample CAF placeholders are protected from deletion/ban/role change.' }, { status: 409 });
+    }
     if (target.role === 'ADMIN' && action !== 'user-availability-off') {
       return NextResponse.json({ error: 'Admin accounts are protected here.' }, { status: 409 });
     }
