@@ -585,7 +585,7 @@
     var subs = cafSubCount(c);
     return '<div class="card"><div class="row">' + avatar(c) + '<div>' +
       '<a href="' + profileHref(c.handle) + '"><b>' + esc(c.displayName) + '</b></a>' + badge(c.role || 'CAF', c) +
-      '<div class="muted">@' + esc(c.handle) + (directory ? (c.online ? ' · <span class="online-now">● Online</span>' : '') : ' · ' + esc(c.timezone || '')) + '</div></div></div>' +
+      '<div class="muted">@' + esc(c.handle) + ((c.online && !c.placeholder) ? ' · <span class="online-now"><span class="online-dot" aria-hidden="true"></span>Online</span>' : (directory ? '' : ' · ' + esc(c.timezone || ''))) + '</div></div></div>' +
       '<p>' + esc(c.bio || '') + '</p>' +
       (directory
         ? '<p class="muted">' + esc(c.timezone || '') + ' · ' + esc(c.languages || '') + '<br>' + esc(c.styleTags || '') +
@@ -697,10 +697,36 @@
     onCleanup(function () { window.removeEventListener('resize', onResize); });
     collapse();
   }
+  /* Live online count (owner Dec 20 2026): know people are online
+     BEFORE tapping Start chatting. Counts only, no identities; Host
+     counted separately from people. Refreshes every 15s. */
+  function wireOnlineCount(el) {
+    if (!el) return;
+    var stopped = false;
+    function render(d) {
+      var on = (d && d.online) || {}, wait = (d && d.waiting) || {};
+      var total = Number(on.total) || 0, waiting = Number(wait.total) || 0;
+      el.className = 'online-count' + (total ? '' : ' is-quiet');
+      el.innerHTML = '<span class="online-dot" aria-hidden="true"></span><span>' +
+        (total
+          ? total + (total === 1 ? ' person' : ' people') + ' online now' +
+            (waiting ? ' · ' + waiting + ' waiting to chat' : '')
+          : 'No one online right now — Host CAF checks in regularly') +
+        '</span>';
+    }
+    function tick() {
+      if (stopped || !document.body.contains(el)) return;
+      api('/api/presence/online', { timeout: 15000, wakeMs: 60000 }).then(render).catch(function () {});
+    }
+    tick();
+    var timer = setInterval(tick, 15000);
+    onCleanup(function () { stopped = true; clearInterval(timer); });
+  }
   function viewHome(seq) {
     app.innerHTML = HOME_HTML;
     reloadView = function () { viewHome(seq); };
     wireHomeDesc();
+    wireOnlineCount(document.getElementById('online-count'));
     var btn = document.getElementById('start-chat');
     var adult = document.getElementById('start-adult');
     var err = document.getElementById('start-error');
@@ -770,6 +796,9 @@
             (!lang || String(c.languages || '').toLowerCase().indexOf(lang) >= 0) &&
             (!onlineOnly || c.online);
         });
+        list = list.map(function (c, i) { return [c, i]; })
+          .sort(function (a, b) { return ((b[0].online ? 1 : 0) - (a[0].online ? 1 : 0)) || (a[1] - b[1]); })
+          .map(function (x) { return x[0]; }); // online CAFs always on top
         document.getElementById('caf-count').textContent = list.length + ' CAF(s) found';
         document.getElementById('caf-results').innerHTML = list.length
           ? list.map(function (c) { return cafCard(c, true); }).join('')
@@ -2038,8 +2067,10 @@
         '<p class="muted">Enter as a Guest — no account needed. Connect without cheating.</p></div>' +
         '<div class="start-card"><label class="consent"><input type="checkbox" id="chat-adult"><span>I am 18+. I am entering as a Guest. Platonic only; admins can read messages for safety. I accept the <a href="#/terms">Terms of Service</a>.</span></label>' +
         '<p class="error status-line" id="chat-gate-error"></p>' +
+        '<p class="online-count" id="chat-online-count" aria-live="polite"></p>' +
         '<button id="chat-gate-start" class="start-btn">Start chatting</button></div>' +
         '<p class="home-links" style="color:var(--muted)"><a href="#/about">How it works</a></p></div>';
+      wireOnlineCount(document.getElementById('chat-online-count'));
       document.getElementById('chat-gate-start').addEventListener('click', function () {
         if (!document.getElementById('chat-adult').checked) {
           document.getElementById('chat-gate-error').textContent = 'Please attest you are 18 or older first.';
