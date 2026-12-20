@@ -58,7 +58,9 @@ export async function getOrCreateAnon() {
 
 export async function ensureParticipant() {
   const user = await currentUser().catch(() => null);
-  if (user) {
+  // Sample CAF placeholders never match: treat as anonymous if a stale
+  // session somehow exists (login is disabled for them).
+  if (user && !user.placeholder) {
     let p = await db.participant.findUnique({ where: { userId: user.id } });
     const data = { kind: 'USER', displayName: user.displayName, handle: user.handle, role: user.role, lastSeenAt: new Date() };
     p = p ? await db.participant.update({ where: { id: p.id }, data })
