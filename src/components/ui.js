@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-export const Badge = ({role}) => role==='CAF' ? <span className="badge" title="registered Cute Affection Friend">♥ CAF</span> : role==='ADMIN' ? <span className="badge admin">ADMIN</span> : null;
+export const Badge = ({role, placeholder}) => placeholder ? <span className="badge sample" title="Sample profile — not a real person yet">Sample CAF</span> : role==='CAF' ? <span className="badge" title="registered Cute Affection Friend">♥ CAF</span> : role==='ADMIN' ? <span className="badge admin">ADMIN</span> : null;
 import { money } from '@/lib/format';
 export function Avatar({user,size=44}){ const initials=(user.displayName||user.handle).slice(0,2).toUpperCase();
   if(typeof user.avatarData==='string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(user.avatarData))
