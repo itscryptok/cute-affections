@@ -282,7 +282,7 @@
     wakePromise = (function loop() {
       var remaining = deadline - Date.now();
       if (remaining <= 0) { wakePromise = null; return Promise.resolve(false); }
-      return pingHealth(Math.min(25000, remaining)).then(function (ok) {
+      return pingHealth(Math.min(8000, remaining)).then(function (ok) {
         if (ok) { wakePromise = null; return true; }
         if (Date.now() >= deadline) { wakePromise = null; return false; }
         n++;
@@ -2213,14 +2213,21 @@
           setError(e.message);
         });
     }
-    var pollInFlight = false;
+    var pollInFlight = 0, pollGen = 0;
     function poll() {
-      if (stopped || seq !== routeSeq || pollInFlight) return;
-      pollInFlight = true;
-      api('/api/random', { timeout: 10000, wakeMs: 30000 }).then(function (d) {
-        pollInFlight = false; failures = 0; setError(''); applyState(d);
+      // A poll stuck in wake-retry (API deploy restart) must not block
+      // fresh polls: after 8s a new poll supersedes it (generation guard
+      // ignores the stale response), so a matched chat renders in seconds.
+      if (stopped || seq !== routeSeq) return;
+      if (pollInFlight && Date.now() - pollInFlight < 8000) return;
+      pollInFlight = Date.now();
+      var gen = ++pollGen;
+      api('/api/random', { timeout: 8000, wakeMs: 12000 }).then(function (d) {
+        if (gen !== pollGen) return;
+        pollInFlight = 0; failures = 0; setError(''); applyState(d);
       }).catch(function (e) {
-        pollInFlight = false;
+        if (gen !== pollGen) return;
+        pollInFlight = 0;
         if (seq !== routeSeq || stopped) return;
         if (e.data && e.data.status === 'replaced') {
           stopped = true; clearInterval(timer);
