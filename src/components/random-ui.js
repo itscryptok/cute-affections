@@ -155,7 +155,7 @@ export function RandomChat() {
           <button onClick={() => setTipOpen(true)}>Tip my time</button>
           {p.subscribed
             ? <a className="button ghost-link" href="/subscriptions">Subscribed ✓ Manage</a>
-            : <button className="ghost" onClick={subscribe}>Subscribe{p.priceCents ? ` ${money(p.priceCents)}/mo` : ''}</button>}
+            : <button className="ghost" onClick={subscribe}>Subscribe</button>}
         </div>}
       </div>
       <p className="muted" style={{ margin: '6px 0 0' }}>You are {st.me.displayName}{st.me.handle ? ` (@${st.me.handle})` : ''}. Platonic friendship only — no romance, dating or therapy. Admins can read this chat for safety; contact details are blocked. In crisis call/text 988 (US).</p>
