@@ -29,6 +29,7 @@ export async function POST(req){
     await db.subscription.update({where:{id:ex.id},data:{cancelAtPeriodEnd:false,cancelledAt:null}});
     return NextResponse.json({status:'ACTIVE',cancelAtPeriodEnd:false,dmUnlocked:true});
   }
+  if(caf.placeholder) return NextResponse.json({error:'This is a sample CAF profile — subscriptions open with real CAFs.'},{status:403});
   if(!isCaf(caf)) return NextResponse.json({error:'Subscriptions go to a registered CAF only.'},{status:403});
   const activeCount = await db.subscription.count({where:{cafId:caf.id,status:'ACTIVE'}});
   if(activeCount>=caf.capacity && ex?.status!=='ACTIVE') return NextResponse.json({error:'This CAF is at capacity.'},{status:409});
