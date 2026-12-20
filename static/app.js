@@ -3007,9 +3007,14 @@
      often never fire it (engagement heuristics), which left the owner
      seeing no trigger at all. Android "Add" uses the native prompt
      when available, else manual Chrome-menu instructions. iOS "How"
-     opens Add-to-Home-Screen instructions. Hidden when already
-     installed (standalone) or dismissed (7 days, v2 key so the new
-     trigger is seen even if the old one was dismissed). */
+     opens Add-to-Home-Screen instructions. Hidden only when already
+     installed (standalone) or dismissed for THIS browser session:
+     the old 7-day dismissal hid the trigger after one tap on Add +
+     declining Chrome's prompt (owner: "not seeing the pwa trigger
+     again", Dec 20), so dismissal is session-only and the old v2
+     key is cleared on sight. Trigger re-checks on route change,
+     visibility/focus return, and a slow interval so it always comes
+     back after leaving a live chat. */
   var deferredInstallPrompt = null;
   function isStandaloneApp() {
     return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
@@ -3041,11 +3046,11 @@
     return /mobile|tablet|kindle|silk|playbook/i.test(navigator.userAgent);
   }
   function installDismissed() {
-    var until = Number(store.get('ca_install_dismissed_until_v2') || 0);
-    return until > Date.now();
+    try { localStorage.removeItem('ca_install_dismissed_until_v2'); } catch (e) {}
+    try { return sessionStorage.getItem('ca_install_dismissed_session') === '1'; } catch (e) { return false; }
   }
   function dismissInstall() {
-    store.set('ca_install_dismissed_until_v2', String(Date.now() + 7 * 24 * 3600 * 1000));
+    try { sessionStorage.setItem('ca_install_dismissed_session', '1'); } catch (e) {}
     var b = document.getElementById('install-banner');
     if (b) b.remove();
   }
@@ -3058,17 +3063,21 @@
         if (choice && choice.outcome === 'accepted') {
           var b = document.getElementById('install-banner');
           if (b) b.remove();
-        } else dismissInstall();
-      }).catch(function () { dismissInstall(); });
+        } // declined native prompt: keep trigger visible for next time
+      }).catch(function () { openAndroidInstallSheet(); });
     } else {
       openAndroidInstallSheet();
     }
   }
   function showInstallBanner() {
-    if (isStandaloneApp() || installDismissed()) return;
-    if (document.getElementById('install-banner')) return;
+    var existing = document.getElementById('install-banner');
     var path = currentPath();
-    if (path === '/chat' || path.indexOf('/messages/') === 0) return; // never over a live chat
+    if (path === '/chat' || path.indexOf('/messages/') === 0) {
+      if (existing) existing.remove(); // never over a live chat; re-added on exit
+      return;
+    }
+    if (isStandaloneApp() || installDismissed()) { if (existing) existing.remove(); return; }
+    if (existing) return;
     var ios = isIosDevice();
     // Phones, tablets and other mobile devices always see the trigger
     // (How on iOS/iPadOS, Add elsewhere); desktop only with a native prompt.
@@ -3082,7 +3091,7 @@
       '<span class="install-banner-text install-banner-text--one">Add as an app to your phone</span>' +
       '<button type="button" class="install-btn" data-install-go>' + (ios ? 'How' : 'Add') + '</button>' +
       '<button type="button" class="install-dismiss" data-install-dismiss aria-label="Dismiss">\u2715</button>';
-    document.querySelector('.app-shell').appendChild(banner);
+    (document.querySelector('.app-shell') || document.body).appendChild(banner);
     banner.addEventListener('click', function (e) {
       if (e.target.closest('[data-install-dismiss]')) { dismissInstall(); return; }
       if (!e.target.closest('[data-install-go]')) return;
@@ -3171,8 +3180,12 @@
   }
   // Phones see the trigger whether or not beforeinstallprompt fires;
   // re-check on route change so it appears after leaving a live chat.
-  setTimeout(showInstallBanner, 1500);
-  window.addEventListener('hashchange', function () { setTimeout(showInstallBanner, 800); });
+  setTimeout(showInstallBanner, 800);
+  window.addEventListener('hashchange', function () { setTimeout(showInstallBanner, 300); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) setTimeout(showInstallBanner, 300); });
+  window.addEventListener('focus', function () { setTimeout(showInstallBanner, 300); });
+  window.addEventListener('pageshow', function () { setTimeout(showInstallBanner, 300); });
+  setInterval(showInstallBanner, 5000); // safety net: trigger always returns
 
   /* ---------- boot ---------- */
   renderNav();       // instant, from cached user if any
