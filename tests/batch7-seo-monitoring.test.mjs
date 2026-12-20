@@ -20,8 +20,8 @@ function check(name, cond, extra = '') {
 }
 
 const SITE = 'https://cute-affections.onrender.com';
-const DESCRIPTION = 'Cuteyea (Cute Affections) lets you connect with random friends without the pressure of cheating on your partner or the stress of its outcome.';
-const HEADLINE = 'Platonic companionship across the globe';
+const DESCRIPTION = 'Cuteyea (Cute Affections) connects you with people around the world for spontaneous chats intended to lead to genuine but platonic companionship — free from the pressure of cheating on your partner.';
+const HEADLINE = 'Spontaneous chats — Platonic companionship';
 
 /* ---------- sitemap.xml ---------- */
 const sitemap = read('static/sitemap.xml');
