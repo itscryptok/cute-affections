@@ -20,6 +20,15 @@
     get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set: function (k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
   };
+  // Single active random-chat session per identity: this per-tab id claims
+  // the chat; starting a New chat in another tab/device replaces this one.
+  var CHAT_CLIENT = (function () {
+    try {
+      var v = sessionStorage.getItem('ca_chat_client');
+      if (!v) { v = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 14); sessionStorage.setItem('ca_chat_client', v); }
+      return v;
+    } catch (e) { return 'c' + Math.random().toString(36).slice(2, 14); }
+  })();
   var app = document.getElementById('app');
   var HOME_HTML = app.innerHTML; // static landing, cached before first route render
 
@@ -245,7 +254,7 @@
     if (opts.onSlow) slowTimer = setTimeout(function () { opts.onSlow(); }, 2500);
 
     function attempt(n, retried401) {
-      var headers = {};
+      var headers = { 'x-chat-client': CHAT_CLIENT };
       if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
       var token = store.get('ca_token');
       if (token) headers['Authorization'] = 'Bearer ' + token;
@@ -2112,17 +2121,28 @@
       }
       var meEl = document.getElementById('chat-me-name');
       if (meEl && d.me) meEl.textContent = d.me.displayName + (d.me.handle ? ' (@' + d.me.handle + ')' : '');
+      if (d.partnerLeft) setNotice(d.status === 'chatting' ? 'Your previous partner left.' : 'Your partner left. Finding someone new…');
     }
     function act(action, extra) {
       setError('');
       var body = Object.assign({ action: action }, extra || {});
       return post('/api/random', body).then(function (d) { if (d && d.status) applyState(d); return d; })
-        .catch(function (e) { setError(e.message); });
+        .catch(function (e) {
+          if (e.data && e.data.status === 'replaced') { poll(); return; }
+          setError(e.message);
+        });
     }
     function poll() {
       if (stopped || seq !== routeSeq) return;
       api('/api/random', { timeout: 10000 }).then(applyState).catch(function (e) {
         if (seq !== routeSeq || stopped) return;
+        if (e.data && e.data.status === 'replaced') {
+          stopped = true; clearInterval(timer);
+          root.innerHTML = '<div class="gate-screen"><div class="card"><h3 style="margin-top:0">Chat replaced</h3>' +
+            '<p class="muted">A new chat was started in another session, so this one ended. Only one active chat per person.</p>' +
+            '<button data-action="retry-view">Start new chat here</button></div></div>';
+          return;
+        }
         if (e.status === 403) {
           stopped = true;
           root.innerHTML = '<div class="gate-screen"><div class="card"><p class="error">' + esc(e.message) + '</p><a class="button" href="#/">Back home</a></div></div>';
