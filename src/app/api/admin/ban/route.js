@@ -14,11 +14,11 @@ export async function POST(req){
   if(String(handle).startsWith('anon:')){
     const id = String(handle).slice(5);
     const before = await db.anonSession.findUnique({where:{id}}).catch(()=>null);
-    if(!before) return NextResponse.json({error:'Anonymous session not found.'},{status:404});
+    if(!before) return NextResponse.json({error:'Guest session not found.'},{status:404});
     const a = await db.anonSession.update({where:{id},data:{status:status==='ACTIVE'?'ACTIVE':'BANNED'}});
     const action = a.status==='BANNED' ? 'BAN' : 'UNBAN';
     await audit(u, action, 'ANON', a.id, { targetHandle: a.label,
-      detail: `Anonymous session ${before.status} -> ${a.status}`, note });
+      detail: `Guest session ${before.status} -> ${a.status}`, note });
     return NextResponse.json({handle,status:a.status});
   }
   const target = await db.user.findUnique({where:{handle:String(handle).toLowerCase()}}).catch(()=>null);
