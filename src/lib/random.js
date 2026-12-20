@@ -56,6 +56,20 @@ export async function getOrCreateAnon() {
   return { ...a, anonToken: token };
 }
 
+// Read-only anon lookup for presence self-exclusion: resolves the
+// x-anon-token / ca_anon cookie to an existing session WITHOUT creating
+// one or touching lastSeenAt (a presence read must not make you "online").
+export async function existingAnon() {
+  const c = await cookies().catch(() => null);
+  const h = await headers().catch(() => null);
+  for (const raw of [h?.get('x-anon-token')?.trim(), c?.get('ca_anon')?.value]) {
+    if (!raw) continue;
+    const a = await db.anonSession.findUnique({ where: { tokenHash: hash(raw) } }).catch(() => null);
+    if (a) return a;
+  }
+  return null;
+}
+
 export async function ensureParticipant() {
   const user = await currentUser().catch(() => null);
   // Sample CAF placeholders never match: treat as anonymous if a stale
