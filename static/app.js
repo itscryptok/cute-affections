@@ -510,7 +510,7 @@
     var subs = cafSubCount(c);
     return '<div class="card"><div class="row">' + avatar(c) + '<div>' +
       '<a href="' + profileHref(c.handle) + '"><b>' + esc(c.displayName) + '</b></a>' + badge(c.role || 'CAF') +
-      '<div class="muted">@' + esc(c.handle) + (directory ? '' : ' · ' + esc(c.timezone || '')) + '</div></div></div>' +
+      '<div class="muted">@' + esc(c.handle) + (directory ? (c.online ? ' · <span class="online-now">● Online</span>' : '') : ' · ' + esc(c.timezone || '')) + '</div></div></div>' +
       '<p>' + esc(c.bio || '') + '</p>' +
       (directory
         ? '<p class="muted">' + esc(c.timezone || '') + ' · ' + esc(c.languages || '') + '<br>' + esc(c.styleTags || '') +
@@ -675,28 +675,22 @@
         '<select name="tz"><option value="">Any timezone</option>' +
         zones.map(function (z) { return '<option' + (query.get('tz') === z ? ' selected' : '') + '>' + esc(z) + '</option>'; }).join('') + '</select>' +
         '<input name="lang" placeholder="Language" value="' + esc(query.get('lang') || '') + '">' +
-        '<input name="style" placeholder="Style (warm, funny…)" value="' + esc(query.get('style') || '') + '">' +
-        '<select name="max"><option value="">Any price tier</option>' +
-        [10,20,30,40].map(function (t) { return '<option value="' + t + '"' + (query.get('max') == t ? ' selected' : '') + '>Up to $' + t + '/month</option>'; }).join('') + '</select>' +
-        '<select name="avail"><option value="">Any availability</option>' +
-        ['Open', 'Limited', 'Waitlist'].map(function (a) {
-          return '<option' + (query.get('avail') === a ? ' selected' : '') + '>' + a + '</option>';
-        }).join('') + '</select>' +
+        '<label class="online-toggle"><input type="checkbox" name="online" value="1"' +
+        (['1','true','yes'].indexOf(String(query.get('online') || '').toLowerCase()) >= 0 ? ' checked' : '') +
+        '><span class="online-dot" aria-hidden="true"></span>Online only</label>' +
         '<button>Filter</button></form>' +
         '<p class="muted" id="caf-count"></p><div class="grid" id="caf-results"></div>';
       var form = document.getElementById('caf-filters');
       function apply() {
         var f = new FormData(form);
         var q = String(f.get('q') || '').toLowerCase(), tz = f.get('tz') || '',
-          lang = String(f.get('lang') || '').toLowerCase(), style = String(f.get('style') || '').toLowerCase(),
-          max = Number(f.get('max') || 0), avail = f.get('avail') || '';
+          lang = String(f.get('lang') || '').toLowerCase(),
+          onlineOnly = !!f.get('online');
         var list = all.filter(function (c) {
           return (!q || (c.displayName + ' ' + c.handle + ' ' + (c.bio || '') + ' ' + (c.styleTags || '')).toLowerCase().indexOf(q) >= 0) &&
             (!tz || c.timezone === tz) &&
             (!lang || String(c.languages || '').toLowerCase().indexOf(lang) >= 0) &&
-            (!style || String(c.styleTags || '').toLowerCase().indexOf(style) >= 0) &&
-            (!max || c.priceCents <= max * 100) &&
-            (!avail || c.availability === avail);
+            (!onlineOnly || c.online);
         });
         document.getElementById('caf-count').textContent = list.length + ' CAF(s) found';
         document.getElementById('caf-results').innerHTML = list.length
