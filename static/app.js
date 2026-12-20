@@ -2629,7 +2629,7 @@
       '<div class="card" id="about-menu"><h3 style="margin-top:0">Menu</h3><nav class="menu-list">' +
       '<a href="#/cafs">♥ CAF</a><a href="#/feed">Feed</a><a href="#/conversations">Conversations</a><a href="#/messages">Messages</a>' +
       '<a href="#/subscriptions">My subscriptions</a><a href="#/notifications">Notifications</a>' +
-      '<a href="#" data-install-app>Add as app on your phone</a>' +
+      '<a href="#" data-install-app>Add as an app to your phone</a>' +
       '<a href="#/checkins">Surprise check-ins &amp; jokes</a><a href="#/rules">Rules</a><a href="#/terms">Terms of Service</a>' +
       '<a href="#/privacy">Privacy</a><a href="#/refund">Refunds &amp; cancellation</a></nav></div>',
     rules: "<h1>Rules \u2014 Connect without cheating</h1><div class=\"card\">" +
@@ -2966,9 +2966,9 @@
     banner.id = 'install-banner';
     banner.className = 'install-banner';
     banner.setAttribute('role', 'region');
-    banner.setAttribute('aria-label', 'Add as app on your phone');
+    banner.setAttribute('aria-label', 'Add as an app to your phone');
     banner.innerHTML = '<img src="icon-192.png" alt="" width="32" height="32">' +
-      '<span class="install-banner-text install-banner-text--one">Add as app on your phone</span>' +
+      '<span class="install-banner-text install-banner-text--one">Add as an app to your phone</span>' +
       '<button type="button" class="install-btn" data-install-go>' + (ios ? 'How' : 'Add') + '</button>' +
       '<button type="button" class="install-dismiss" data-install-dismiss aria-label="Dismiss">\u2715</button>';
     document.querySelector('.app-shell').appendChild(banner);
@@ -2992,13 +2992,13 @@
     });
   }
   function openIosInstallSheet() {
-    openInstallSheet('Add as app on your phone',
+    openInstallSheet('Add as an app to your phone',
       '<li>Tap the <b>Share</b> button in Safari (the square with an arrow pointing up).</li>' +
       '<li>Scroll down and tap <b>Add to Home Screen</b>.</li>' +
       '<li>Tap <b>Add</b> \u2014 cuteyea now opens like an app from your home screen.</li>');
   }
   function openAndroidInstallSheet() {
-    openInstallSheet('Add as app on your phone',
+    openInstallSheet('Add as an app to your phone',
       '<li>Tap the <b>\u22ee menu</b> at the top right of Chrome.</li>' +
       '<li>Tap <b>Install app</b> \u2014 on older Chrome it may say <b>Add to Home screen</b>.</li>' +
       '<li>Tap <b>Install</b> or <b>Add</b> \u2014 cuteyea now opens like an app from your home screen.</li>' +
