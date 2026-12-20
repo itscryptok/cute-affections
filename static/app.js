@@ -467,6 +467,18 @@
     }, 8000);
   }
   function stopPresence() { if (presenceTimer) { clearInterval(presenceTimer); presenceTimer = null; } }
+  // Returning from another app: heartbeat immediately (timers were suspended).
+  function resumePresence() {
+    if (!me || (document.visibilityState && document.visibilityState !== 'visible')) return;
+    post('/api/presence', { heartbeat: true }, { timeout: 10000 }).then(function (d) {
+      if (d && presence) { presence = Object.assign({}, presence, d); renderPresence(); }
+      applyBadgeCounts(d);
+    }).catch(function () {});
+  }
+  document.addEventListener('visibilitychange', resumePresence);
+  window.addEventListener('focus', resumePresence);
+  window.addEventListener('online', resumePresence);
+  window.addEventListener('pageshow', resumePresence);
 
   /* ---------- shared fragments ---------- */
   function wakingCard(what) {
@@ -611,7 +623,7 @@
       err.textContent = '';
       btn.disabled = true; btn.textContent = 'Connecting…';
       status.textContent = 'Connecting… waking our server can take up to a minute.';
-      try { sessionStorage.setItem('ca_adult', '1'); } catch (e) {}
+      store.set('ca_adult', '1'); try { sessionStorage.setItem('ca_adult', '1'); } catch (e) {}
       post('/api/random', { action: 'start' }, {
         timeout: 15000, retries: 8,
         onRetry: function (n, secs) {
@@ -1931,7 +1943,7 @@
     reloadView = function () { viewChat(seq); };
     var root = document.getElementById('chat-root');
     var attested = false;
-    try { attested = sessionStorage.getItem('ca_adult') === '1'; } catch (e) {}
+    attested = store.get('ca_adult') === '1'; try { attested = attested || sessionStorage.getItem('ca_adult') === '1'; } catch (e) {}
     if (!me && !attested) {
       root.innerHTML = '<div class="gate-screen"><div style="text-align:center;margin:14px 0">' +
         '<img src="logo.png" alt="cuteyea logo" width="92" height="92" style="border-radius:24px"><p class="brand-wordmark">cuteyea</p>' +
@@ -1946,7 +1958,7 @@
           document.getElementById('chat-gate-error').textContent = 'Please attest you are 18 or older first.';
           return;
         }
-        try { sessionStorage.setItem('ca_adult', '1'); } catch (e) {}
+        store.set('ca_adult', '1'); try { sessionStorage.setItem('ca_adult', '1'); } catch (e) {}
         startRandomChat(seq, root);
       });
       return;
@@ -2005,7 +2017,8 @@
         '<span class="muted">' + (p.handle ? '@' + esc(p.handle) : 'Guest') + ' · you are <span id="chat-me-name"></span></span>' +
         '<div class="chat-icon-row">' + cafMoneyIcons(p, p.subscribed) + chatActionIcons(p) +
         '<span class="chat-partner-actions" id="chat-partner-actions">' + partnerActions(p, st && st.me && st.me.role) + '</span></div></div></div>' +
-        '<span class="ok chat-notice" id="chat-notice" role="status"></span></div>' +
+        '<span class="ok chat-notice" id="chat-notice" role="status"></span>' +
+        '<p class="muted chat-reconnecting" id="chat-reconnecting" role="status" hidden></p></div>' +
         '<div class="chat-messages" id="chat-box"></div>' +
         '<form class="composer" id="chat-form">' +
         '<p class="error status-line" id="chat-error"></p>' +
@@ -2049,12 +2062,15 @@
     function applyState(d) {
       if (seq !== routeSeq || stopped || !d || !d.status) return;
       st = d; failures = 0;
+      if (d.chatId) store.set('ca_chat_id', d.chatId); else if (d.status === 'idle') store.set('ca_chat_id', null);
       if (d.status === 'waiting' || d.status === 'idle') {
         var wkey = 'waiting:' + (d.priority ? d.priority.type : '');
         if (renderedKey !== wkey) renderWaiting(d.priority);
       } else if (d.status === 'chatting' && d.partner) {
         var key = 'chat:' + (d.chatId || '') + ':' + (d.partner.handle || d.partner.displayName);
         if (key !== renderedKey) renderChat(d.partner);
+        var rec = document.getElementById('chat-reconnecting');
+        if (rec) { rec.hidden = !d.partner.reconnecting; rec.textContent = d.partner.reconnecting ? 'Partner reconnecting… they may have switched apps — this chat stays open for a few minutes.' : ''; }
         var actions = document.getElementById('chat-partner-actions');
         if (actions) {
           var aHtml = partnerActions(d.partner, d.me && d.me.role);
@@ -2130,7 +2146,7 @@
       if (!btn || !st) return;
       var action = btn.getAttribute('data-chat-action');
       if (action === 'leave') {
-        stopped = true;
+        stopped = true; store.set('ca_chat_id', null);
         post('/api/random', { action: 'leave' }, { timeout: 8000 }).catch(function () {})
           .then(function () { location.hash = '#/'; });
       } else if (action === 'next') {
@@ -2172,7 +2188,25 @@
         '<button data-action="retry-view">Try again</button></div></div>';
     });
     var timer = setInterval(poll, 1500);
-    onCleanup(function () { stopped = true; clearInterval(timer); closeTipModal(); });
+    // App-switch resume: phones suspend timers in background; on return
+    // immediately re-poll (same anon/auth token + stored chat id) so the
+    // same chat/messages restore instead of starting over.
+    function resumePoll() {
+      if (stopped || seq !== routeSeq) return;
+      if (document.visibilityState && document.visibilityState !== 'visible') return;
+      clearInterval(timer); timer = setInterval(poll, 1500); poll();
+    }
+    document.addEventListener('visibilitychange', resumePoll);
+    window.addEventListener('focus', resumePoll);
+    window.addEventListener('online', resumePoll);
+    window.addEventListener('pageshow', resumePoll);
+    onCleanup(function () {
+      stopped = true; clearInterval(timer); closeTipModal();
+      document.removeEventListener('visibilitychange', resumePoll);
+      window.removeEventListener('focus', resumePoll);
+      window.removeEventListener('online', resumePoll);
+      window.removeEventListener('pageshow', resumePoll);
+    });
   }
 
   /* ---------- CAF suggest-subscription modal (in chat) ---------- */
