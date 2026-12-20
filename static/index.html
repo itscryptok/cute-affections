@@ -41,6 +41,19 @@
 <link rel="preconnect" href="https://cute-affections-api.onrender.com">
 <link rel="preload" as="image" href="logo-wide.png" fetchpriority="high">
 <link rel="stylesheet" href="style.css">
+<style>
+/* Splash (owner Dec 20): white, huge cropped logo circles + orbit + white
+   heart, horizontal ink-fill loading bar, 4s, API wakes underneath. */
+#splash{position:fixed;inset:0;z-index:9999;background:#fff;overflow:hidden;transition:opacity .2s ease}
+#splash.splash-done{opacity:0;pointer-events:none}
+#splash svg.splash-art{position:absolute;inset:0;width:100%;height:100%}
+.splash-bottom{position:absolute;left:0;right:0;bottom:30vh;display:flex;flex-direction:column;align-items:center;gap:14px;padding:0 32px}
+.splash-word{font:600 28px/1.1 system-ui,-apple-system,sans-serif;color:#0b1533;letter-spacing:.5px}
+.splash-bar{width:min(280px,72vw);height:8px;border-radius:99px;background:#e6defc;overflow:hidden}
+.splash-ink{height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#8b6fe8,#0b1533);animation:splash-fill 4s linear forwards}
+@keyframes splash-fill{from{width:0}to{width:100%}}
+@media (prefers-reduced-motion:reduce){#splash{transition:none}}
+</style>
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -79,6 +92,36 @@
 </script>
 </head>
 <body data-route="/">
+<div id="splash" role="status" aria-label="cuteyea is loading">
+  <svg class="splash-art" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <ellipse cx="215" cy="330" rx="330" ry="150" fill="none" stroke="#b7a3f2" stroke-width="7" transform="rotate(-18 215 330)"/>
+    <circle cx="230" cy="320" r="215" fill="#b7a3f2"/>
+    <circle cx="445" cy="335" r="185" fill="#cdbcf7" fill-opacity=".75"/>
+    <path d="M360 300c-14-26-58-26-58 8 0 26 30 42 58 64 28-22 58-38 58-64 0-34-44-34-58-8z" fill="#fff"/>
+    <circle cx="215" cy="845" r="230" fill="#b7a3f2"/>
+    <circle cx="455" cy="860" r="195" fill="#cdbcf7" fill-opacity=".75"/>
+  </svg>
+  <div class="splash-bottom">
+    <div class="splash-word">cuteyea</div>
+    <div class="splash-bar"><div class="splash-ink"></div></div>
+  </div>
+</div>
+<script>
+(function () {
+  var splash = document.getElementById('splash');
+  var route = location.hash.replace(/^#/, '');
+  var seen = false;
+  try { seen = sessionStorage.getItem('cuteyea-splash') === '1'; } catch (e) {}
+  if (seen || (route && route !== '/')) { splash.remove(); return; }
+  try { sessionStorage.setItem('cuteyea-splash', '1'); } catch (e) {}
+  // Wake the API immediately, while the splash is showing.
+  var api = 'https://cute-affections-api.onrender.com';
+  try { var q = new URLSearchParams(location.search).get('api'); if (q) api = q; } catch (e) {}
+  try { fetch(api + '/api/health', { method: 'GET' }).catch(function () {}); } catch (e) {}
+  setTimeout(function () { splash.classList.add('splash-done'); }, 3800);
+  setTimeout(function () { splash.remove(); }, 4000);
+})();
+</script>
 <div class="app-shell">
   <header class="topbar">
     <a class="brand" href="#/" aria-label="cuteyea home">
