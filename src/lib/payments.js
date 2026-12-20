@@ -53,7 +53,7 @@ export async function prioritySummary(userId) {
 
 export const ledgerRow = (l) => ({
   id: l.id, type: l.type, sourceId: l.sourceId,
-  payerUserId: l.payerUserId, payerHandle: l.payerHandle, payerLabel: l.payerLabel,
+  payerUserId: l.payerUserId, payerHandle: l.payerHandle, payerLabel: String(l.payerLabel || '').replace(/^Stranger\b/, 'Guest'),
   recipientUserId: l.recipientUserId, recipientHandle: l.recipientHandle,
   recipientSubaccountId: l.recipientSubaccountId,
   amountCents: l.amountCents, currency: l.currency || 'USD',
