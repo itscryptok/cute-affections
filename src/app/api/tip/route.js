@@ -29,6 +29,7 @@ export async function POST(req) {
   }
   const recipient = await db.user.findUnique({ where: { handle: String(handle || '').toLowerCase() } });
   if (!recipient || recipient.status === 'DELETED') return NextResponse.json({ error: 'Recipient not found.' }, { status: 404 });
+  if (recipient.placeholder) return NextResponse.json({ error: 'This is a sample CAF profile — tips open with real CAFs.' }, { status: 403 });
   if (!isCaf(recipient)) return NextResponse.json({ error: 'Tips go to a registered CAF only.' }, { status: 403 });
   if (user && recipient.id === user.id) return NextResponse.json({ error: 'You cannot tip yourself.' }, { status: 400 });
   const amt = Math.round(Number(amountCents));
