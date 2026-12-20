@@ -2815,14 +2815,14 @@
       '<div class="card"><h3 style="margin-top:0">Safety</h3>' +
       '<p><b>Admins can read all messages</b> — random chats, diary DMs and posts — for safety. Messages are not end-to-end encrypted and are not private from the platform.</p>' +
       '<p>Phone numbers (digits, spaced or spelled out), emails, handles, links and mentions of other platforms are <b>blocked and deleted immediately</b> — never delivered or stored as a message. Report or block anyone who breaks the rules; Guest sessions and accounts can be banned.</p>' +
-      '<p>Read the <a href="#/terms">Terms of Service</a>, <a href="#/rules">Rules</a>, <a href="#/privacy">Privacy</a> and <a href="#/refund">Refunds &amp; cancellation</a>.</p></div>' +
+      '<p>Read the <a href="#/terms">Terms of Service</a>, <a href="#/rules">Rules</a>, <a href="#/privacy">Privacy Policy</a> and <a href="#/refund">Refunds &amp; cancellation</a>.</p></div>' +
       '<div class="card"><p style="margin:0">You can <a href="#" data-install-app><b>add cuteyea as an app to your phone and other mobile devices</b></a> — tap <b>Add</b> on Android or <b>How</b> on iOS to put it on your home screen, no app store needed.</p></div>' +
       '<div class="card" id="about-menu"><h3 style="margin-top:0">Menu</h3><nav class="menu-list">' +
       '<a href="#/about">About</a><a href="#/how-it-works">How it works</a><a href="#/cafs">♥ CAF</a><a href="#/feed">Feed</a><a href="#/conversations">Conversations</a><a href="#/messages">Messages</a>' +
       '<a href="#/subscriptions">My subscriptions</a><a href="#/notifications">Notifications</a>' +
       '<a href="#" data-install-app>Add as an app to your phone</a>' +
       '<a href="#/checkins">Surprise check-ins &amp; jokes</a><a href="#/rules">Rules</a><a href="#/terms">Terms of Service</a>' +
-      '<a href="#/privacy">Privacy</a><a href="#/refund">Refunds &amp; cancellation</a></nav></div>',
+      '<a href="#/privacy">Privacy Policy</a><a href="#/refund">Refunds &amp; cancellation</a></nav></div>',
     'how-it-works': '<div class="screen-head about-head"><h1>How it works</h1><p>Connect with anyone across the world. Build companionship and know what is going on in real life elsewhere, without the pressure of dating.</p><p class="about-motto">You have one life to live — live it to the fullest through healthy, no-strings-attached conversation with people across the globe.</p></div>' +
       '<div class="card"><h3 style="margin-top:0">Starting a chat</h3>' +
       '<p>Tap <b>Start chatting</b> — no account needed. Unregistered users enter as a <b>Guest</b> (shown as Guest #xxxx). Registered clients are <b>Friends</b>. <b>CAFs</b> are registered Cute Affection Friends who wear the ♥ CAF badge and support Guests and Friends with companionship time. One person can be both a CAF and a Friend on the same account. CAFs are self-registered — <b>not screened or vetted</b>.</p>' +
@@ -2842,7 +2842,7 @@
       "<p><b>CAFs are self-registered</b> and are not screened or vetted by Cute Affections. They are not employees or professionals. Profile photos show right away and are flagged for admin review; an admin can remove a photo.</p>" +
       "<p><b>Surprise check-ins and jokes</b> are part of the friendship and are on by default for subscribers \u2014 you can turn them off anytime in Subscriptions or on your profile, and no new ones will be sent to you.</p>" +
       "<p><b>Payments are mock right now.</b> Subscriptions and tips currently record amounts only \u2014 no real card is charged and no real payout is made. Never enter a full card number anywhere in cuteyea.</p>" +
-      "<p><b>Your data:</b> on your own profile you can download a JSON copy of your data, or delete your account. Deletion is immediate and cannot be undone; shared threads then show you as Deleted user. See <a href=\"#/privacy\">Privacy</a>.</p>" +
+      "<p><b>Your data:</b> on your own profile you can download a JSON copy of your data, or delete your account. Deletion is immediate and cannot be undone; shared threads then show you as Deleted user. See <a href=\"#/privacy\">Privacy Policy</a>.</p>" +
       "<p>You have only one life to live, and you deserve to live it happily.</p>" +
       "</div>",
     terms: "<h1>Terms of Service</h1><div class=\"card\">" +
@@ -2860,11 +2860,11 @@
       "<h3>Check-ins, posts and your content</h3>" +
       "<p>CAFs may send surprise check-ins and jokes to their subscribers, now or scheduled. Receiving them is <b>on by default</b>; turn it off anytime in Subscriptions or on your profile and no new ones will be sent, including already-scheduled ones. What you post or send is visible to its recipients and to admins. You are responsible for what you write; do not post contact details or anything unlawful.</p>" +
       "<h3>Downloading your data and deleting your account</h3>" +
-      "<p>On your own profile, under <b>Your data</b>, you can download a JSON copy of your data, or delete your account by typing your handle and re-entering your password. Deletion is <b>immediate and irreversible</b> \u2014 there is no grace period. Your profile, posts, photo, notifications and sign-in tokens are deleted, subscriptions are cancelled at once, and all sessions are signed out. Messages in shared threads remain visible to the other person labelled <b>Deleted user</b>, so their history is not broken. Your handle is reserved so nobody can re-register it and impersonate you; your email address is freed. Admin accounts cannot be deleted from the app. The <a href=\"#/privacy\">Privacy</a> page explains exactly what is deleted and what is kept in anonymized form.</p>" +
+      "<p>On your own profile, under <b>Your data</b>, you can download a JSON copy of your data, or delete your account by typing your handle and re-entering your password. Deletion is <b>immediate and irreversible</b> \u2014 there is no grace period. Your profile, posts, photo, notifications and sign-in tokens are deleted, subscriptions are cancelled at once, and all sessions are signed out. Messages in shared threads remain visible to the other person labelled <b>Deleted user</b>, so their history is not broken. Your handle is reserved so nobody can re-register it and impersonate you; your email address is freed. Admin accounts cannot be deleted from the app. The <a href=\"#/privacy\">Privacy Policy</a> page explains exactly what is deleted and what is kept in anonymized form.</p>" +
       "<h3>Changes and availability</h3>" +
       "<p>cuteyea is still being built: features, prices shown in mock checkout, and these terms may change, and the service may be unavailable at times (for example while the server wakes up). If these terms change in a way that matters \u2014 above all, before real payments begin \u2014 the updated page will say so with a new date.</p>" +
       "</div>",
-    privacy: "<h1>Privacy</h1><div class=\"card\">" +
+    privacy: "<h1>Privacy Policy</h1><div class=\"card\">" +
       "<p class=\"muted\">Last updated 18 December 2026. This page describes what cuteyea (Cute Affections) actually stores and who can see it today. Payments are currently <b>mock</b>. The operator&rsquo;s legal name and address and a support/privacy contact are still being finalized and will be published here before real payments begin.</p>" +
       "<h3>What we store</h3>" +
       "<p>To operate the service we store, on our server database: your account (email, handle, display name, password as a one-way hash, role, 18+ attestation, email-verification state); your profile (bio, timezone, languages, style tags, availability, reply windows, CAF capacity and suggested amount, profile photo if you upload one); your posts and likes; follows and blocks; diary DMs and random-chat messages, including subscription offer cards; subscription and tip records (amounts, platform cut, status, period dates); notifications; surprise check-ins you send or receive and your opt-in choice; reports you file and reports about you; and admin moderation records (flags, hide/remove decisions, audit log).</p>" +
@@ -3022,7 +3022,7 @@
     '/how-it-works': 'How it works | cuteyea',
     '/rules': 'Rules | cuteyea',
     '/terms': 'Terms of Service | cuteyea',
-    '/privacy': 'Privacy | cuteyea',
+    '/privacy': 'Privacy Policy | cuteyea',
     '/refund': 'Refunds | cuteyea'
   };
   function route() {
@@ -3071,7 +3071,7 @@
     else if (path === '/admin') viewAdmin(seq);
     else if (PAGES[seg[0]] && seg.length === 1) {
       app.innerHTML = PAGES[seg[0]] +
-        '<nav class="policy-links"><a href="#/rules">Rules</a><a href="#/terms">Terms of Service</a><a href="#/privacy">Privacy</a><a href="#/refund">Refunds</a></nav>' +
+        '<nav class="policy-links"><a href="#/rules">Rules</a><a href="#/terms">Terms of Service</a><a href="#/privacy">Privacy Policy</a><a href="#/refund">Refunds</a></nav>' +
         '<p class="fineprint" style="color:var(--muted)">Connect without cheating. You have only one life to live, and you deserve to live it happily.</p>';
       if (seg[0] === 'about' && query.get('section') === 'caf') {
         var scrollToCaf = function () {
