@@ -4,6 +4,7 @@ import { currentUser, publicUser, selfUser } from '@/lib/auth';
 import { checkContact, DELETED_NOTICE } from '@/lib/filter';
 import { processAvatarDataUrl } from '@/lib/avatar';
 import { createSubaccount } from '@/lib/whop';
+import { placeholderState, visibleInDirectory } from '@/lib/placeholder';
 export const dynamic = 'force-dynamic';
 // Mirrors src/app/u/[handle]/page.js.
 export async function GET(req) {
@@ -15,6 +16,10 @@ export async function GET(req) {
       followers: true, following: true,
       subsAsCaf: { where: { status: 'ACTIVE' }, select: { id: true } } } }).catch(() => null);
   if (!u || u.status === 'DELETED') return NextResponse.json({ error: 'User not found.' }, { status: 404 }); // Batch 6
+  if (u.placeholder) {
+    const phState = await placeholderState(db).catch(() => null);
+    if (!visibleInDirectory(u, phState)) return NextResponse.json({ error: 'User not found.' }, { status: 404 });
+  }
   const isFollowing = me && me.id !== u.id
     ? !!(await db.follow.findUnique({ where: { followerId_followingId: { followerId: me.id, followingId: u.id } } }))
     : false;
