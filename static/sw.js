@@ -5,7 +5,7 @@
    never cached: account, chat and payment data is never stale and
    never stored in the cache. Bump VERSION to ship a shell update;
    the page shows an "Update" banner and posts SKIP_WAITING. */
-var VERSION = 'cuteyea-shell-v9';
+var VERSION = 'cuteyea-shell-v10';
 var SHELL = [
   './',
   'index.html',
