@@ -29,26 +29,88 @@
   function money(c) { return '$' + ((Number(c) || 0) / 100).toFixed(2); }
   function fmt(v) { var d = new Date(v); return isNaN(d) ? '' : d.toLocaleString(); }
 
+  // Cold-start resilience: ping health on load, gate calls behind it,
+  // auto-retry transient 502/503/504/network for up to ~90s. Only a
+  // gentle connection message after the full window — never a waking error.
+  var apiAwakeAt = 0, wakePromise = null;
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function gentleError() {
+    var e = new Error('Connection is taking longer than usual. Please check your connection, then try again.');
+    e.network = true; return e;
+  }
+  function pingHealth(timeoutMs) {
+    var ctrl = ('AbortController' in window) ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, timeoutMs) : null;
+    return fetch(API + '/api/health', { signal: ctrl ? ctrl.signal : undefined }).then(function (r) {
+      if (timer) clearTimeout(timer);
+      if (r.ok) apiAwakeAt = Date.now();
+      return r.ok;
+    }, function () { if (timer) clearTimeout(timer); return false; });
+  }
+  function ensureAwake(deadline) {
+    if (Date.now() - apiAwakeAt < 45000) return Promise.resolve(true);
+    if (wakePromise) return wakePromise;
+    wakePromise = (function loop() {
+      var remaining = deadline - Date.now();
+      if (remaining <= 0) { wakePromise = null; return Promise.resolve(false); }
+      return pingHealth(Math.min(25000, remaining)).then(function (ok) {
+        if (ok || Date.now() >= deadline) { wakePromise = null; return ok; }
+        return sleep(2000).then(loop);
+      });
+    })();
+    return wakePromise;
+  }
   function api(path, opts) {
     opts = opts || {};
-    var headers = {};
-    if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
-    if (token()) headers['x-addy-token'] = token();
-    return fetch(API + path, {
-      method: opts.method || 'GET', headers: headers,
-      body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined
-    }).then(function (r) {
-      return r.json().catch(function () { return {}; }).then(function (d) {
-        if (r.ok) return d;
-        var err = new Error(d.error || ('Request failed (' + r.status + ')'));
-        err.status = r.status; err.data = d;
-        throw err;
+    var deadline = Date.now() + 90000;
+    function attempt() {
+      var headers = {};
+      if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
+      if (token()) headers['x-addy-token'] = token();
+      var ctrl = ('AbortController' in window) ? new AbortController() : null;
+      var timer = ctrl ? setTimeout(function () { ctrl.abort(); },
+        Math.min(25000, Math.max(1000, deadline - Date.now()))) : null;
+      return fetch(API + path, {
+        method: opts.method || 'GET', headers: headers,
+        body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+        signal: ctrl ? ctrl.signal : undefined
+      }).then(function (r) {
+        if (timer) clearTimeout(timer);
+        return r.json().catch(function () { return {}; }).then(function (d) {
+          if (r.ok) { apiAwakeAt = Date.now(); return d; }
+          if (r.status === 502 || r.status === 503 || r.status === 504) {
+            apiAwakeAt = 0;
+            if (Date.now() < deadline) return retry();
+            throw gentleError();
+          }
+          apiAwakeAt = Date.now();
+          var err = new Error(d.error || ('Request failed (' + r.status + ')'));
+          err.status = r.status; err.data = d;
+          throw err;
+        });
+      }, function () {
+        if (timer) clearTimeout(timer);
+        apiAwakeAt = 0;
+        // GETs retry on network; POSTs were gated behind health first, and
+        // a network failure here is ambiguous, so surface the gentle error.
+        if ((opts.method || 'GET') === 'GET' && Date.now() < deadline) return retry();
+        throw gentleError();
       });
-    }, function () {
-      throw new Error('Could not reach the server. It may be waking up — try again in a moment.');
+      function retry() {
+        return sleep(2000).then(function () { return ensureAwake(deadline); })
+          .then(function () {
+            if (Date.now() >= deadline) throw gentleError();
+            return attempt();
+          });
+      }
+    }
+    return ensureAwake(deadline).then(function (awake) {
+      if (!awake && (opts.method || 'GET') !== 'GET') throw gentleError();
+      return attempt();
     });
   }
   function post(path, body) { return api(path, { method: 'POST', body: body || {} }); }
+  ensureAwake(Date.now() + 90000).catch(function () {});
 
   /* ---------------- auth screens ---------------- */
   function renderTop() {
@@ -118,7 +180,7 @@
   /* ---------------- dashboard ---------------- */
   function loadDashboard() {
     renderTop();
-    app.innerHTML = '<div class="card"><p>Loading dashboard… (the server may take a moment to wake)</p></div>';
+    app.innerHTML = '<div class="card"><p>Connecting…</p></div>';
     api('/api/addy/data').then(function (d) {
       data = d; renderDashboard();
     }).catch(function (e) {
@@ -468,7 +530,7 @@
       else if (s.authenticated) loadDashboard();
       else { setToken(null); viewLogin(); }
     }).catch(function (e) {
-      app.innerHTML = '<div class="card"><h1>Could not reach the server</h1>' +
+      app.innerHTML = '<div class="card"><h1>Connection problem</h1>' +
         '<p class="error">' + esc(e.message) + '</p>' +
         '<button type="button" id="retry-btn">Retry</button></div>';
       document.getElementById('retry-btn').addEventListener('click', boot);
