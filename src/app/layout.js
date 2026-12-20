@@ -9,7 +9,7 @@ import { AvailabilityToggle } from '@/components/random-ui';
 // domain is connected — human loop). Hash routes in the static app are
 // unindexable, so the landing page is the one indexable URL.
 const site = (process.env.NEXT_PUBLIC_SITE_URL || 'https://cute-affections.onrender.com').replace(/\/+$/, '');
-const DESCRIPTION = 'Cuteyea (Cute Affections) lets you connect with random friends without the pressure of cheating on your partner or the stress of its outcome.';
+const DESCRIPTION = 'Cuteyea (Cute Affections) connects you with random friends for genuine companionship — free from the pressure to cheat on your partner, and free from the stress and consequences that follow.';
 export const metadata = {
   metadataBase: new URL(site),
   title: { default:'cuteyea — Platonic companionship across the globe', template:'%s | cuteyea' },
