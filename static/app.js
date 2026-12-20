@@ -2046,8 +2046,8 @@
         '<button type="button" class="home-more-less" data-home-more aria-expanded="false" aria-controls="chat-home-intro">more</button></div>' +
         '<div class="start-card"><label class="consent"><input type="checkbox" id="chat-adult"><span>I am 18+. I am entering as a Guest. Platonic only; admins can read messages for safety. I accept the <a href="#/terms">Terms of Service</a>.</span></label>' +
         '<p class="error status-line" id="chat-gate-error"></p>' +
-        '<p class="online-count" id="chat-online-count" aria-live="polite"></p>' +
-        '<button id="chat-gate-start" class="start-btn">Start chatting</button></div>' +
+        '<button id="chat-gate-start" class="start-btn">Start chatting</button>' +
+        '<p class="online-count" id="chat-online-count" aria-live="polite"></p></div>' +
         '<p class="home-links"><a href="#/login">Log in</a> \u00b7 <a href="#/signup">Sign up</a> \u00b7 <a href="#/about">About</a></p></div>';
       wireHomeDesc();
       wireOnlineCount(document.getElementById('chat-online-count'));
