@@ -1,0 +1,43 @@
+// Live online counts (owner Dec 20 2026): know people are online BEFORE
+// tapping Start chatting. Counts only — no identities, ever, for anyone.
+// A person counts as online when their participant heartbeat / chat
+// activity was seen within ONLINE_FRESH_MS (90s, same window matching
+// uses). Logged-in clients heartbeat every 8s; Guests appear once they
+// enter chat. The labeled Host CAF is counted separately from humans.
+import { ONLINE_FRESH_MS, isOnlineNow } from './presence-online.js';
+
+export const HOST_HANDLE = 'cuteyea_host';
+
+// Online CAFs always rank at the top of the directory by default;
+// stable within each group (original order preserved).
+export function sortOnlineFirst(list) {
+  return (list || [])
+    .map((c, i) => [c, i])
+    .sort((a, b) => (Number(!!b[0].online) - Number(!!a[0].online)) || (a[1] - b[1]))
+    .map(([c]) => c);
+}
+
+// participants: [{kind:'USER'|'ANON', role, handle, state, wantsChat,
+// lastSeenAt, user?:{handle,role,status,placeholder}|null}]
+export function countPresence(participants, now = Date.now()) {
+  const online = { total: 0, caf: 0, friend: 0, guest: 0, host: 0 };
+  const waiting = { total: 0, caf: 0, friend: 0, guest: 0, host: 0 };
+  for (const p of participants || []) {
+    if (!isOnlineNow([p.lastSeenAt], now)) continue;
+    const user = p.user || null;
+    if (user && (user.placeholder || user.status !== 'ACTIVE')) continue;
+    const handle = (user && user.handle) || p.handle || '';
+    let bucket;
+    if (handle === HOST_HANDLE) bucket = 'host';
+    else if (p.kind === 'ANON' || !p.userId && !user) bucket = 'guest';
+    else if (((user && user.role) || p.role) === 'CAF') bucket = 'caf';
+    else bucket = 'friend';
+    online[bucket] += 1;
+    if (bucket !== 'host') online.total += 1;
+    if (p.state === 'WAITING' && p.wantsChat) {
+      waiting[bucket] += 1;
+      if (bucket !== 'host') waiting.total += 1;
+    }
+  }
+  return { online, waiting, freshSeconds: ONLINE_FRESH_MS / 1000 };
+}
