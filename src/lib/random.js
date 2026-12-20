@@ -3,8 +3,8 @@ import { cookies, headers } from 'next/headers';
 import { db } from './db';
 import { currentUser } from './auth';
 import { sessionSecret } from './session-token';
-import { pairScore, priorityOf, isAnotherSeeker, isHostParticipant } from './matching';
-export { pairScore, anotherTier, isAnotherSeeker, isHostParticipant, HOST_HANDLE } from './matching';
+import { pairScore, priorityOf, isAnotherSeeker, isHostParticipant, notePartnerLeft } from './matching';
+export { pairScore, anotherTier, isAnotherSeeker, isHostParticipant, HOST_HANDLE, claimChatSession, chatSessionOwner, releaseChatSession, consumePartnerLeft } from './matching';
 
 // Anon token/IP hashing uses the same env-only secret rule as sessions
 // (Batch 5): no dev-secret fallback in production. If the secret is missing
@@ -91,6 +91,9 @@ export async function endChat(chatId, reason, leaverId = null) {
   const chat = await db.chatSession.findUnique({ where: { id: chatId }, include: { members: true } });
   if (!chat || chat.status !== 'ACTIVE') return;
   await db.chatSession.update({ where: { id: chatId }, data: { status: 'ENDED', endReason: reason, endedAt: new Date() } });
+  for (const m of chat.members) {
+    if (m.participantId !== leaverId) notePartnerLeft(m.participantId, chatId, reason);
+  }
   for (const m of chat.members) {
     const other = chat.members.find(x => x.participantId !== m.participantId);
     await db.participant.update({ where: { id: m.participantId }, data: {
