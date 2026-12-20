@@ -416,9 +416,9 @@ th{color:var(--navy);background:var(--lav2)}
 .conv-prompt .row{margin-top:12px}
 
 /* headline pushed further down from logo + app name (owner Dec 18) */
-.home-screen h1{margin-top:56px}
+.home-screen h1{margin-top:40px;line-height:1.08}.home-screen h1 span{display:block}
 .home-links{margin-top:10px}
-@media(min-width:900px){.home-screen h1{margin-top:68px}}
+@media(min-width:900px){.home-screen h1{margin-top:52px}}
 
 /* crisis card (Batch 1, Dec 18 2026): sender-only, gentle, dismissible.
    White card always carries explicit dark text. Sits above the tab bar. */
