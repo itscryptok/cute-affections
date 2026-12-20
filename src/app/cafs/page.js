@@ -1,19 +1,24 @@
 import { db } from '@/lib/db';
 import { Badge, Avatar } from '@/components/ui';
 import { money } from '@/lib/format';
-export const metadata={title:'CAF — registered Cute Affection Friends',description:'Browse and filter registered Cute Affection Friends (CAFs) by price, timezone, language and style. Platonic diary companionship — connect without cheating.'};
+import { isOnlineNow } from '@/lib/presence-online';
+export const metadata={title:'CAF — registered Cute Affection Friends',description:'Browse and filter registered Cute Affection Friends (CAFs) by timezone, language and who is online now. Platonic diary companionship — connect without cheating.'};
 export const dynamic='force-dynamic';
 export default async function Cafs({searchParams}){
   const sp = await searchParams;
   const q=(sp.q||'').toLowerCase(), tz=sp.tz||'', lang=(sp.lang||'').toLowerCase(),
-        style=(sp.style||'').toLowerCase(), max=Number(sp.max||0), avail=sp.avail||'';
+        onlineOnly=['1','true','yes'].includes(String(sp.online||'').toLowerCase());
   let cafs = await db.user.findMany({where:{role:'CAF',status:'ACTIVE'},
     include:{subsAsCaf:{where:{status:'ACTIVE'}}},orderBy:{createdAt:'asc'}}).catch(()=>[]);
+  const participants = cafs.length ? await db.participant.findMany({
+    where:{userId:{in:cafs.map(c=>c.id)}}, select:{userId:true,lastSeenAt:true}}).catch(()=>[]) : [];
+  const seenByUser = new Map(participants.map(p=>[p.userId,p.lastSeenAt]));
+  const now = Date.now();
+  for (const c of cafs) c.online = isOnlineNow([seenByUser.get(c.id), c.lastSeenAt], now);
   cafs = cafs.filter(c=>
     (!q || `${c.displayName} ${c.handle} ${c.bio} ${c.styleTags}`.toLowerCase().includes(q)) &&
     (!tz || c.timezone===tz) && (!lang || c.languages.toLowerCase().includes(lang)) &&
-    (!style || c.styleTags.toLowerCase().includes(style)) &&
-    (!max || c.priceCents<=max*100) && (!avail || c.availability===avail));
+    (!onlineOnly || c.online));
   const zones=[...new Set(cafs.map(c=>c.timezone))];
   return <><h1>CAF — registered Cute Affection Friends</h1>
     <p className="muted">CAFs are self-registered community members with the ♥ CAF badge. Chat is free; a CAF may suggest a subscription ($10/$20/$30/$40) in chat; they are not screened or vetted by Cute Affections. Admins monitor messages and enforce the platonic rules.</p>
@@ -21,15 +26,13 @@ export default async function Cafs({searchParams}){
       <input name="q" placeholder="Search name, bio, style…" defaultValue={sp.q||''}/>
       <select name="tz" defaultValue={tz}><option value="">Any timezone</option>{zones.map(z=><option key={z}>{z}</option>)}</select>
       <input name="lang" placeholder="Language" defaultValue={sp.lang||''}/>
-      <input name="style" placeholder="Style (warm, funny…)" defaultValue={sp.style||''}/>
-      <input name="max" type="number" min="0" placeholder="Max $/month" defaultValue={sp.max||''}/>
-      <select name="avail" defaultValue={avail}><option value="">Any availability</option><option>Open</option><option>Limited</option><option>Waitlist</option></select>
+      <label className="online-toggle"><input type="checkbox" name="online" value="1" defaultChecked={onlineOnly}/>Online only</label>
       <button>Filter</button>
     </form>
     <p className="muted">{cafs.length} CAF(s) found</p>
     <div className="grid">{cafs.map(c=><div className="card" key={c.id}>
       <div className="row"><Avatar user={c}/><div><a href={`/u/${c.handle}`}><b>{c.displayName}</b></a> <Badge role={c.role}/>
-      <div className="muted">@{c.handle}</div></div></div>
+      <div className="muted">@{c.handle}{c.online ? <> · <span className="online-now">● Online</span></> : null}</div></div></div>
       <p>{c.bio}</p>
       <p className="muted">{c.timezone} · {c.languages}<br/>{c.styleTags}<br/>Replies: {c.replyWindows}<br/>
       {c.availability} · {c.subsAsCaf.length}/{c.capacity} subscribers</p>
