@@ -3,6 +3,7 @@ import { db } from '@/lib/db';
 import { currentUser, publicUser } from '@/lib/auth';
 import { ledgerRow } from '@/lib/payments';
 export const dynamic = 'force-dynamic';
+const guestLabel = (label) => String(label || '').replace(/^Stranger\b/, 'Guest');
 // Mirrors src/app/admin/page.js data needs. Admin only; passwordHash is never
 // included. User email/whopSubaccountId are included because the admin page
 // displays them and this endpoint is admin-gated.
@@ -35,13 +36,13 @@ export async function GET(req) {
   const dm = dmMsgs.map(m => ({
     kind: 'dm', id: m.id, body: m.body, createdAt: m.createdAt,
     flagged: m.flagged, flagReason: m.flagReason,
-    fromHandle: m.sender.handle, fromLabel: m.sender.displayName,
+    fromHandle: m.sender.handle, fromLabel: guestLabel(m.sender.displayName),
     toHandle: m.receiver.handle, toLabel: m.receiver.displayName,
   }));
   const random = randomMsgs.map(m => ({
     kind: 'random', id: m.id, body: m.body, createdAt: m.createdAt,
     flagged: m.flagged, flagReason: m.flagReason, chatId: m.chatId,
-    fromHandle: m.sender.handle, fromLabel: m.sender.displayName,
+    fromHandle: m.sender.handle, fromLabel: guestLabel(m.sender.displayName),
     toHandle: null, toLabel: null,
   }));
   const messages = [...dm, ...random]
@@ -65,7 +66,7 @@ export async function GET(req) {
 
   // Repeat-offender counts (Batch 5): per registered user — reports about
   // them + contact-filter attempts + flagged posts/DMs; per anonymous
-  // participant — random reports + filter attempts + flagged messages.
+  // Guest participant — random reports + filter attempts + flagged messages.
   // Counts are computed over the rows loaded above (latest 100-200 each),
   // which is the practical moderation window at this scale.
   const offenderMap = new Map();
@@ -79,7 +80,7 @@ export async function GET(req) {
   const userInit = (u) => ({ kind: 'user', userId: u.id, handle: u.handle, displayName: u.displayName, role: u.role, status: u.status });
   const participantInit = (p) => p.userId && userById.get(p.userId)
     ? userInit(userById.get(p.userId))
-    : { kind: 'anon', participantId: p.id, anonId: p.anonId || null, handle: null, displayName: p.displayName, role: p.role, status: null };
+    : { kind: 'anon', participantId: p.id, anonId: p.anonId || null, handle: null, displayName: guestLabel(p.displayName), role: p.role, status: null };
   for (const r of reports) bump(`user:${r.reportedId}`, userInit(r.reported), 'reports');
   for (const a of attempts) {
     if (a.userId && userById.get(a.userId)) bump(`user:${a.userId}`, userInit(userById.get(a.userId)), 'filterAttempts');
@@ -134,7 +135,7 @@ export async function GET(req) {
     })),
     paymentLedger: ledger.map(ledgerRow),
     tips: tips.map(t => ({
-      id: t.id, payerLabel: t.payerLabel, recipientHandle: t.recipientHandle,
+      id: t.id, payerLabel: guestLabel(t.payerLabel), recipientHandle: t.recipientHandle,
       recipientSubaccountId: t.recipientSubaccountId, amountCents: t.amountCents,
       platformCutCents: t.platformCutCents, netCents: t.netCents,
       status: t.status, createdAt: t.createdAt,
@@ -153,8 +154,8 @@ export async function GET(req) {
         id: r.id, reason: r.reason, chatId: r.chatId, createdAt: r.createdAt,
         status: r.status || 'OPEN', adminNote: r.adminNote, resolvedBy: r.resolvedBy, resolvedAt: r.resolvedAt,
         reporterParticipantId: r.reporterParticipantId, reportedParticipantId: r.reportedParticipantId,
-        reporterLabel: reporter ? (reporter.handle ? '@' + reporter.handle : reporter.displayName) : null,
-        reportedLabel: reported ? (reported.handle ? '@' + reported.handle : reported.displayName) : null,
+        reporterLabel: reporter ? (reporter.handle ? '@' + reporter.handle : guestLabel(reporter.displayName)) : null,
+        reportedLabel: reported ? (reported.handle ? '@' + reported.handle : guestLabel(reported.displayName)) : null,
         reportedHandle: reported?.handle || null,
         reportedAnonId: reported?.anonId || null,
       };
@@ -169,7 +170,7 @@ export async function GET(req) {
       })),
       flaggedRandom: flaggedRandom.map(m => ({
         kind: 'random', id: m.id, body: m.body, createdAt: m.createdAt, flagReason: m.flagReason,
-        chatId: m.chatId, fromHandle: m.sender.handle, fromLabel: m.sender.displayName,
+        chatId: m.chatId, fromHandle: m.sender.handle, fromLabel: guestLabel(m.sender.displayName),
       })),
       openReports: reports.filter(r => (r.status || 'OPEN') === 'OPEN').length
         + randomReports.filter(r => (r.status || 'OPEN') === 'OPEN').length,
@@ -181,7 +182,7 @@ export async function GET(req) {
       detail: a.detail, note: a.note, createdAt: a.createdAt,
     })),
     anons: anons.map(a => ({
-      id: a.id, label: a.label, status: a.status,
+      id: a.id, label: guestLabel(a.label), status: a.status,
       createdAt: a.createdAt, lastSeenAt: a.lastSeenAt,
     })),
     me: publicUser(me),
