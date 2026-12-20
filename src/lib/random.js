@@ -175,9 +175,17 @@ export async function tryMatchAll() {
       // general-matching boost so block override does not strand them.
       const released = (w) => targetsOf(w).length > 0 && !heldForPriority(w) &&
         !(w.priorityBypassUntil && w.priorityBypassUntil > new Date());
-      const effScore = score - (!pr && (released(a) || released(b)) ? 0.5 : 0);
-      if (score === 4 && waiting.some(w => w.kind === 'USER' && !isHostParticipant(w) && !heldForPriority(w))) continue;
       const seekerPair = isAnotherSeeker(a, nowMs) || isAnotherSeeker(b, nowMs);
+      // An Another clicker's sequence must actually claim its candidate:
+      // without this, the left-behind partner (back in WAITING) can steal
+      // the Friend/Guest candidate at an equal/better general score.
+      // Seeker tiers map to 1.2-1.5: below subscription (0) / tip (1)
+      // priority, above every general pair (>= 1.5 after released boost,
+      // and tier order 2<3<4<5 is preserved inside the mapping).
+      const effScore = pr ? score
+        : seekerPair ? 1 + score / 10
+        : score - ((released(a) || released(b)) ? 0.5 : 0);
+      if (!seekerPair && score === 4 && waiting.some(w => w.kind === 'USER' && !isHostParticipant(w) && !heldForPriority(w))) continue;
       const cand = { a, b, score: effScore, credit: pr?.credit || null,
         creditAt: pr?.credit ? pr.credit.createdAt.getTime() : 0,
         // Random within the tier for an Another seeker (owner order);
