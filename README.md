@@ -35,7 +35,7 @@ To go sandbox: set WHOP_API_KEY, WHOP_COMPANY_ID, WHOP_ENV=sandbox in env
   refund policy, owner payout/identity verification, Whop sandbox keys.
 
 ## V2 random chat (Dec 16, 2026)
-Landing starts a random conversation (no signup, 18+ attestation, Stranger #xxxx).
+Landing starts a random conversation (no signup, 18+ attestation, Guest #xxxx).
 Matching priority: subscriber<->subscribed, random->available logged-in (CAF first),
 random<->random, else waiting queue. Tip my time + Subscribe beside logged-in
 username; Next person at bottom. Palette: light purple + deep navy.
@@ -274,7 +274,7 @@ subscription by suggestion" or the preferred tier labelled as a suggestion.
   connected — human loop; then swap the origin in `static/index.html`,
   `static/sitemap.xml` and `static/robots.txt` together, and set
   `NEXT_PUBLIC_SITE_URL` on the API service to match). Meta description is
-  headline-led ("Platonic companionship across the globe: …") and carries
+  headline-led ("Spontaneous chats — Platonic companionship: …") and carries
   the exact current description; OG/Twitter descriptions and every JSON-LD
   node (Organization + WebSite + WebPage, headline on WebPage) use that
   exact description. Favicon + apple-touch-icon (192/512), hero logo
@@ -325,7 +325,7 @@ subscription by suggestion" or the preferred tier labelled as a suggestion.
 ## Dec 19, 2026 — CAF-only icons, dual role, priority, ledger
 - Tip/Subscribe are small icon buttons **below the partner username** in
   random chat + diary DM, shown **only for a registered CAF** partner
-  (never Stranger/Friend/self). First tap = underlined tooltip link ("Tip my time"/
+  (never Guest/ordinary Friend/self). First tap = underlined tooltip link ("Tip my time"/
   "Subscribe"/"Subscribed"); tapping the tooltip link or the icon again
   opens the payment/manage sheet. Server also rejects
   tip/subscribe to non-CAF (403) and self-pay (400).
