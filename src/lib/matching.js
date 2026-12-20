@@ -12,7 +12,7 @@ export function priorityOf(a, b, subs, credits) {
   if (credit) return { rank: 1, credit };
   return null;
 }
-// "Another" matching sequence (owner order Dec 20 2026): clicking Another
+// "New chat" matching sequence (owner order Dec 20 2026): clicking New chat
 // randomly matches another online CAF first, then a Friend, then a Guest,
 // and the Host CAF (@cuteyea_host) again only if no one else is available.
 // Subscription/tip priority (ranks 0/1) still sits above every tier, and
@@ -55,5 +55,45 @@ export function pairScore(a, b, subs, credits, now = Date.now()) {
   // Friend who may chat with, tip and subscribe to another CAF).
   if (a.kind === 'USER' && b.kind === 'USER' && (a.role === 'CAF' || b.role === 'CAF')) return 3;
   return null;
+}
+
+// Single active random-chat session per identity (owner rule Dec 20 2026):
+// a New chat (start/next from a new client/tab/device) replaces any other
+// active session for the same Guest/Friend/CAF identity. Participant rows
+// are already unique per userId/anonId, so there is only ever one chat row;
+// this claim map (single-instance API, like the in-memory rate limiter)
+// records WHICH client owns that row. A replaced client polling/acting gets
+// status 'replaced' and can never message/leave/block the new session.
+// No client id (legacy/host scripts) = unclaimed, never replaced.
+const chatClaims = globalThis.__caChatClaims || (globalThis.__caChatClaims = new Map());
+const partnerLeftNotices = globalThis.__caPartnerLeft || (globalThis.__caPartnerLeft = new Map());
+export function claimChatSession(participantId, clientId) {
+  if (!clientId) return { owner: true, replacedClientId: null, claimed: false };
+  const prev = chatClaims.get(participantId);
+  if (prev && prev.clientId !== clientId) {
+    chatClaims.set(participantId, { clientId, claimedAt: Date.now() });
+    return { owner: true, replacedClientId: prev.clientId, claimed: true };
+  }
+  if (!prev) chatClaims.set(participantId, { clientId, claimedAt: Date.now() });
+  return { owner: true, replacedClientId: null, claimed: !prev };
+}
+export function chatSessionOwner(participantId, clientId) {
+  if (!clientId) return true;
+  const cur = chatClaims.get(participantId);
+  if (!cur) { chatClaims.set(participantId, { clientId, claimedAt: Date.now() }); return true; }
+  return cur.clientId === clientId;
+}
+export function releaseChatSession(participantId, clientId) {
+  const cur = chatClaims.get(participantId);
+  if (cur && (!clientId || cur.clientId === clientId)) chatClaims.delete(participantId);
+}
+export function notePartnerLeft(participantId, chatId, reason) {
+  partnerLeftNotices.set(participantId, { at: Date.now(), chatId, reason });
+}
+export function consumePartnerLeft(participantId) {
+  const n = partnerLeftNotices.get(participantId);
+  if (!n) return false;
+  partnerLeftNotices.delete(participantId);
+  return Date.now() - n.at < 10 * 60 * 1000;
 }
 
