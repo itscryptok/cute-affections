@@ -54,7 +54,8 @@
   function fmtDate(v) { var d = new Date(v); return isNaN(d) ? '' : d.toLocaleString(); }
   function fmtDay(v) { var d = new Date(v); return isNaN(d) ? '' : d.toLocaleDateString(); }
   function fmtTime(v) { var d = new Date(v); return isNaN(d) ? '' : d.toLocaleTimeString(); }
-  function badge(role) {
+  function badge(role, user) {
+    if (user && user.placeholder) return ' <span class="badge sample" title="Sample profile — not a real person yet">Sample CAF</span>';
     if (role === 'CAF') return ' <span class="badge" title="registered Cute Affection Friend">♥ CAF</span>';
     if (role === 'ADMIN') return ' <span class="badge admin">ADMIN</span>';
     return '';
@@ -76,6 +77,7 @@
   var moneyTipSeq = 0;
   function cafMoneyIcons(partner, subscribed) {
     if (!partner || !partner.handle) return '';
+    if (partner.placeholder) return '';
     if (!(partner.isCaf === true || partner.role === 'CAF')) return '';
     if (me && me.handle === partner.handle) return '';
     var subLabel = subscribed ? 'Subscribed' : 'Subscribe';
@@ -509,16 +511,20 @@
   function cafCard(c, directory) {
     var subs = cafSubCount(c);
     return '<div class="card"><div class="row">' + avatar(c) + '<div>' +
-      '<a href="' + profileHref(c.handle) + '"><b>' + esc(c.displayName) + '</b></a>' + badge(c.role || 'CAF') +
+      '<a href="' + profileHref(c.handle) + '"><b>' + esc(c.displayName) + '</b></a>' + badge(c.role || 'CAF', c) +
       '<div class="muted">@' + esc(c.handle) + (directory ? (c.online ? ' · <span class="online-now">● Online</span>' : '') : ' · ' + esc(c.timezone || '')) + '</div></div></div>' +
       '<p>' + esc(c.bio || '') + '</p>' +
       (directory
         ? '<p class="muted">' + esc(c.timezone || '') + ' · ' + esc(c.languages || '') + '<br>' + esc(c.styleTags || '') +
           '<br>Replies: ' + esc(c.replyWindows || '') + '<br>' + esc(c.availability || '') + '</p>' +
-          '<p><b>Free to chat</b></p>' +
+          (c.placeholder
+            ? '<p class="muted">Sample profile — shows what a CAF looks like. Real CAFs are joining soon.</p>'
+            : '<p><b>Free to chat</b></p>') +
           '<a class="button" href="' + profileHref(c.handle) + '">View profile</a>'
         : '<p class="muted">' + esc(c.styleTags || '') + ' · ' + esc(c.languages || '') + '</p>' +
-          '<p><b>Free to chat</b> · replies ' + esc(c.replyWindows || '') + '</p>') +
+          (c.placeholder
+            ? '<p class="muted">Sample profile — real CAFs are joining soon.</p>'
+            : '<p><b>Free to chat</b> · replies ' + esc(c.replyWindows || '') + '</p>')) +
       '</div>';
   }
   function likeCount(p) {
@@ -541,7 +547,7 @@
     var author = p.author || {};
     var head = withAuthor
       ? '<div class="row">' + avatar(author) + '<div>' +
-        '<a href="' + profileHref(author.handle) + '"><b>' + esc(author.displayName) + '</b></a>' + badge(author.role) +
+        '<a href="' + profileHref(author.handle) + '"><b>' + esc(author.displayName) + '</b></a>' + badge(author.role, author) +
         '<div class="muted">@' + esc(author.handle) + ' · ' + esc(fmtDate(p.createdAt)) + '</div></div>' +
         '<span class="spacer"></span>' +
         (me && author.handle && author.handle !== me.handle
@@ -1287,7 +1293,8 @@
       var isSelf = me && me.handle === u.handle;
       var self = (data && data.self) || (isSelf ? me : null);
       var subBox = '';
-      if (u.role === 'CAF' && !isSelf) {
+      if (u.placeholder) subBox = '<div style="margin-top:14px"><p class="muted"><b>Sample CAF profile.</b> This is an example of what a CAF profile looks like — not a real person, so chat, tips and subscriptions are not available here. Real CAFs are joining soon.</p></div>';
+      else if (u.role === 'CAF' && !isSelf) {
         if (!me) subBox = '<div style="margin-top:14px"><a class="button" href="#/login">Subscribe</a></div>';
         else if (subActive) subBox = '<div style="margin-top:14px"><p class="ok">Subscription active — private diary DM unlocked.</p>' +
           '<a class="button" href="#/messages/' + encodeURIComponent(u.handle) + '">Open diary DM</a> ' +
@@ -1300,13 +1307,13 @@
           'Subscribe</button>' +
           '<p class="error status-line" data-sub-error></p></div>';
       }
-      if (u.role === 'CAF' && !isSelf) {
+      if (u.role === 'CAF' && !isSelf && !u.placeholder) {
         subBox += '<div style="margin-top:10px"><button class="ghost" data-action="tip-open" data-handle="' + esc(u.handle) +
           '" data-name="' + esc(u.displayName) + '">Tip @' + esc(u.handle) + '</button>' + '</div>';
       }
       document.getElementById('profile-body').innerHTML =
         '<div class="card"><div class="row">' + avatar(u, 72) + '<div>' +
-        '<h1 style="font-size:30px;margin:0">' + esc(u.displayName) + badge(u.role) + '</h1>' +
+        '<h1 style="font-size:30px;margin:0">' + esc(u.displayName) + badge(u.role, u) + '</h1>' +
         '<div class="muted">@' + esc(u.handle) +
         (followers != null ? ' · ' + followers + ' followers' : '') +
         (followingCount != null ? ' · ' + followingCount + ' following' : '') + '</div></div></div>' +
@@ -1316,7 +1323,7 @@
         (u.role === 'CAF'
           ? '<br>Reply windows: ' + esc(u.replyWindows || '') + ' · ' + esc(u.availability || '')
           : '') + '</p>' +
-        (me && !isSelf ? '<div class="row">' + followBtn(u.handle, following) + reportBlock(u.handle) + '</div>' : '') +
+        (me && !isSelf && !u.placeholder ? '<div class="row">' + followBtn(u.handle, following) + reportBlock(u.handle) + '</div>' : '') +
         subBox + '</div>' +
         (isSelf
           ? '<a class="card conv-entry" href="#/notifications"><b>🔔 Notifications</b>' +
