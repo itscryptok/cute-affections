@@ -5,16 +5,9 @@ import { addySession } from '@/lib/addy';
 export const dynamic = 'force-dynamic';
 const guestLabel = (label) => String(label || '').replace(/^Stranger\b/, 'Guest');
 
-// Account classification for counts: real human vs seed/demo/QA/host.
-export function classify(u) {
-  const h = String(u.handle || '').toLowerCase();
-  const email = String(u.email || '').toLowerCase();
-  if (h === 'cuteyea_host') return 'host';
-  if (email.endsWith('@demo.local')) return 'demo';
-  if (/^(qa|d19_|convtest|test)/.test(h) || h.includes('_qa') || email.includes('+cuteyea-')) return 'qa';
-  if (u.role === 'ADMIN') return 'admin';
-  return 'human';
-}
+// Account classification for counts: real human vs placeholder/host/demo/QA.
+import { classifyAccount, placeholderState } from '@/lib/placeholder';
+export const classify = classifyAccount;
 
 const person = (u) => u && ({
   handle: u.handle, displayName: u.displayName, role: u.role, status: u.status,
@@ -141,6 +134,7 @@ export async function GET(req) {
   const userRows = users.map((u) => ({
     id: u.id, handle: u.handle, displayName: u.displayName, email: u.email,
     role: u.role, status: u.status, kind: classify(u),
+    placeholder: !!u.placeholder, placeholderHiddenAt: u.placeholderHiddenAt || null,
     emailVerified: !!u.emailVerifiedAt, availability: u.availability,
     availableForRandom: !!u.availableForRandom, lastSeenAt: u.lastSeenAt,
     priceCents: u.priceCents, kycStatus: u.kycStatus, createdAt: u.createdAt,
@@ -150,7 +144,8 @@ export async function GET(req) {
     ledger: ledgerByUser.get(u.id) || { tipsReceivedCents: 0, tipsSentCents: 0, subsReceivedCents: 0, subsPaidCents: 0, payments: 0 },
   }));
 
-  const kinds = { human: 0, demo: 0, qa: 0, host: 0, admin: 0 };
+  const kinds = { human: 0, demo: 0, qa: 0, host: 0, admin: 0, placeholder: 0 };
+  const phState = await placeholderState(db).catch(() => null);
   for (const u of userRows) kinds[u.kind] = (kinds[u.kind] || 0) + 1;
   const humanCafs = userRows.filter((u) => u.kind === 'human' && u.role === 'CAF' && u.status !== 'DELETED').length;
 
@@ -166,6 +161,11 @@ export async function GET(req) {
       activeGuestSessions: anons.filter((a) => a.status === 'ACTIVE'
         && Date.now() - new Date(a.lastSeenAt).getTime() < 10 * 60 * 1000).length,
       kinds,
+      placeholders: phState ? {
+        count: phState.placeholderCount, hidden: phState.hidden,
+        hiddenAt: phState.hiddenAt, realSignups: phState.realCount,
+        threshold: phState.threshold,
+      } : null,
       activeSubscriptions: activeSubs.length,
     },
     flagged,
