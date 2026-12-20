@@ -343,6 +343,13 @@ export async function buildAccountExport(user) {
 // Throws { code: 'WHOP_CANCEL_FAILED' } if a subscription cannot be
 // cancelled — in that case nothing is deleted.
 export async function deleteAccount(user) {
+  // Placeholder Sample CAFs are protected: demo/QA cleanup must never
+  // delete them (owner order Dec 20 2026).
+  if (user.placeholder) {
+    const err = new Error('Sample CAF placeholder accounts are protected and cannot be deleted.');
+    err.code = 'PLACEHOLDER_PROTECTED';
+    throw err;
+  }
   const me = user.id;
   const now = new Date();
   const tombstone = tombstoneHandle(me);
