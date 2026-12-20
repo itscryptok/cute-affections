@@ -3,6 +3,8 @@ import { NextResponse } from 'next/server';
 // CORS for the static frontend (separate Render static site) calling this API.
 // Only allowlisted origins are reflected; credentials allowed for cookie users.
 const ALLOWED_ORIGINS = new Set([
+  'https://cuteyea.com',
+  'https://www.cuteyea.com',
   'https://cute-affections.onrender.com',
   'https://cute-affections-web.onrender.com',
   'http://localhost:3000',
