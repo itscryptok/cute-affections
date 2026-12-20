@@ -9,7 +9,8 @@
   var app = document.getElementById('app');
   var topActions = document.getElementById('top-actions');
   var data = null;
-  var tab = 'flagged';
+  var tab = ['flagged','users','guests','settings'].indexOf(location.hash.replace('#','')) >= 0
+    ? location.hash.replace('#','') : 'flagged';
   var flagFilter = { status: 'OPEN', q: '' };
   var userFilter = { q: '', kind: 'all', role: 'all' };
 
