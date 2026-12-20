@@ -510,3 +510,16 @@ model PriorityCredit {
   @@index([payerUserId, status, createdAt])
   @@index([cafUserId, status])
 }
+
+// /addy admin gate (Dec 20 2026): single-row table holding the bcrypt
+// hash of the standalone admin-page password. Created lazily by
+// src/lib/addy.js (idempotent DDL); setup needs the one-time setup key
+// whose hash is in ADDY_SETUP_KEY_HASH. sessionVersion bump revokes all
+// /addy sessions on password change.
+model AdminGate {
+  id             String   @id
+  passwordHash   String?
+  sessionVersion Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
