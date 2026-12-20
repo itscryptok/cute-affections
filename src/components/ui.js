@@ -21,7 +21,7 @@ export function AuthForm({mode}){
     <label>Handle<input name="handle" required placeholder="nickname123"/></label>
     <fieldset><legend>I am joining as</legend>
       <label className="radio"><input type="radio" name="role" value="CLIENT" defaultChecked/> Friend — I want to subscribe to a CAF</label>
-      <label className="radio"><input type="radio" name="role" value="CAF"/> CAF — I am a registered Cute Affection Friend ♥ (free access, badge on my profile; I suggest subscriptions in chat)</label>
+      <label className="radio"><input type="radio" name="role" value="CAF"/><span>CAF — registered Cute Affection Friend ♥. I'll be supporting guests with companionship time <a href="/#/about?section=caf">See how it works</a></span></label>
     </fieldset></>}
     <label>Email<input name="email" type="email" required/></label>
     <label>Password<input name="password" type="password" required minLength={8}/></label>
