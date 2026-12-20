@@ -244,9 +244,9 @@ th{color:var(--navy);background:var(--lav2)}
   background:linear-gradient(135deg,var(--purple),var(--purple-dark));
   box-shadow:0 8px 18px rgba(124,92,214,.4);
 }
-.chat-bottom-actions{display:flex;gap:8px;margin-top:10px}
+.chat-bottom-actions{display:flex;justify-content:flex-start;gap:8px;margin-top:10px}
 .next-btn{
-  flex:1;min-height:52px;font-size:16px;font-weight:800;border-radius:16px;
+  flex:none;width:132px;min-height:52px;padding:0 16px;font-size:16px;font-weight:800;border-radius:16px;
   background:var(--navy);box-shadow:0 10px 22px rgba(11,21,51,.3);
 }
 .leave-btn{flex:none;min-height:52px;border-radius:16px}
