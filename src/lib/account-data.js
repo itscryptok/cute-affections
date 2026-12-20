@@ -113,7 +113,7 @@ export async function buildAccountExport(user) {
 
   // Random chats the exporter took part in: every message in those chats
   // (the shared conversation), labelled mine/partner. Partner identity is
-  // only what the chat showed (display name / handle / Stranger label).
+  // only what the chat showed (display name / handle / Guest label).
   let randomChats = [];
   let randomReportsFiled = [];
   if (participant) {
@@ -151,7 +151,7 @@ export async function buildAccountExport(user) {
           createdAt: iso(chat.createdAt),
           endedAt: iso(chat.endedAt),
           partner: partner
-            ? { displayName: partner.displayName, handle: partner.handle, role: partner.role, kind: partner.kind }
+            ? { displayName: String(partner.displayName || '').replace(/^Stranger\b/, 'Guest'), handle: partner.handle, role: partner.role, kind: partner.kind }
             : null,
           messages: (msgsByChat.get(chat.id) || []).map((m) => ({
             id: m.id,
@@ -222,7 +222,7 @@ export async function buildAccountExport(user) {
     subscriptionsAsFriend: subsAsClient.map((s) => subShape(s, 'caf')),
     subscriptionsAsCaf: subsAsCaf.map((s) => subShape(s, 'client')),
     tipsSent: tipsSent.map((t) => tipShape(t, { recipientHandle: t.recipientHandle })),
-    tipsReceived: tipsReceived.map((t) => tipShape(t, { payerLabel: t.payerLabel })),
+    tipsReceived: tipsReceived.map((t) => tipShape(t, { payerLabel: String(t.payerLabel || '').replace(/^Stranger\b/, 'Guest') })),
     notifications: notifications.map((n) => ({
       id: n.id, type: n.type, title: n.title, body: n.body,
       actorHandle: n.actorHandle, link: n.link,
@@ -329,7 +329,7 @@ export async function buildAccountExport(user) {
     },
     randomChatIdentity: participant
       ? {
-          displayName: participant.displayName, handle: participant.handle,
+          displayName: String(participant.displayName || '').replace(/^Stranger\b/, 'Guest'), handle: participant.handle,
           role: participant.role, state: participant.state,
           createdAt: iso(participant.createdAt),
         }
