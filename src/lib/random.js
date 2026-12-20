@@ -4,6 +4,7 @@ import { db } from './db';
 import { currentUser } from './auth';
 import { sessionSecret } from './session-token';
 import { pairScore, priorityOf, isAnotherSeeker, isHostParticipant, notePartnerLeft } from './matching';
+import { recordActivity } from './activity';
 export { pairScore, anotherTier, isAnotherSeeker, isHostParticipant, HOST_HANDLE, claimChatSession, chatSessionOwner, releaseChatSession, consumePartnerLeft } from './matching';
 
 // Anon token/IP hashing uses the same env-only secret rule as sessions
@@ -80,6 +81,7 @@ export async function ensureParticipant() {
     p = p ? await db.participant.update({ where: { id: p.id }, data })
           : await db.participant.create({ data: { ...data, userId: user.id } });
     await db.user.update({ where: { id: user.id }, data: { lastSeenAt: new Date() } }).catch(() => {});
+    await recordActivity(p, p.state === 'OFFLINE' ? 'joined' : undefined, p.state === 'OFFLINE' ? 'browsing' : undefined);
     return { participant: p, user, anon: null, anonToken: null };
   }
   const anon = await getOrCreateAnon();
@@ -88,6 +90,7 @@ export async function ensureParticipant() {
   p = p ? await db.participant.update({ where: { id: p.id }, data })
         : await db.participant.create({ data: { ...data, anonId: anon.id } });
   await db.anonSession.update({ where: { id: anon.id }, data: { lastSeenAt: new Date() } }).catch(() => {});
+  await recordActivity(p, p.state === 'OFFLINE' ? 'joined' : undefined, p.state === 'OFFLINE' ? 'browsing' : undefined);
   return { participant: p, user: null, anon, anonToken: anon.anonToken || null };
 }
 
@@ -100,6 +103,7 @@ export async function expireStale() {
   for (const p of stale) {
     if (p.currentChatId) await endChat(p.currentChatId, 'partner-disconnected', p.id).catch(() => {});
     await db.participant.update({ where: { id: p.id }, data: { state: 'OFFLINE', wantsChat: false, currentChatId: null, queueSince: null } }).catch(() => {});
+    await recordActivity(p, 'left', 'left');
   }
 }
 
@@ -119,6 +123,8 @@ export async function endChat(chatId, reason, leaverId = null) {
       avoidId: reason === 'next' && m.participantId === leaverId ? other?.participantId : undefined,
       avoidUntil: reason === 'next' && m.participantId === leaverId ? new Date(Date.now() + 120000) : undefined,
     } }).catch(() => {});
+    const mp = await db.participant.findUnique({ where: { id: m.participantId } }).catch(() => null);
+    if (mp) await recordActivity(mp, 'waiting', 'waiting');
   }
 }
 
@@ -220,6 +226,8 @@ export async function tryMatchAll() {
     const chat = await db.chatSession.create({ data: { members: { create: [{ participantId: best.a.id }, { participantId: best.b.id }] } } });
     await db.participant.updateMany({ where: { id: { in: [best.a.id, best.b.id] } },
       data: { state: 'CHATTING', currentChatId: chat.id, queueSince: null } });
+    await recordActivity({ ...best.a, state: 'CHATTING', currentChatId: chat.id }, 'in-chat', 'in-chat');
+    await recordActivity({ ...best.b, state: 'CHATTING', currentChatId: chat.id }, 'in-chat', 'in-chat');
     // Consume the tip credit ONLY now that the priority match actually
     // happened (atomic: only a still-PENDING row can be consumed).
     if (best.credit) {
