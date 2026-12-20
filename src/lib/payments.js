@@ -4,7 +4,8 @@
 // payout/cut-% human loop closes — ledger rows say so (mock=true).
 import { db } from './db';
 
-export const isCaf = (u) => !!u && u.role === 'CAF' && u.status === 'ACTIVE';
+// Placeholder Sample CAFs never receive tips/subscriptions.
+export const isCaf = (u) => !!u && u.role === 'CAF' && u.status === 'ACTIVE' && !u.placeholder;
 
 export async function recordLedger(data) {
   // Idempotent on idempotencyKey and on (type, sourceId) for backfills.
