@@ -688,7 +688,7 @@
       el.innerHTML = '<span class="online-dot" aria-hidden="true"></span><span>' +
         (total
           ? total + (total === 1 ? ' person' : ' people') + ' online now' +
-            (waiting ? ' · ' + waiting + ' waiting to chat' : '')
+            ' · ' + waiting + ' waiting to chat'
           : 'No one online right now — An Admin agent checks in regularly to help with anything.') +
         '</span>';
     }
