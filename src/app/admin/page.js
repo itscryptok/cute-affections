@@ -32,7 +32,7 @@ export default async function Admin(){
     <h2>Flagged queue</h2>
     {posts.map(p=><div className="card" key={p.id}>POST @{p.author.handle}: {p.body}<div className="error">{p.flagReason}</div></div>)}
     {messages.filter(m=>m.flagged).map(m=><div className="card" key={m.id}>DM @{m.sender.handle} → @{m.receiver.handle}: {m.body}<div className="error">{m.flagReason}</div></div>)}
-    {attempts.map(a=><div className="card" key={a.id}>BLOCKED {a.context} {a.user?`@${a.user.handle}`:'anonymous'} — {a.reason}: “{a.excerpt}”
+    {attempts.map(a=><div className="card" key={a.id}>BLOCKED {a.context} {a.user?`@${a.user.handle}`:'Guest'} — {a.reason}: “{a.excerpt}”
       <div className="muted">{new Date(a.createdAt).toLocaleString()}</div></div>)}
     {reports.map(r=><div className="card" key={r.id}>REPORT @{r.reporter.handle} → @{r.reported.handle}: {r.reason}</div>)}
     <h2>Random-chat messages (all)</h2>
@@ -49,7 +49,7 @@ export default async function Admin(){
         <td>{money(t.amountCents)} / {money(t.platformCutCents)} / {money(t.netCents)}</td>
         <td className="muted">{t.recipientSubaccountId}</td></tr>)}
     </tbody></table>
-    <h2>Anonymous sessions</h2>
+    <h2>Guest sessions</h2>
     <table><thead><tr><th>Label</th><th>Status</th><th>Last seen</th><th>Action</th></tr></thead><tbody>
       {anons.map(a=><tr key={a.id}><td>{a.label}</td><td>{a.status}</td><td>{new Date(a.lastSeenAt).toLocaleString()}</td>
         <td><AdminBan handle={`anon:${a.id}`} status={a.status}/></td></tr>)}
