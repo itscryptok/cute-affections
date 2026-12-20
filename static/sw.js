@@ -1,11 +1,11 @@
-/* cuteyea service worker (Dec 20 2026) — installable PWA.
-   Caches ONLY the static app shell + static assets so cuteyea opens
-   like an app from the home screen and survives a flaky connection.
-   API traffic (separate origin, or any /api/ path) is network-only and
-   never cached: account, chat and payment data is never stale and
-   never stored in the cache. Bump VERSION to ship a shell update;
-   the page shows an "Update" banner and posts SKIP_WAITING. */
-var VERSION = 'cuteyea-shell-v24';
+/* cuteyea service worker (Dec 20 2026) — installable PWA, always fresh.
+   Core shell (HTML/JS/CSS/config/manifest) is NETWORK-FIRST so an
+   installed PWA matches the website on every reopen; cache is only
+   the offline fallback. Images are stale-while-revalidate. API
+   traffic is network-only, never cached. New workers skipWaiting
+   immediately, purge old caches, claim clients; the page reloads
+   once on controllerchange — no reinstall, no manual Update tap. */
+var VERSION = 'cuteyea-shell-v25';
 var SHELL = [
   './',
   'index.html',
@@ -20,12 +20,19 @@ var SHELL = [
   'icon-maskable-512.png',
   'apple-touch-icon.png'
 ];
+var CORE = /(^|\/)(index\.html|app\.js|style\.css|config\.js|manifest\.webmanifest|sw\.js)$/;
 
 self.addEventListener('install', function (event) {
   event.waitUntil(
     caches.open(VERSION)
-      .then(function (cache) { return cache.addAll(SHELL); })
-      .catch(function () { /* shell precache is best-effort */ })
+      .then(function (cache) {
+        return Promise.all(SHELL.map(function (url) {
+          return fetch(new Request(url, { cache: 'reload' }))
+            .then(function (res) { if (res && res.status === 200) return cache.put(url, res); })
+            .catch(function () { /* precache is best-effort */ });
+        }));
+      })
+      .then(function () { return self.skipWaiting(); })
   );
 });
 
@@ -57,23 +64,28 @@ self.addEventListener('fetch', function (event) {
   // API / cross-origin: network only, never cached.
   if (url.origin !== self.location.origin || isApiRequest(url)) return;
 
-  // Navigations: network-first (fresh shell when online), cached shell offline.
-  if (req.mode === 'navigate') {
+  // Navigations + core shell: network-first (fresh = website),
+  // cached shell only when offline.
+  if (req.mode === 'navigate' || CORE.test(url.pathname)) {
     event.respondWith(
       fetch(req).then(function (res) {
-        var copy = res.clone();
-        caches.open(VERSION).then(function (cache) { cache.put('index.html', copy); });
+        if (res && res.status === 200) {
+          var copy = res.clone();
+          caches.open(VERSION).then(function (cache) {
+            cache.put(req.mode === 'navigate' ? 'index.html' : req, copy);
+          });
+        }
         return res;
       }).catch(function () {
-        return caches.match('index.html').then(function (cached) {
-          return cached || caches.match('./');
+        return caches.match(req, { ignoreSearch: true }).then(function (cached) {
+          return cached || caches.match('index.html') || caches.match('./');
         });
       })
     );
     return;
   }
 
-  // Static assets: stale-while-revalidate.
+  // Images/other static assets: stale-while-revalidate.
   event.respondWith(
     caches.match(req).then(function (cached) {
       var network = fetch(req).then(function (res) {
