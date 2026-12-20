@@ -12,11 +12,18 @@ const cafData=[
  ['tola_kind','Tola','Kind words that soothe and comfort. Career, family, faith and everyday life — diary it here.',null,'America/Chicago','English,Yoruba','kind,faith-friendly,encouraging','Open'],
  ['grace_notes','Grace','Weekly reflections, gratitude prompts, and surprise check-ins to brighten ordinary days.',null,'Europe/London','English,French','gentle,gratitude,poetic','Open'],
  ['sam_steady','Sam','Steady platonic friendship for men and women who miss being asked: how are you, really?',null,'America/Denver','English','steady,practical,encouraging','Waitlist'],
+ ['priya_morning','Priya','Morning chai and gentle conversation about work, family and the small joys in between.',null,'Asia/Kolkata','English,Hindi','gentle,thoughtful,morning','Open'],
+ ['noah_listens','Noah','A good listener for long days. Thoughtful life stories, light humour, no pressure.',null,'America/Toronto','English,French','listener,thoughtful,humour','Open'],
+ ['elena_sol','Elena','Warm, sunny companionship and kind words to brighten an ordinary afternoon.',null,'Europe/Madrid','Spanish,English','warm,sunny,kind','Open'],
+ ['david_kind','David','Encouragement for faithful hearts — career talk, family talk, and a joke when you need one.',null,'Africa/Lagos','English','encouraging,steady,funny','Open'],
 ];
+// Dec 20 2026: these 10 are placeholder Sample CAFs — honestly labeled,
+// excluded from matching/online/subscribe/tip, protected from demo/QA
+// cleanup, auto-hidden at 20 real signups (src/lib/placeholder.js).
 const cafs=[];
 for(const [handle,displayName,bio,priceCents,timezone,languages,styleTags,availability] of cafData){
-  cafs.push(await db.user.upsert({where:{email:`${handle}@demo.local`},update:{priceCents},create:{email:`${handle}@demo.local`,passwordHash:hash,handle,displayName,bio,priceCents,timezone,languages,styleTags,availability,
-    role:'CAF',isAdult:true,emailVerifiedAt:new Date(),kycStatus:'MOCK_VERIFIED',whopSubaccountId:`mock_sub_${handle}`}}));
+  cafs.push(await db.user.upsert({where:{email:`${handle}@demo.local`},update:{placeholder:true,priceCents:null,availableForRandom:false},create:{email:`${handle}@demo.local`,passwordHash:hash,handle,displayName,bio,priceCents:null,timezone,languages,styleTags,availability,
+    role:'CAF',isAdult:true,placeholder:true,emailVerifiedAt:new Date()}}));
 }
 const clients=[];
 for(const [handle,displayName] of [['faithful_heart','Faithful Heart'],['quiet_evenings','Quiet Evenings'],['hopeful_dad','Hopeful Dad']]){
