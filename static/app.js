@@ -514,12 +514,11 @@
       '<p>' + esc(c.bio || '') + '</p>' +
       (directory
         ? '<p class="muted">' + esc(c.timezone || '') + ' · ' + esc(c.languages || '') + '<br>' + esc(c.styleTags || '') +
-          '<br>Replies: ' + esc(c.replyWindows || '') + '<br>' + esc(c.availability || '') +
-          (subs != null && c.capacity ? ' · ' + subs + '/' + c.capacity + ' subscribers' : '') + '</p>' +
-          (c.priceCents ? '<p><b>Free to chat</b> · ' + esc(c.displayName) + ' suggests subscribing for <b>' + money(c.priceCents) + '/month</b></p>' : '<p><b>Free to chat</b> · subscription by suggestion in chat</p>') +
+          '<br>Replies: ' + esc(c.replyWindows || '') + '<br>' + esc(c.availability || '') + '</p>' +
+          '<p><b>Free to chat</b></p>' +
           '<a class="button" href="' + profileHref(c.handle) + '">View profile</a>'
         : '<p class="muted">' + esc(c.styleTags || '') + ' · ' + esc(c.languages || '') + '</p>' +
-          '<p><b>Free to chat</b>' + (c.priceCents ? ' · suggests ' + money(c.priceCents) + '/month' : ' · subscription by suggestion') + ' · replies ' + esc(c.replyWindows || '') + '</p>') +
+          '<p><b>Free to chat</b> · replies ' + esc(c.replyWindows || '') + '</p>') +
       '</div>';
   }
   function likeCount(p) {
@@ -651,13 +650,13 @@
   /* ---------- CAF directory (route #/cafs kept; internal role 'CAF' = registered friend) ---------- */
   function viewCafs(seq, query) {
     app.innerHTML = '<div class="screen-head"><h1>CAF ♥</h1>' +
-      '<p>Cuteyea connects you with people around the world for spontaneous chats that are intended to lead to genuine companionship — sharing humor, laughs, thoughtful life events and experiences without the pressure of turning into a romantic date.</p><p>CAFs (registered Cute Affection Friends) are self-registered with the ♥ CAF badge — not screened or vetted. Chat is free — a CAF may suggest a subscription ($10/$20/$30/$40) while you chat. Admins monitor messages and enforce the platonic rules.</p></div>' +
+      '<p>Cuteyea connects you with people around the world for spontaneous chats that are intended to lead to genuine companionship — sharing humor, laughs, thoughtful life events and experiences without the pressure of turning into a romantic date.</p><p>CAFs (registered Cute Affection Friends) are self-registered with the ♥ CAF badge — not screened or vetted. Chat is free. Admins monitor messages and enforce the platonic rules.</p></div>' +
       '<div class="card" id="caf-details"><h3 style="margin-top:0">Being a CAF</h3>' +
       '<p><b>CAF — registered Cute Affection Friend ♥, supporting guests with companionship time:</b></p>' +
       '<ul>' +
       '<li><b>Free access</b> — CAF access to cuteyea is always free; there is no CAF paywall.</li>' +
       '<li><b>♥ CAF badge</b> — your profile and chat name show the registered Cute Affection Friend badge.</li>' +
-      '<li><b>Receive tips and subscriptions</b> — Guests and Friends can tip you, and Friends can subscribe to you for diary DMs and priority matching; you may suggest $10/$20/$30/$40 while chatting.</li>' +
+      '<li><b>Receive tips and subscriptions</b> — Guests and Friends can tip you, and Friends can subscribe to you for diary DMs and priority matching; you may suggest a subscription amount while chatting.</li>' +
       '<li><b>Dual role</b> — you can also be a Friend on the same account and tip or subscribe to other CAFs who inspire you.</li>' +
       '</ul></div>' +
       '<img class="cover-small" src="cover.jpg" alt="A quiet morning diary and coffee moment">' +
@@ -748,14 +747,14 @@
     if (me) { location.hash = '#/feed'; return; }
     var signup = mode === 'signup';
     app.innerHTML = '<div style="text-align:center;margin:10px 0 16px"><img src="logo.png" alt="cuteyea logo" width="84" height="84" style="border-radius:22px"><p class="brand-wordmark">cuteyea</p></div>' + (signup
-      ? '<div class="screen-head" style="text-align:center"><h1>Join Cute Affections</h1><p>You can be both: a CAF who receives tips and subscriptions, and a Friend inspired by another CAF you tip or subscribe to. CAFs are registered Cute Affection Friends who self-select and receive the ♥ CAF badge. CAF access is always free. A CAF may optionally pick a preferred suggested amount at signup, or skip and suggest a subscription ($10/$20/$30/$40) later, while chatting. CAFs are not screened or vetted. Admins can read all messages for safety — see <a href="#/rules">Rules</a> and <a href="#/terms">Terms of Service</a>.</p></div>'
+      ? '<div class="screen-head" style="text-align:center"><h1>Join Cute Affections</h1><p>You can be both: a CAF who receives tips and subscriptions, and a Friend inspired by another CAF you tip or subscribe to. CAFs are registered Cute Affection Friends who self-select and receive the ♥ CAF badge. CAF access is always free. A CAF may optionally pick a preferred suggested amount at signup, or skip and suggest one later, while chatting. CAFs are not screened or vetted. Admins can read all messages for safety — see <a href="#/rules">Rules</a> and <a href="#/terms">Terms of Service</a>.</p></div>'
       : '<div class="screen-head" style="text-align:center"><h1>Welcome back</h1><p>Log in to your CAFs, diary DMs and subscriptions.</p></div>') +
       '<form class="card form" id="auth-form">' +
       (signup
         ? '<label>Display name<input name="displayName" required placeholder="Your name or nickname"></label>' +
           '<label>Handle<input name="handle" required placeholder="nickname123"></label>' +
           '<fieldset><legend>I am joining as</legend>' +
-          '<label class="radio"><input type="radio" name="role" value="CLIENT" checked> Friend — I want to tip/subscribe to a CAF (I can also become a CAF later, same account)</label>' +
+          '<label class="radio"><input type="radio" name="role" value="CLIENT" checked> Friend — I\'m here for companionship (I can also become a CAF later, same account)</label>' +
           '<label class="radio"><input type="radio" name="role" value="CAF"><span>CAF — registered Cute Affection Friend ♥. I\'ll be supporting guests with companionship time <a href="#/about?section=caf">See how it works</a></span></label><fieldset><legend>Preferred suggested subscription (optional, CAFs only)</legend><div class="price-options"><label class="price-option"><input type="radio" name="priceCents" value="1000"><span>$10<small>/month</small></span></label><label class="price-option"><input type="radio" name="priceCents" value="2000"><span>$20<small>/month</small></span></label><label class="price-option"><input type="radio" name="priceCents" value="3000"><span>$30<small>/month</small></span></label><label class="price-option"><input type="radio" name="priceCents" value="4000"><span>$40<small>/month</small></span></label><label class="price-option"><input type="radio" name="priceCents" value="" checked><span>Skip<small>decide later</small></span></label></div><p class="muted">Optional — signup completes either way. This only sets the amount you prefer to suggest; you can change it later or suggest a different amount in chat.</p></fieldset></fieldset>'
         : '') +
       '<label>Email<input name="email" type="email" required autocomplete="email"></label>' +
@@ -954,7 +953,7 @@
     return '<section class="card" id="become-caf"><h3 style="margin-top:0">Become a CAF — same account</h3>' +
       '<p class="muted">Register as a Cute Affection Friend to receive tips and subscriptions and wear the ♥ CAF badge. ' +
       'You stay a Friend too: you can still tip and subscribe to other CAFs who inspire you. CAF access is always free; ' +
-      'a preferred suggested amount ($10/$20/$30/$40) is optional — or suggest in chat later. CAFs are self-registered, not screened or vetted.</p>' +
+      'a preferred suggested amount is optional — or suggest in chat later. CAFs are self-registered, not screened or vetted.</p>' +
       '<div class="price-options">' +
       [1000, 2000, 3000, 4000].map(function (t) {
         return '<label class="price-option"><input type="radio" name="becomePrice" value="' + t + '"><span>' + money(t) + '<small>/month</small></span></label>';
@@ -1289,22 +1288,21 @@
       var self = (data && data.self) || (isSelf ? me : null);
       var subBox = '';
       if (u.role === 'CAF' && !isSelf) {
-        if (!me) subBox = '<div style="margin-top:14px"><a class="button" href="#/login">' + (u.priceCents ? 'Log in to subscribe — ' + money(u.priceCents) + '/month suggested by ' + esc(u.displayName) : 'Log in and chat free — ask ' + esc(u.displayName) + ' to suggest a subscription') + '</a></div>';
+        if (!me) subBox = '<div style="margin-top:14px"><a class="button" href="#/login">Subscribe</a></div>';
         else if (subActive) subBox = '<div style="margin-top:14px"><p class="ok">Subscription active — private diary DM unlocked.</p>' +
           '<a class="button" href="#/messages/' + encodeURIComponent(u.handle) + '">Open diary DM</a> ' +
           '<button class="ghost" data-action="sub-action" data-sub="cancel" data-handle="' + esc(u.handle) + '">Cancel at period end</button>' +
           '<span class="muted"> Access continues to period end; undo in <a href="#/subscriptions">Subscriptions</a>.</span>' +
           '<p class="error status-line" data-sub-error></p></div>';
-        else if (!u.priceCents) subBox = '<div style="margin-top:14px"><p class="muted">Chat with ' + esc(u.displayName) + ' free. They have not set a suggested subscription amount yet.</p>' +
-          '<a class="button" href="#/chat">Ask ' + esc(u.displayName) + ' to suggest a subscription</a></div>';
+        else if (!u.priceCents) subBox = '<div style="margin-top:14px"><button data-action="subscribe-ask" data-handle="' + esc(u.handle) + '" data-name="' + esc(u.displayName) + '">Subscribe</button>' +
+          '<p class="error status-line" data-sub-error></p></div>';
         else subBox = '<div style="margin-top:14px"><button data-action="subscribe-open" data-handle="' + esc(u.handle) + '" data-name="' + esc(u.displayName) + '" data-price="' + esc(u.priceCents) + '">' +
-          'Subscribe ' + money(u.priceCents) + '/month — suggested by ' + esc(u.displayName) + '</button>' +
+          'Subscribe</button>' +
           '<p class="error status-line" data-sub-error></p></div>';
       }
       if (u.role === 'CAF' && !isSelf) {
         subBox += '<div style="margin-top:10px"><button class="ghost" data-action="tip-open" data-handle="' + esc(u.handle) +
-          '" data-name="' + esc(u.displayName) + '">Tip @' + esc(u.handle) + '</button>' +
-          '<span class="muted"> Tips and subscriptions go only to registered CAFs and earn priority matching next login.</span></div>';
+          '" data-name="' + esc(u.displayName) + '">Tip @' + esc(u.handle) + '</button>' + '</div>';
       }
       document.getElementById('profile-body').innerHTML =
         '<div class="card"><div class="row">' + avatar(u, 72) + '<div>' +
@@ -1316,8 +1314,7 @@
         '<p class="muted">' + esc(u.timezone || '') + ' · ' + esc(u.languages || '') +
         (u.styleTags ? ' · ' + esc(u.styleTags) : '') +
         (u.role === 'CAF'
-          ? '<br>Reply windows: ' + esc(u.replyWindows || '') + ' · ' + esc(u.availability || '') +
-            (subs != null && u.capacity ? ' · ' + subs + '/' + u.capacity + ' subscribers' : '')
+          ? '<br>Reply windows: ' + esc(u.replyWindows || '') + ' · ' + esc(u.availability || '')
           : '') + '</p>' +
         (me && !isSelf ? '<div class="row">' + followBtn(u.handle, following) + reportBlock(u.handle) + '</div>' : '') +
         subBox + '</div>' +
@@ -1344,8 +1341,7 @@
       if (seq !== routeSeq) return;
       if (u.role === 'CAF' && !isSelf) {
         subBox += '<div style="margin-top:10px"><button class="ghost" data-action="tip-open" data-handle="' + esc(u.handle) +
-          '" data-name="' + esc(u.displayName) + '">Tip @' + esc(u.handle) + '</button>' +
-          '<span class="muted"> Tips and subscriptions go only to registered CAFs and earn priority matching next login.</span></div>';
+          '" data-name="' + esc(u.displayName) + '">Tip @' + esc(u.handle) + '</button>' + '</div>';
       }
       document.getElementById('profile-body').innerHTML = e.status === 404
         ? '<div class="card"><h1>Not found</h1><p>No one here by that handle. <a href="#/cafs">Browse CAFs</a></p></div>'
@@ -1548,7 +1544,7 @@
           (partnerDeleted ? 'Deleted user — tap to view thread history'
             : subscribed ? 'Subscribed — priority matching next login · tap to open diary DM'
             : c.priority === 'TIP' ? 'Tip priority pending — matched to this CAF first next login'
-            : 'Not subscribed — tap for profile, Subscribe &amp; Tip') +
+            : 'Tap to view profile') +
           '</span></span></a>';
       }).join('') + '</div>';
     }).catch(function (e) {
@@ -2047,7 +2043,7 @@
         },
         onError: setError,
         onAsk: function () {
-          post('/api/random', { action: 'message', body: 'Hi! Please suggest a subscription amount for me — $10, $20, $30 or $40/month?' })
+          post('/api/random', { action: 'message', body: 'Hi! I would like to subscribe — please suggest an amount for me?' })
             .then(function (d) { setNotice('Asked — they can suggest an amount right here in chat.'); if (d && d.status) applyState(d); })
             .catch(function (err) { setError(err.message); });
         }
@@ -2332,7 +2328,7 @@
     subBackdrop.className = 'modal-backdrop';
     subBackdrop.innerHTML = '<div class="modal card" role="dialog" aria-modal="true" aria-label="Subscribe">' +
       '<h3 style="margin-top:0">Subscribe to @' + esc(partner.handle) + '</h3>' +
-      '<p class="muted">This CAF has not suggested a subscription amount yet ($10/$20/$30/$40). ' +
+      '<p class="muted">This CAF has not suggested a subscription amount yet. ' +
       'Ask them to suggest one in chat — accepting gives you priority matching to them next time you log on. ' +
       'Mock checkout: no real card is charged yet.</p>' +
       '<div class="row">' + (onAsk ? '<button data-ask-send>Ask @' + esc(partner.handle) + ' to suggest</button>' : '<a class="button" href="#/chat">Chat free — ask them to suggest</a>') +
@@ -2713,7 +2709,7 @@
       '<div class="card"><h3 style="margin-top:0">Start as a Guest</h3>' +
       '<p>Tap <b>Start chatting</b> — no account needed. You enter a spontaneous chat as a <b>Guest</b> (shown as Guest #xxxx). Registered clients are <b>Friends</b>; registered providers wear the ♥ <b>CAF</b> badge. A person can be both a CAF and a Friend on the same account.</p>' +
       '<p><b>Pairing order:</b> an active subscription comes first — next time you log on, you are matched to that CAF before general matching when they are available. A tip earns a priority credit for that CAF on your next login, used only when that match actually happens, most recent tip first. If your priority CAF is offline or busy, you may wait or skip to general matching and keep the tip credit. General matching then pairs Guests with an available CAF first, then a logged-in Friend; Guest-to-Guest pairing and a waiting queue follow when everyone else is busy. Blocked pairs never match. Tap <b>New chat</b> anytime.</p>' +
-      '<p><b>Tip &amp; subscribe:</b> only a <b>registered CAF</b> shows the small tip and subscribe icons below their username in chat — never a Guest, ordinary Friend, or yourself. <b>First tap</b> shows an underlined tooltip link (“Tip my time” / “Subscribe”); tap that link, or tap the icon again, to open payment to that CAF. Subscribing unlocks their private diary DM plus priority matching; tipping earns priority matching next login. Every tip/subscription is tracked in a recipient ledger showing payer, recipient CAF account, amount and status. <b>CAF access is always free</b>; a preferred amount at signup is optional, and a CAF may suggest $10/$20/$30/$40 while chatting for the Friend to accept or decline. Cancel anytime — access continues to the end of the paid period and cancelling can be undone. Payments are currently mock: no real card is charged and no payout is made yet.</p></div>' +
+      '<p><b>Tip &amp; subscribe:</b> only a <b>registered CAF</b> shows the small tip and subscribe icons below their username in chat — never a Guest, ordinary Friend, or yourself. <b>First tap</b> shows an underlined tooltip link (“Tip my time” / “Subscribe”); tap that link, or tap the icon again, to open payment to that CAF. Subscribing unlocks their private diary DM plus priority matching; tipping earns priority matching next login. Every tip/subscription is tracked in a recipient ledger showing payer, recipient CAF account, amount and status. <b>CAF access is always free</b>; a preferred amount at signup is optional, and a CAF may suggest a subscription while chatting for the Friend to accept or decline. Cancel anytime — access continues to the end of the paid period and cancelling can be undone. Payments are currently mock: no real card is charged and no payout is made yet.</p></div>' +
       '<div class="card" id="about-caf"><h3 style="margin-top:0">CAF</h3>' +
       '<p>You can provide conversational companionship and get rewarded for your time. <a href="#/cafs">Read more here</a></p></div>' +
       '<div class="card"><p style="margin:0">You can <a href="#" data-install-app><b>add cuteyea as an app to your phone and other mobile devices</b></a> — tap <b>Add</b> on Android or <b>How</b> on iOS to put it on your home screen, no app store needed.</p></div>' +
@@ -2838,6 +2834,8 @@
       });
     } else if (action === 'tip-open') {
       openTipModal({ handle: handle, displayName: btn.getAttribute('data-name') });
+    } else if (action === 'subscribe-ask') {
+      openAskSubscribeModal({ handle: handle, displayName: btn.getAttribute('data-name') }, function () { location.hash = '#/chat'; });
     } else if (action === 'subscribe-open') {
       openSubscribeModal({ handle: handle, displayName: btn.getAttribute('data-name'), priceCents: Number(btn.getAttribute('data-price')) },
         function () { if (reloadView) reloadView(); });
