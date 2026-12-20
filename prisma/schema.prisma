@@ -41,6 +41,11 @@ model User {
   availableForRandom Boolean @default(false)
   lastSeenAt DateTime?
   kycStatus        String   @default("NOT_STARTED")
+  // Placeholder Sample CAFs (Dec 20 2026): honestly labeled, not real
+  // people, excluded from matching/online/subscribe/tip, protected from
+  // demo/QA cleanup. Auto-hidden permanently once real signups reach 20.
+  placeholder      Boolean  @default(false)
+  placeholderHiddenAt DateTime?
   // Account deletion (Batch 6): status DELETED + deletedAt set; the row is
   // an anonymized tombstone ("Deleted user", handle deleted_<hash>) so
   // shared threads keep integrity. Original handle is reserved below.
