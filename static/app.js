@@ -54,7 +54,9 @@
   /* ---------- CAF money icons (Dec 19 2026) ----------
      Tip + Subscribe small icons BELOW a partner username, ONLY when the
      partner is a registered CAF (never Stranger/Friend/self). First tap
-     shows the tooltip naming it; second tap opens payment/manage. */
+     shows an underlined tooltip link ("Tip my time" / "Subscribe" /
+     "Subscribed"); tapping that tooltip link, or tapping the icon a
+     second time, opens payment/manage. */
   function idemKey() {
     try { return crypto.randomUUID(); } catch (e) {
       return 'k' + Date.now() + Math.random().toString(36).slice(2, 12);
@@ -62,20 +64,32 @@
   }
   var TIP_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v10M15 9.2c-.6-.8-1.7-1.2-3-1.2-1.7 0-3 .9-3 2.1 0 2.9 6.1 1.6 6.1 4 0 1.2-1.3 2.1-3.1 2.1-1.4 0-2.6-.5-3.2-1.4"/></svg>';
   var SUB_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M11 20s-7-4.3-9-9c-1.2-2.9.6-6 3.7-6C8 5 9.7 6.4 11 8c1.3-1.6 3-3 5.3-3 3.1 0 4.9 3.1 3.7 6-.5 1.2-1.3 2.4-2.3 3.5"/><path d="M18.5 15v6M15.5 18h6"/></svg>';
+  var moneyTipSeq = 0;
   function cafMoneyIcons(partner, subscribed) {
     if (!partner || !partner.handle) return '';
     if (!(partner.isCaf === true || partner.role === 'CAF')) return '';
     if (me && me.handle === partner.handle) return '';
     var subLabel = subscribed ? 'Subscribed' : 'Subscribe';
+    var tipId = 'money-tip-' + (++moneyTipSeq);
+    var subId = 'money-tip-' + (++moneyTipSeq);
     return '<span class="money-icons" data-money-icons>' +
-      '<button type="button" class="money-icon" data-money-icon="tip" aria-label="Tip @' + esc(partner.handle) + '" aria-expanded="false">' +
-      TIP_SVG + '<span class="money-tip" role="tooltip">Tip</span></button>' +
-      '<button type="button" class="money-icon' + (subscribed ? ' is-subscribed' : '') + '" data-money-icon="subscribe" aria-label="' + subLabel + ' @' + esc(partner.handle) + '" aria-expanded="false">' +
-      SUB_SVG + '<span class="money-tip" role="tooltip">' + subLabel + '</span></button></span>';
+      '<span class="money-icon-wrap" data-money-wrap="tip">' +
+      '<button type="button" class="money-icon" data-money-icon="tip" aria-label="Tip my time @' + esc(partner.handle) + '" aria-expanded="false" aria-controls="' + tipId + '">' +
+      TIP_SVG + '</button>' +
+      '<button type="button" class="money-tip" id="' + tipId + '" data-money-tip="tip" aria-label="Open tip payment for @' + esc(partner.handle) + '">Tip my time</button></span>' +
+      '<span class="money-icon-wrap" data-money-wrap="subscribe">' +
+      '<button type="button" class="money-icon' + (subscribed ? ' is-subscribed' : '') + '" data-money-icon="subscribe" aria-label="' + subLabel + ' @' + esc(partner.handle) + '" aria-expanded="false" aria-controls="' + subId + '">' +
+      SUB_SVG + '</button>' +
+      '<button type="button" class="money-tip" id="' + subId + '" data-money-tip="subscribe" aria-label="' +
+      (subscribed ? 'Manage subscription to @' : 'Open subscribe payment for @') + esc(partner.handle) + '">' + subLabel + '</button></span></span>';
   }
   function closeMoneyTooltips(except) {
-    document.querySelectorAll('.money-icon.armed').forEach(function (b) {
-      if (b !== except) { b.classList.remove('armed'); b.setAttribute('aria-expanded', 'false'); }
+    document.querySelectorAll('.money-icon-wrap.armed').forEach(function (wrap) {
+      if (wrap !== except) {
+        wrap.classList.remove('armed');
+        var icon = wrap.querySelector('[data-money-icon]');
+        if (icon) icon.setAttribute('aria-expanded', 'false');
+      }
     });
   }
   document.addEventListener('click', function (e) {
@@ -88,22 +102,31 @@
     opts = opts || {};
     if (!root || root.dataset.moneyWired) return;
     root.dataset.moneyWired = '1';
-    root.addEventListener('click', function (e) {
-      var btn = e.target.closest('[data-money-icon]');
-      if (!btn) return;
-      e.preventDefault(); e.stopPropagation();
-      if (!btn.classList.contains('armed')) {
-        closeMoneyTooltips(btn);
-        btn.classList.add('armed'); btn.setAttribute('aria-expanded', 'true');
-        return; // first tap: tooltip only, no payment
-      }
+    function openMoneyPayment(kind) {
       closeMoneyTooltips(null);
-      var kind = btn.getAttribute('data-money-icon');
       if (kind === 'tip') { openTipModal(partner, opts.chatId || null); return; }
       if (opts.subscribed) { openManageSubModal(partner, opts.onDone, opts.onError); return; }
       if (!me) { location.hash = '#/signup'; return; }
       if (partner.priceCents) openSubscribeModal(partner, opts.onDone, opts.onError);
       else openAskSubscribeModal(partner, opts.onAsk);
+    }
+    root.addEventListener('click', function (e) {
+      var tipLink = e.target.closest('[data-money-tip]');
+      if (tipLink) {
+        e.preventDefault(); e.stopPropagation();
+        openMoneyPayment(tipLink.getAttribute('data-money-tip'));
+        return;
+      }
+      var btn = e.target.closest('[data-money-icon]');
+      if (!btn) return;
+      e.preventDefault(); e.stopPropagation();
+      var wrap = btn.closest('[data-money-wrap]');
+      if (!wrap.classList.contains('armed')) {
+        closeMoneyTooltips(wrap);
+        wrap.classList.add('armed'); btn.setAttribute('aria-expanded', 'true');
+        return; // first tap: underlined tooltip link only, no payment
+      }
+      openMoneyPayment(btn.getAttribute('data-money-icon'));
     });
   }
 
@@ -2562,7 +2585,7 @@
       '<div class="card"><h3 style="margin-top:0">Start with a conversation</h3>' +
       '<p>Tap <b>Start chatting</b> — no signup needed. You are paired with a random person for kind, platonic companionship: affectionate words that soothe and comfort, surprise check-ins and jokes, and someone who asks how you are, really.</p>' +
       '<p><b>Pairing order:</b> when you log on, you are matched first to a CAF you subscribe to; a tip earns priority matching to that CAF on your next login (used only when that match actually happens, most recent tip first). If your priority CAF is offline or busy, you can skip to general matching and keep your tip priority. Then random visitors meet an available logged-in friend (♥ CAF badge first); two random visitors may be paired. Blocked pairs never match. Tap <b>Next person</b> anytime.</p>' +
-      '<p><b>Tip &amp; subscribe:</b> only a <b>registered CAF</b> shows the small tip and subscribe icons below their username in chat — never a Stranger or ordinary Friend, and never yourself. <b>First tap</b> shows the tooltip naming the icon; <b>second tap</b> opens payment to that CAF. Subscribing unlocks their private diary DM plus priority matching; tipping earns priority matching next login. You can be <b>both</b>: a CAF receiving tips/subscriptions and a Friend inspired by another CAF you tip or subscribe to — a Friend can register as CAF on the same account from their profile. <b>CAF access is always free</b> — picking a preferred amount at signup is optional — while chatting, a CAF may <b>suggest</b> a subscription ($10/$20/$30/$40) and the friend accepts or declines the offer card in chat. Cancel anytime — access continues to the end of the paid period and cancelling can be undone.</p></div>' +
+      '<p><b>Tip &amp; subscribe:</b> only a <b>registered CAF</b> shows the small tip and subscribe icons below their username in chat — never a Stranger or ordinary Friend, and never yourself. <b>First tap</b> shows an underlined tooltip link (“Tip my time” / “Subscribe”); tap that link, or tap the icon again, to open payment to that CAF. Subscribing unlocks their private diary DM plus priority matching; tipping earns priority matching next login. You can be <b>both</b>: a CAF receiving tips/subscriptions and a Friend inspired by another CAF you tip or subscribe to — a Friend can register as CAF on the same account from their profile. <b>CAF access is always free</b> — picking a preferred amount at signup is optional — while chatting, a CAF may <b>suggest</b> a subscription ($10/$20/$30/$40) and the friend accepts or declines the offer card in chat. Cancel anytime — access continues to the end of the paid period and cancelling can be undone.</p></div>' +
       '<div class="card"><h3 style="margin-top:0">The boundaries</h3>' +
       '<p>Platonic friendship only — no romance, flirting, dating, sexual content, meetings, or therapy. For married &amp; committed people who intend to stay faithful. Connect without cheating.</p>' +
       '<p>Admins can read all messages for safety. Phone numbers (digits or spelled out), emails, handles and links are blocked. CAFs are self-registered and are <b>not screened or vetted</b>.</p>' +
