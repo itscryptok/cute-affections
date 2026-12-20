@@ -8,7 +8,7 @@
 //
 // Unread: ThreadRead.lastReadAt per (reader, other). Unread for a thread =
 // diary DMs from `other` after lastReadAt PLUS registered random-chat
-// messages from `other` after lastReadAt (anonymous Strangers have no
+// messages from `other` after lastReadAt (Guests have no
 // username/thread and never count). Opening the diary thread marks read.
 import { db } from './db';
 import { logError } from './monitoring';
