@@ -21,7 +21,11 @@ function shape(st, user, anonToken = null) {
       priceCents: st.partnerUser?.priceCents ?? null,
       subscribed: !!st.subscribed,
       subscribedToMe: !!st.subscribedToMe,
+      // App-switch grace: partner temporarily unseen = reconnecting, chat
+      // stays alive for graceMs instead of ending.
+      reconnecting: !!st.partnerReconnecting,
     } : null,
+    graceMs: st.graceMs || null,
     priority: st.priority || null,
     chatId: st.chat?.id || null,
     messages: st.messages,
