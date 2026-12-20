@@ -19,7 +19,7 @@ export default async function Home(){
     <div className="grid">
       <div className="card"><b>Priority first</b><p>An active subscription pairs you with that CAF first next login; a tip earns priority credit for that CAF.</p></div>
       <div className="card"><b>Guest meets a username</b><p>Guests are paired with an available CAF first, then a logged-in Friend.</p></div>
-      <div className="card"><b>Everyone busy?</b><p>Two Guests may be paired, or you wait in the queue. Tap <b>Next person</b> anytime.</p></div>
+      <div className="card"><b>Everyone busy?</b><p>Two Guests may be paired, or you wait in the queue. Tap <b>Another</b> anytime.</p></div>
     </div>
     <h2>Meet some registered Cute Affection Friends</h2>
     <div className="grid">{cafs.map(c=><div className="card" key={c.id}>
