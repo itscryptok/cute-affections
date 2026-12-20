@@ -1,4 +1,4 @@
-# cuteyea (Cute Affections) — platonic companionship across the globe.
+# cuteyea (Cute Affections) — spontaneous chats, platonic companionship.
 # Batch 7 (Dec 18 2026). The app is a hash-routed SPA, so only "/" is a
 # crawlable page; hash routes (#/cafs, #/admin, ...) are never separate
 # URLs for crawlers. Nothing here needs disallowing: there are no
