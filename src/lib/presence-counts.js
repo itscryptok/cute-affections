@@ -17,12 +17,17 @@ export function sortOnlineFirst(list) {
     .map(([c]) => c);
 }
 
-// participants: [{kind:'USER'|'ANON', role, handle, state, wantsChat,
-// lastSeenAt, user?:{handle,role,status,placeholder}|null}]
-export function countPresence(participants, now = Date.now()) {
+// participants: [{kind:'USER'|'ANON', userId, anonId, role, handle, state,
+// wantsChat, lastSeenAt, user?:{handle,role,status,placeholder}|null}]
+// self: {userId?, anonId?} — the requesting person is NEVER counted to
+// themselves (owner Dec 20: "1 person online" was himself). Counts are
+// other people online/waiting only.
+export function countPresence(participants, now = Date.now(), self = null) {
   const online = { total: 0, caf: 0, friend: 0, guest: 0, host: 0 };
   const waiting = { total: 0, caf: 0, friend: 0, guest: 0, host: 0 };
   for (const p of participants || []) {
+    if (self && ((self.userId && p.userId === self.userId) ||
+                 (self.anonId && p.anonId === self.anonId))) continue;
     if (!isOnlineNow([p.lastSeenAt], now)) continue;
     const user = p.user || null;
     if (user && (user.placeholder || user.status !== 'ACTIVE')) continue;
