@@ -745,7 +745,7 @@
           '<label>Handle<input name="handle" required placeholder="nickname123"></label>' +
           '<fieldset><legend>I am joining as</legend>' +
           '<label class="radio"><input type="radio" name="role" value="CLIENT" checked> Friend — I want to tip/subscribe to a CAF (I can also become a CAF later, same account)</label>' +
-          '<label class="radio"><input type="radio" name="role" value="CAF"> CAF — registered Cute Affection Friend ♥ (free access, badge, receive tips/subscriptions; I can also tip/subscribe to other CAFs)</label><fieldset><legend>Preferred suggested subscription (optional, CAFs only)</legend><div class="price-options"><label class="price-option"><input type="radio" name="priceCents" value="1000"><span>$10<small>/month</small></span></label><label class="price-option"><input type="radio" name="priceCents" value="2000"><span>$20<small>/month</small></span></label><label class="price-option"><input type="radio" name="priceCents" value="3000"><span>$30<small>/month</small></span></label><label class="price-option"><input type="radio" name="priceCents" value="4000"><span>$40<small>/month</small></span></label><label class="price-option"><input type="radio" name="priceCents" value="" checked><span>Skip<small>decide later</small></span></label></div><p class="muted">Optional — signup completes either way. This only sets the amount you prefer to suggest; you can change it later or suggest a different amount in chat.</p></fieldset></fieldset>'
+          '<label class="radio"><input type="radio" name="role" value="CAF"><span>CAF — registered Cute Affection Friend ♥. I\'ll be supporting guests with companionship time <a href="#/about?section=caf">See how it works</a></span></label><fieldset><legend>Preferred suggested subscription (optional, CAFs only)</legend><div class="price-options"><label class="price-option"><input type="radio" name="priceCents" value="1000"><span>$10<small>/month</small></span></label><label class="price-option"><input type="radio" name="priceCents" value="2000"><span>$20<small>/month</small></span></label><label class="price-option"><input type="radio" name="priceCents" value="3000"><span>$30<small>/month</small></span></label><label class="price-option"><input type="radio" name="priceCents" value="4000"><span>$40<small>/month</small></span></label><label class="price-option"><input type="radio" name="priceCents" value="" checked><span>Skip<small>decide later</small></span></label></div><p class="muted">Optional — signup completes either way. This only sets the amount you prefer to suggest; you can change it later or suggest a different amount in chat.</p></fieldset></fieldset>'
         : '') +
       '<label>Email<input name="email" type="email" required autocomplete="email"></label>' +
       '<label>Password<input name="password" type="password" required minlength="8" autocomplete="' + (signup ? 'new-password' : 'current-password') + '"></label>' +
@@ -2692,8 +2692,15 @@
       '<p>Tap <b>Start chatting</b> — no account needed. You enter a spontaneous chat as a <b>Guest</b> (shown as Guest #xxxx). Registered clients are <b>Friends</b>; registered providers wear the ♥ <b>CAF</b> badge. A person can be both a CAF and a Friend on the same account.</p>' +
       '<p><b>Pairing order:</b> an active subscription comes first — next time you log on, you are matched to that CAF before general matching when they are available. A tip earns a priority credit for that CAF on your next login, used only when that match actually happens, most recent tip first. If your priority CAF is offline or busy, you may wait or skip to general matching and keep the tip credit. General matching then pairs Guests with an available CAF first, then a logged-in Friend; Guest-to-Guest pairing and a waiting queue follow when everyone else is busy. Blocked pairs never match. Tap <b>Next person</b> anytime.</p>' +
       '<p><b>Tip &amp; subscribe:</b> only a <b>registered CAF</b> shows the small tip and subscribe icons below their username in chat — never a Guest, ordinary Friend, or yourself. <b>First tap</b> shows an underlined tooltip link (“Tip my time” / “Subscribe”); tap that link, or tap the icon again, to open payment to that CAF. Subscribing unlocks their private diary DM plus priority matching; tipping earns priority matching next login. Every tip/subscription is tracked in a recipient ledger showing payer, recipient CAF account, amount and status. <b>CAF access is always free</b>; a preferred amount at signup is optional, and a CAF may suggest $10/$20/$30/$40 while chatting for the Friend to accept or decline. Cancel anytime — access continues to the end of the paid period and cancelling can be undone. Payments are currently mock: no real card is charged and no payout is made yet.</p></div>' +
-      '<div class="card"><h3 style="margin-top:0">Registered Friends and CAFs</h3>' +
-      '<p>Sign up to become a Friend with a username, profile, diary DMs, notifications and a registered-only <b>Conversations</b> history stacked by username. Register as a CAF on the same account to receive tips/subscriptions while still tipping or subscribing to other CAFs who inspire you. Email verification and password reset links are sent to your account email; keep your password private.</p>' +
+      '<div class="card" id="about-caf"><h3 style="margin-top:0">Registered Friends and CAFs</h3>' +
+      '<p>Sign up to become a Friend with a username, profile, diary DMs, notifications and a registered-only <b>Conversations</b> history stacked by username. Email verification and password reset links are sent to your account email; keep your password private.</p>' +
+      '<p><b>As a CAF — registered Cute Affection Friend ♥, supporting guests with companionship time:</b></p>' +
+      '<ul>' +
+      '<li><b>Free access</b> — CAF access to cuteyea is always free; there is no CAF paywall.</li>' +
+      '<li><b>♥ CAF badge</b> — your profile and chat name show the registered Cute Affection Friend badge.</li>' +
+      '<li><b>Receive tips and subscriptions</b> — Guests and Friends can tip you, and Friends can subscribe to you for diary DMs and priority matching; you may suggest $10/$20/$30/$40 while chatting.</li>' +
+      '<li><b>Dual role</b> — you can also be a Friend on the same account and tip or subscribe to other CAFs who inspire you.</li>' +
+      '</ul>' +
       '<p>CAFs may send surprise check-ins and jokes to subscribers; receiving them is on by default and can be turned off anytime. CAFs are self-registered and are <b>not screened or vetted</b>, and are not therapists or other professionals.</p></div>' +
       '<div class="card"><p style="margin:0">You can <a href="#" data-install-app><b>add cuteyea as an app to your phone and other mobile devices</b></a> — tap <b>Add</b> on Android or <b>How</b> on iOS to put it on your home screen, no app store needed.</p></div>' +
       '<div class="card"><h3 style="margin-top:0">The boundaries</h3>' +
@@ -2944,6 +2951,15 @@
       app.innerHTML = PAGES[seg[0]] +
         '<nav class="policy-links"><a href="#/rules">Rules</a><a href="#/terms">Terms of Service</a><a href="#/privacy">Privacy</a><a href="#/refund">Refunds</a></nav>' +
         '<p class="fineprint" style="color:var(--muted)">Connect without cheating. You have only one life to live, and you deserve to live it happily.</p>';
+      if (seg[0] === 'about' && query.get('section') === 'caf') {
+        var scrollToCaf = function () {
+          var cafSection = document.getElementById('about-caf');
+          if (!cafSection) return;
+          app.scrollTop += cafSection.getBoundingClientRect().top - app.getBoundingClientRect().top - 12;
+        };
+        requestAnimationFrame(scrollToCaf);
+        setTimeout(scrollToCaf, 150);
+      }
       reloadView = route;
     }
     else {
