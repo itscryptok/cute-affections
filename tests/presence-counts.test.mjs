@@ -29,3 +29,20 @@ test('online CAFs rank first, stable within groups', () => {
   assert.deepEqual(sortOnlineFirst(list).map(c => c.handle), ['b', 'd', 'a', 'c']);
   assert.deepEqual(sortOnlineFirst([]), []);
 });
+test('requesting self excluded: two guests see one other, never themselves', () => {
+  const g1 = P({ kind: 'ANON', userId: null, anonId: 'anon1', user: null, state: 'WAITING', wantsChat: true });
+  const g2 = P({ kind: 'ANON', userId: null, anonId: 'anon2', user: null, state: 'WAITING', wantsChat: true });
+  const forG1 = countPresence([g1, g2], now, { anonId: 'anon1' });
+  assert.deepEqual(forG1.online, { total: 1, caf: 0, friend: 0, guest: 1, host: 0 });
+  assert.equal(forG1.waiting.total, 1);
+  const alone = countPresence([g1], now, { anonId: 'anon1' });
+  assert.deepEqual(alone.online, { total: 0, caf: 0, friend: 0, guest: 0, host: 0 });
+  assert.equal(alone.waiting.total, 0);
+});
+test('logged-in self excluded by userId', () => {
+  const me = P({ userId: 'me1', user: { handle: 'me_caf', role: 'CAF', status: 'ACTIVE' }, state: 'WAITING', wantsChat: true });
+  const other = P({ userId: 'u2', user: { handle: 'other', role: 'CLIENT', status: 'ACTIVE' } });
+  const r = countPresence([me, other], now, { userId: 'me1' });
+  assert.deepEqual(r.online, { total: 1, caf: 0, friend: 1, guest: 0, host: 0 });
+  assert.equal(r.waiting.total, 0);
+});
