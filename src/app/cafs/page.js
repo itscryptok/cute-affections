@@ -1,6 +1,5 @@
 import { db } from '@/lib/db';
 import { Badge, Avatar } from '@/components/ui';
-import { money } from '@/lib/format';
 import { isOnlineNow } from '@/lib/presence-online';
 export const metadata={title:'CAF — registered Cute Affection Friends',description:'Browse and filter registered Cute Affection Friends (CAFs) by timezone, language and who is online now. Platonic diary companionship — connect without cheating.'};
 export const dynamic='force-dynamic';
@@ -21,7 +20,7 @@ export default async function Cafs({searchParams}){
     (!onlineOnly || c.online));
   const zones=[...new Set(cafs.map(c=>c.timezone))];
   return <><h1>CAF — registered Cute Affection Friends</h1>
-    <p className="muted">CAFs are self-registered community members with the ♥ CAF badge. Chat is free; a CAF may suggest a subscription ($10/$20/$30/$40) in chat; they are not screened or vetted by Cute Affections. Admins monitor messages and enforce the platonic rules.</p>
+    <p className="muted">CAFs are self-registered community members with the ♥ CAF badge. Chat is free; they are not screened or vetted by Cute Affections. Admins monitor messages and enforce the platonic rules.</p>
     <form className="filters card" method="get">
       <input name="q" placeholder="Search name, bio, style…" defaultValue={sp.q||''}/>
       <select name="tz" defaultValue={tz}><option value="">Any timezone</option>{zones.map(z=><option key={z}>{z}</option>)}</select>
@@ -35,8 +34,8 @@ export default async function Cafs({searchParams}){
       <div className="muted">@{c.handle}{c.online ? <> · <span className="online-now">● Online</span></> : null}</div></div></div>
       <p>{c.bio}</p>
       <p className="muted">{c.timezone} · {c.languages}<br/>{c.styleTags}<br/>Replies: {c.replyWindows}<br/>
-      {c.availability} · {c.subsAsCaf.length}/{c.capacity} subscribers</p>
-      <p><b>{money(c.priceCents)}/month</b></p>
+      {c.availability}</p>
+      <p><b>Free to chat</b></p>
       <a className="button" href={`/u/${c.handle}`}>View profile</a></div>)}</div>
   </>;
 }
