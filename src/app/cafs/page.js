@@ -2,6 +2,7 @@ import { db } from '@/lib/db';
 import { Badge, Avatar } from '@/components/ui';
 import { isOnlineNow } from '@/lib/presence-online';
 import { placeholderState, visibleInDirectory } from '@/lib/placeholder';
+import { sortOnlineFirst } from '@/lib/presence-counts';
 export const metadata={title:'CAF — registered Cute Affection Friends',description:'Browse and filter registered Cute Affection Friends (CAFs) by timezone, language and who is online now. Platonic diary companionship — connect without cheating.'};
 export const dynamic='force-dynamic';
 export default async function Cafs({searchParams}){
@@ -21,6 +22,7 @@ export default async function Cafs({searchParams}){
     (!q || `${c.displayName} ${c.handle} ${c.bio} ${c.styleTags}`.toLowerCase().includes(q)) &&
     (!tz || c.timezone===tz) && (!lang || c.languages.toLowerCase().includes(lang)) &&
     (!onlineOnly || c.online));
+  cafs = sortOnlineFirst(cafs); // online CAFs always on top by default
   const zones=[...new Set(cafs.map(c=>c.timezone))];
   return <><h1>CAF — registered Cute Affection Friends</h1>
     <p className="muted">CAFs are self-registered community members with the ♥ CAF badge. Chat is free; they are not screened or vetted by Cute Affections. Admins monitor messages and enforce the platonic rules.</p>
@@ -34,7 +36,7 @@ export default async function Cafs({searchParams}){
     <p className="muted">{cafs.length} CAF(s) found</p>
     <div className="grid">{cafs.map(c=><div className="card" key={c.id}>
       <div className="row"><Avatar user={c}/><div><a href={`/u/${c.handle}`}><b>{c.displayName}</b></a> <Badge role={c.role} placeholder={c.placeholder}/>
-      <div className="muted">@{c.handle}{c.online ? <> · <span className="online-now">● Online</span></> : null}</div></div></div>
+      <div className="muted">@{c.handle}{c.online ? <> · <span className="online-now"><span className="online-dot" aria-hidden="true"></span>Online</span></> : null}</div></div></div>
       <p>{c.bio}</p>
       <p className="muted">{c.timezone} · {c.languages}<br/>{c.styleTags}<br/>Replies: {c.replyWindows}<br/>
       {c.availability}</p>
