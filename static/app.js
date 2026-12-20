@@ -642,7 +642,7 @@
   /* ---------- CAF directory (route #/cafs kept; internal role 'CAF' = registered friend) ---------- */
   function viewCafs(seq, query) {
     app.innerHTML = '<div class="screen-head"><h1>CAF ♥</h1>' +
-      '<p>Cuteyea connects you with people around the world for spontaneous chats that are intended to lead to genuine companionship — sharing thoughtful life events and experiences without the pressure of turning into a romantic date.</p><p>CAFs (registered Cute Affection Friends) are self-registered with the ♥ CAF badge — not screened or vetted. Chat is free — a CAF may suggest a subscription ($10/$20/$30/$40) while you chat. Admins monitor messages and enforce the platonic rules.</p></div>' +
+      '<p>Cuteyea connects you with people around the world for spontaneous chats that are intended to lead to genuine companionship — sharing humor, laughs, thoughtful life events and experiences without the pressure of turning into a romantic date.</p><p>CAFs (registered Cute Affection Friends) are self-registered with the ♥ CAF badge — not screened or vetted. Chat is free — a CAF may suggest a subscription ($10/$20/$30/$40) while you chat. Admins monitor messages and enforce the platonic rules.</p></div>' +
       '<div class="card" id="caf-details"><h3 style="margin-top:0">Being a CAF</h3>' +
       '<p><b>CAF — registered Cute Affection Friend ♥, supporting guests with companionship time:</b></p>' +
       '<ul>' +
@@ -2693,7 +2693,7 @@
   /* ---------- policy pages (copy from the src policy pages) ---------- */
   var PAGES = {
     about: '<div class="about-top"><button type="button" class="about-menu-link" data-action="scroll-menu">Menu ↓</button></div>' +
-      '<div class="screen-head about-head"><h1>How it works</h1><p>Cuteyea connects you with people around the world for spontaneous chats that are intended to lead to genuine companionship — sharing thoughtful life events and experiences without the pressure of turning into a romantic date.</p></div>' +
+      '<div class="screen-head about-head"><h1>How it works</h1><p>Cuteyea connects you with people around the world for spontaneous chats that are intended to lead to genuine companionship — sharing humor, laughs, thoughtful life events and experiences without the pressure of turning into a romantic date.</p></div>' +
       '<img class="cover-small" src="cover.jpg" alt="A quiet morning diary and coffee moment">' +
       '<div class="card"><p style="margin:0">Every life needs a few people who simply know what to say — the ones whose words settle your mind and remind you that you are seen. cuteyea exists to bring that kind of companionship to life partners who have grown emotionally distant, yet still long for warmth, laughter and a spark in their days. Here, that connection stays purely platonic — a friendship that refreshes your spirit without ever crossing the line, so you can feel alive again while remaining fully committed to the partner you chose. You have only one life to live, and you deserve to live it happily.</p></div>' +
       '<div class="card"><h3 style="margin-top:0">Start as a Guest</h3>' +
