@@ -558,9 +558,50 @@
         '<button data-action="retry-cafs">Try again</button></div>';
     });
   }
+  /* Homepage description: collapsed to two lines with a "more" link
+     (owner Dec 20 2026). The full text stays in the DOM/meta; JS trims
+     the visible prefix so prefix + "… more" fits exactly two lines at
+     any width, and "less" collapses again. */
+  function wireHomeDesc() {
+    var desc = document.getElementById('home-desc');
+    var textEl = document.getElementById('home-desc-text');
+    var moreBtn = document.getElementById('home-desc-more');
+    if (!desc || !textEl || !moreBtn) return;
+    var full = textEl.textContent.replace(/\s+/g, ' ').trim();
+    var words = full.split(' ');
+    var expanded = false;
+    function fitsTwoLines() {
+      var lh = parseFloat(getComputedStyle(desc).lineHeight) || 22;
+      return desc.getBoundingClientRect().height <= lh * 2 + 4;
+    }
+    function collapse() {
+      expanded = false;
+      moreBtn.textContent = 'more';
+      moreBtn.setAttribute('aria-expanded', 'false');
+      var lo = 1, hi = words.length, best = 1;
+      while (lo <= hi) {
+        var mid = Math.floor((lo + hi) / 2);
+        textEl.textContent = words.slice(0, mid).join(' ') + '…';
+        if (fitsTwoLines()) { best = mid; lo = mid + 1; } else { hi = mid - 1; }
+      }
+      textEl.textContent = words.slice(0, best).join(' ') + '…';
+    }
+    function expand() {
+      expanded = true;
+      textEl.textContent = full;
+      moreBtn.textContent = 'less';
+      moreBtn.setAttribute('aria-expanded', 'true');
+    }
+    moreBtn.addEventListener('click', function () { expanded ? collapse() : expand(); });
+    var onResize = function () { if (!expanded) collapse(); };
+    window.addEventListener('resize', onResize);
+    onCleanup(function () { window.removeEventListener('resize', onResize); });
+    collapse();
+  }
   function viewHome(seq) {
     app.innerHTML = HOME_HTML;
     reloadView = function () { viewHome(seq); };
+    wireHomeDesc();
     var btn = document.getElementById('start-chat');
     var adult = document.getElementById('start-adult');
     var err = document.getElementById('start-error');
@@ -2620,6 +2661,7 @@
       '<div class="card"><h3 style="margin-top:0">Registered Friends and CAFs</h3>' +
       '<p>Sign up to become a Friend with a username, profile, diary DMs, notifications and a registered-only <b>Conversations</b> history stacked by username. Register as a CAF on the same account to receive tips/subscriptions while still tipping or subscribing to other CAFs who inspire you. Email verification and password reset links are sent to your account email; keep your password private.</p>' +
       '<p>CAFs may send surprise check-ins and jokes to subscribers; receiving them is on by default and can be turned off anytime. CAFs are self-registered and are <b>not screened or vetted</b>, and are not therapists or other professionals.</p></div>' +
+      '<div class="card"><p style="margin:0">You can <a href="#" data-install-app><b>add cuteyea as an app to your phone and other mobile devices</b></a> — tap <b>Add</b> on Android or <b>How</b> on iOS to put it on your home screen, no app store needed.</p></div>' +
       '<div class="card"><h3 style="margin-top:0">The boundaries</h3>' +
       '<p>Platonic companionship only — no romance, flirting, dating, sexual content, meetings, or therapy. For adults who intend to stay faithful to their partner. Connect without cheating.</p>' +
       '<p><b>Admins can read all messages</b> for safety. Phone numbers (digits or spelled out), emails, handles, links and mentions of other platforms are blocked and deleted immediately — never delivered or stored as a message. Report or block anyone who breaks the rules; Guest sessions and accounts can be banned.</p>' +
@@ -2930,6 +2972,24 @@
   function isAndroidDevice() {
     return /android/i.test(navigator.userAgent);
   }
+  /* Tablets + other mobile devices too (owner Dec 20 2026), even though
+     the trigger wording says "phone": iPad/iPadOS (incl. desktop Safari
+     UA via MacIntel + touch), Android tablets (incl. desktop-mode UA),
+     and any touch-first device with a coarse pointer at a small/medium
+     viewport. Touchscreen laptops (fine primary pointer) stay excluded;
+     desktop only gets the trigger with a native install prompt. */
+  function isMobileOrTabletDevice() {
+    if (isIosDevice() || isAndroidDevice()) return true;
+    if (navigator.userAgentData && navigator.userAgentData.mobile) return true;
+    var touch = (navigator.maxTouchPoints || 0) > 0 || 'ontouchstart' in window;
+    if (!touch) return false;
+    var coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    var viewport = Math.min(window.innerWidth || 0, window.innerHeight || 0);
+    var longest = Math.max(window.innerWidth || 0, window.innerHeight || 0);
+    if (coarse && longest <= 1400) return true; // phones + tablets incl. iPad Pro landscape
+    if (viewport > 0 && viewport <= 820) return true; // small/medium touch viewport fallback
+    return /mobile|tablet|kindle|silk|playbook/i.test(navigator.userAgent);
+  }
   function installDismissed() {
     var until = Number(store.get('ca_install_dismissed_until_v2') || 0);
     return until > Date.now();
@@ -2960,8 +3020,9 @@
     var path = currentPath();
     if (path === '/chat' || path.indexOf('/messages/') === 0) return; // never over a live chat
     var ios = isIosDevice();
-    // Phones always see the trigger; desktop only with a native prompt.
-    if (!ios && !isAndroidDevice() && !deferredInstallPrompt) return;
+    // Phones, tablets and other mobile devices always see the trigger
+    // (How on iOS/iPadOS, Add elsewhere); desktop only with a native prompt.
+    if (!isMobileOrTabletDevice() && !deferredInstallPrompt) return;
     var banner = document.createElement('div');
     banner.id = 'install-banner';
     banner.className = 'install-banner';
