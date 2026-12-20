@@ -548,7 +548,7 @@
   /* ---------- CAF directory (route #/cafs kept; internal role 'CAF' = registered friend) ---------- */
   function viewCafs(seq, query) {
     app.innerHTML = '<div class="screen-head"><h1>CAF ♥</h1>' +
-      '<p>Cuteyea (Cute Affections) lets you connect with random friends without the pressure of cheating on your partner or the stress of its outcome.</p><p>CAFs (registered Cute Affection Friends) are self-registered with the ♥ CAF badge — not screened or vetted. Chat is free — a CAF may suggest a subscription ($10/$20/$30/$40) while you chat. Admins monitor messages and enforce the platonic rules.</p></div>' +
+      '<p>Cuteyea (Cute Affections) connects you with random friends for genuine companionship — free from the pressure to cheat on your partner, and free from the stress and consequences that follow.</p><p>CAFs (registered Cute Affection Friends) are self-registered with the ♥ CAF badge — not screened or vetted. Chat is free — a CAF may suggest a subscription ($10/$20/$30/$40) while you chat. Admins monitor messages and enforce the platonic rules.</p></div>' +
       '<img class="cover-small" src="cover.jpg" alt="A quiet morning diary and coffee moment">' +
       '<div id="cafs-body">' + wakingCard('registered Cute Affection Friends') + '</div>';
     reloadView = function () { viewCafs(seq, query); };
@@ -2556,7 +2556,7 @@
   /* ---------- policy pages (copy from the src policy pages) ---------- */
   var PAGES = {
     about: '<div class="about-top"><button type="button" class="about-menu-link" data-action="scroll-menu">Menu ↓</button></div>' +
-      '<div class="screen-head about-head"><h1>How it works</h1><p>Cuteyea (Cute Affections) lets you connect with random friends without the pressure of cheating on your partner or the stress of its outcome.</p></div>' +
+      '<div class="screen-head about-head"><h1>How it works</h1><p>Cuteyea (Cute Affections) connects you with random friends for genuine companionship — free from the pressure to cheat on your partner, and free from the stress and consequences that follow.</p></div>' +
       '<img class="cover-small" src="cover.jpg" alt="A quiet morning diary and coffee moment">' +
       '<div class="card"><p style="margin:0">Every life needs a few people who simply know what to say — the ones whose words settle your mind and remind you that you are seen. cuteyea exists to bring that kind of companionship to life partners who have grown emotionally distant, yet still long for warmth, laughter and a spark in their days. Here, that connection stays purely platonic — a friendship that refreshes your spirit without ever crossing the line, so you can feel alive again while remaining fully committed to the partner you chose. You have only one life to live, and you deserve to live it happily.</p></div>' +
       '<div class="card"><h3 style="margin-top:0">Start with a conversation</h3>' +
@@ -2741,7 +2741,7 @@
 
   /* ---------- router ---------- */
   var TITLES = {
-    '/': 'Cuteyea (Cute Affections) lets you connect with random friends without the pressure of cheating on your partner or the stress of its outcome',
+    '/': 'Cuteyea (Cute Affections) connects you with random friends for genuine companionship — free from the pressure to cheat on your partner, and free from the stress and consequences that follow',
     '/chat': 'Random chat | cuteyea',
     '/cafs': 'CAF | cuteyea',
     '/feed': 'Feed | cuteyea',
