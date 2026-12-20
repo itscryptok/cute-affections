@@ -3,6 +3,8 @@ import { cookies, headers } from 'next/headers';
 import { db } from './db';
 import { currentUser } from './auth';
 import { sessionSecret } from './session-token';
+import { pairScore, priorityOf, isAnotherSeeker, isHostParticipant } from './matching';
+export { pairScore, anotherTier, isAnotherSeeker, isHostParticipant, HOST_HANDLE } from './matching';
 
 // Anon token/IP hashing uses the same env-only secret rule as sessions
 // (Batch 5): no dev-secret fallback in production. If the secret is missing
@@ -110,32 +112,6 @@ async function pendingCredits() {
   // Most recent tip first (Dec 19 owner order).
   return db.priorityCredit.findMany({ where: { status: 'PENDING' }, orderBy: { createdAt: 'desc' } }).catch(() => []);
 }
-// Priority relation between two waiting participants:
-// 0 = active subscription, 1 = pending tip credit, null = none.
-// credit = the credit row that would be consumed on a tip-priority match.
-function priorityOf(a, b, subs, credits) {
-  if (!a.userId || !b.userId || a.userId === b.userId) return null;
-  const sub = subs.some(s => (s.clientId === a.userId && s.cafId === b.userId) ||
-                             (s.clientId === b.userId && s.cafId === a.userId));
-  if (sub) return { rank: 0, credit: null };
-  const credit = credits.find(c => (c.payerUserId === a.userId && c.cafUserId === b.userId) ||
-                                   (c.payerUserId === b.userId && c.cafUserId === a.userId));
-  if (credit) return { rank: 1, credit };
-  return null;
-}
-function pairScore(a, b, subs, credits) {
-  // lower = higher priority; null = not allowed
-  const pr = priorityOf(a, b, subs, credits);
-  if (pr) return pr.rank; // 0 subscription, 1 tip credit — above all general
-  if (a.kind === 'ANON' && b.kind === 'USER') return b.role === 'CAF' ? 2 : 3;
-  if (b.kind === 'ANON' && a.kind === 'USER') return a.role === 'CAF' ? 2 : 3;
-  if (a.kind === 'ANON' && b.kind === 'ANON') return 4;
-  // Logged-in pairs: at least one CAF (dual role Dec 19 — a CAF is also a
-  // Friend who may chat with, tip and subscribe to another CAF).
-  if (a.kind === 'USER' && b.kind === 'USER' && (a.role === 'CAF' || b.role === 'CAF')) return 3;
-  return null;
-}
-
 export async function tryMatchAll() {
   await expireStale();
   const subs = await activeSubs();
@@ -179,11 +155,18 @@ export async function tryMatchAll() {
       });
     };
     let best = null;
+    const nowMs = Date.now();
+    // Current partner is excluded after Another (avoid), EXCEPT the Host:
+    // rematching the Host is allowed as the tier-5 last resort when no
+    // CAF/Friend/Guest candidate exists. A blocked Host (24h avoid / Block
+    // row) is never bypassed — isAnotherSeeker only covers the 120s
+    // Another avoid, and blockedPair still applies below.
+    const avoidBlocks = (x, y) => x.avoidId === y.id && x.avoidUntil && x.avoidUntil > new Date() &&
+      !(isHostParticipant(y) && isAnotherSeeker(x, nowMs));
     for (let i = 0; i < waiting.length; i++) for (let j = i + 1; j < waiting.length; j++) {
       const a = waiting[i], b = waiting[j];
       if (blockedPair(a, b)) continue;
-      if (a.avoidId === b.id && a.avoidUntil && a.avoidUntil > new Date()) continue;
-      if (b.avoidId === a.id && b.avoidUntil && b.avoidUntil > new Date()) continue;
+      if (avoidBlocks(a, b) || avoidBlocks(b, a)) continue;
       const score = pairScore(a, b, subs, credits);
       if (score === null) continue;
       const pr = priorityOf(a, b, subs, credits);
@@ -193,13 +176,18 @@ export async function tryMatchAll() {
       const released = (w) => targetsOf(w).length > 0 && !heldForPriority(w) &&
         !(w.priorityBypassUntil && w.priorityBypassUntil > new Date());
       const effScore = score - (!pr && (released(a) || released(b)) ? 0.5 : 0);
-      if (score === 4 && waiting.some(w => w.kind === 'USER' && !heldForPriority(w))) continue;
+      if (score === 4 && waiting.some(w => w.kind === 'USER' && !isHostParticipant(w) && !heldForPriority(w))) continue;
+      const seekerPair = isAnotherSeeker(a, nowMs) || isAnotherSeeker(b, nowMs);
       const cand = { a, b, score: effScore, credit: pr?.credit || null,
         creditAt: pr?.credit ? pr.credit.createdAt.getTime() : 0,
+        // Random within the tier for an Another seeker (owner order);
+        // general matching keeps longest-waiting fairness.
+        rand: seekerPair ? Math.random() : 0, seekerPair,
         wait: (a.queueSince?.getTime() || 0) + (b.queueSince?.getTime() || 0) };
       if (!best || cand.score < best.score ||
           (cand.score === best.score && cand.creditAt > best.creditAt) ||
-          (cand.score === best.score && cand.creditAt === best.creditAt && cand.wait < best.wait)) best = cand;
+          (cand.score === best.score && cand.creditAt === best.creditAt &&
+            ((cand.seekerPair || best.seekerPair) ? cand.rand < best.rand : cand.wait < best.wait))) best = cand;
     }
     if (!best) return;
     const chat = await db.chatSession.create({ data: { members: { create: [{ participantId: best.a.id }, { participantId: best.b.id }] } } });
