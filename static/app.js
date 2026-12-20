@@ -4,8 +4,8 @@
    override per-load with ?api=http://localhost:3000 for local testing).
    Auth: Authorization: Bearer <localStorage ca_token>.
    Terminology (Dec 18 2026): CAFs are registered Cute Affection Friends,
-   clients are just friends. Internal DB role values are
-   unchanged: role 'CAF' = registered friend, role 'CLIENT' = friend.
+   registered clients are Friends; unregistered users are Guests. Internal DB role values are
+   unchanged: role 'CAF' = registered Cute Affection Friend, role 'CLIENT' = registered Friend, anonymous = Guest.
    CAF access is always free; amount at signup is optional (skip/decide later). In chat a CAF suggests
    a $10/$20/$30/$40 tier as an offer card; friend accepts/declines.
    Anonymous random chat: x-anon-token <localStorage ca_anon>, persisted from
@@ -53,7 +53,7 @@
 
   /* ---------- CAF money icons (Dec 19 2026) ----------
      Tip + Subscribe small icons BELOW a partner username, ONLY when the
-     partner is a registered CAF (never Stranger/Friend/self). First tap
+     partner is a registered CAF (never Guest/ordinary Friend/self). First tap
      shows an underlined tooltip link ("Tip my time" / "Subscribe" /
      "Subscribed"); tapping that tooltip link, or tapping the icon a
      second time, opens payment/manage. */
@@ -571,7 +571,7 @@
   /* ---------- CAF directory (route #/cafs kept; internal role 'CAF' = registered friend) ---------- */
   function viewCafs(seq, query) {
     app.innerHTML = '<div class="screen-head"><h1>CAF ♥</h1>' +
-      '<p>Cuteyea (Cute Affections) connects you with random friends for genuine companionship — free from the pressure to cheat on your partner, and free from the stress and consequences that follow.</p><p>CAFs (registered Cute Affection Friends) are self-registered with the ♥ CAF badge — not screened or vetted. Chat is free — a CAF may suggest a subscription ($10/$20/$30/$40) while you chat. Admins monitor messages and enforce the platonic rules.</p></div>' +
+      '<p>Cuteyea (Cute Affections) connects you with people around the world for spontaneous chats intended to lead to genuine but platonic companionship — free from the pressure of cheating on your partner.</p><p>CAFs (registered Cute Affection Friends) are self-registered with the ♥ CAF badge — not screened or vetted. Chat is free — a CAF may suggest a subscription ($10/$20/$30/$40) while you chat. Admins monitor messages and enforce the platonic rules.</p></div>' +
       '<img class="cover-small" src="cover.jpg" alt="A quiet morning diary and coffee moment">' +
       '<div id="cafs-body">' + wakingCard('registered Cute Affection Friends') + '</div>';
     reloadView = function () { viewCafs(seq, query); };
@@ -666,7 +666,7 @@
     if (me) { location.hash = '#/feed'; return; }
     var signup = mode === 'signup';
     app.innerHTML = '<div style="text-align:center;margin:10px 0 16px"><img src="logo.png" alt="cuteyea logo" width="84" height="84" style="border-radius:22px"><p class="brand-wordmark">cuteyea</p></div>' + (signup
-      ? '<div class="screen-head" style="text-align:center"><h1>Join Cute Affections</h1><p>You can be both: a CAF who receives tips and subscriptions, and a Friend inspired by another CAF you tip or subscribe to. CAFs are registered Cute Affection Friends who self-select and receive the ♥ CAF badge. CAF access is always free. A CAF may optionally pick a preferred suggested amount at signup, or skip and suggest a subscription ($10/$20/$30/$40) later, while chatting. CAFs are not screened or vetted. Admins can read all messages for safety — see <a href="#/rules">Rules</a>.</p></div>'
+      ? '<div class="screen-head" style="text-align:center"><h1>Join Cute Affections</h1><p>You can be both: a CAF who receives tips and subscriptions, and a Friend inspired by another CAF you tip or subscribe to. CAFs are registered Cute Affection Friends who self-select and receive the ♥ CAF badge. CAF access is always free. A CAF may optionally pick a preferred suggested amount at signup, or skip and suggest a subscription ($10/$20/$30/$40) later, while chatting. CAFs are not screened or vetted. Admins can read all messages for safety — see <a href="#/rules">Rules</a> and <a href="#/terms">Terms of Service</a>.</p></div>'
       : '<div class="screen-head" style="text-align:center"><h1>Welcome back</h1><p>Log in to your CAFs, diary DMs and subscriptions.</p></div>') +
       '<form class="card form" id="auth-form">' +
       (signup
@@ -680,7 +680,7 @@
       '<label>Password<input name="password" type="password" required minlength="8" autocomplete="' + (signup ? 'new-password' : 'current-password') + '"></label>' +
       (signup
         ? '<label class="radio"><input type="checkbox" name="adult"> I attest I am 18 or older.</label>' +
-          '<label class="radio"><input type="checkbox" name="consent"><span>I accept the <a href="#/rules">Rules</a> and <a href="#/terms">Terms</a>: platonic friendship only, no romance/therapy, and I understand admins can read all messages for safety.</span></label>'
+          '<label class="radio"><input type="checkbox" name="consent"><span>I accept the <a href="#/rules">Rules</a> and <a href="#/terms">Terms of Service</a>: platonic friendship only, no romance/therapy, and I understand admins can read all messages for safety.</span></label>'
         : '') +
       '<p class="error status-line" data-form-error role="alert"></p>' +
       '<p class="muted status-line" data-form-status></p>' +
@@ -1420,7 +1420,7 @@
     return '<div class="screen-head"><h1>Conversations</h1>' +
       '<p>Your conversation history, stacked by username, is for registered CAF and Friends only.</p></div>' +
       '<div class="card conv-prompt"><p><b>Log in or sign up</b> to see the usernames you have chatted with in the past.</p>' +
-      '<p class="muted">Anonymous Stranger chats have no username, so they never appear here.</p>' +
+      '<p class="muted">Guest chats have no username, so they never appear here.</p>' +
       '<div class="row"><a class="button" href="#/login">Log in</a>' +
       '<a class="button ghost-link" href="#/signup">Sign up</a></div></div>';
   }
@@ -1429,7 +1429,7 @@
     if (!store.get('ca_token')) { app.innerHTML = conversationsPrompt(); return; }
     app.innerHTML = '<div class="screen-head"><h1>Conversations</h1>' +
       '<p>Everyone you have chatted with, stacked by username — most recent first. ' +
-      'Admins can read messages for safety. Anonymous Strangers have no username and are not listed.</p></div>' +
+      'Admins can read messages for safety. Guests have no username and are not listed.</p></div>' +
       '<div id="conv-body">' + wakingCard('your conversations') + '</div>';
     loadApi('/api/conversations').then(function (data) {
       if (seq !== routeSeq) return;
@@ -1522,7 +1522,7 @@
           : '<p class="muted">No subscribers yet. Friends subscribe from your profile or by accepting a suggestion in chat.</p>');
         html += '<h2>Tips you received</h2>' + (tipsReceived.length
           ? tipsReceived.map(function (t) {
-              return '<div class="card">' + money(t.amountCents) + ' from ' + esc(t.payerLabel || 'a friend') +
+              return '<div class="card">' + money(t.amountCents) + ' from ' + esc(t.payerLabel || 'a Guest') +
                 ' · you received ' + money(t.netCents) + ' · ' + esc(fmtDate(t.createdAt)) + '</div>';
             }).join('')
           : '<p class="muted">No tips received yet.</p>');
@@ -1547,7 +1547,7 @@
       if (ledgerReceived.length) {
         html += '<h2>Payments you received (recipient ledger)</h2>' + ledgerReceived.map(function (l) {
           return '<div class="card">' + esc(l.type === 'TIP' ? 'Tip' : 'Subscription') + ' ' + money(l.amountCents) +
-            ' from ' + (l.payerHandle ? '@' + esc(l.payerHandle) : esc(l.payerLabel || 'a friend')) +
+            ' from ' + (l.payerHandle ? '@' + esc(l.payerHandle) : esc(l.payerLabel || 'a Guest')) +
             ' → you @' + esc(l.recipientHandle) + ' · you receive ' + money(l.netCents) +
             ' · ' + esc(l.status) + (l.mock ? ' · mock' : '') + ' · ' + esc(fmtDate(l.createdAt)) + '</div>';
         }).join('');
@@ -1875,9 +1875,9 @@
     if (!me && !attested) {
       root.innerHTML = '<div class="gate-screen"><div style="text-align:center;margin:14px 0">' +
         '<img src="logo.png" alt="cuteyea logo" width="92" height="92" style="border-radius:24px"><p class="brand-wordmark">cuteyea</p>' +
-        '<h1 style="margin-top:14px">Platonic companionship across the globe</h1>' +
-        '<p class="muted">Connect without cheating.</p></div>' +
-        '<div class="start-card"><label class="consent"><input type="checkbox" id="chat-adult"><span>I am 18+. Platonic only; admins can read messages for safety.</span></label>' +
+        '<h1 style="margin-top:14px"><span style="display:block">Spontaneous chats</span><span style="display:block">Platonic companionship</span></h1>' +
+        '<p class="muted">Enter as a Guest — no account needed. Connect without cheating.</p></div>' +
+        '<div class="start-card"><label class="consent"><input type="checkbox" id="chat-adult"><span>I am 18+. I am entering as a Guest. Platonic only; admins can read messages for safety. I accept the <a href="#/terms">Terms of Service</a>.</span></label>' +
         '<p class="error status-line" id="chat-gate-error"></p>' +
         '<button id="chat-gate-start" class="start-btn">Start chatting</button></div>' +
         '<p class="home-links" style="color:var(--muted)"><a href="#/about">How it works</a></p></div>';
@@ -1897,7 +1897,7 @@
   function startRandomChat(seq, root) {
     var st = null, renderedKey = '', lastMsgSig = '', failures = 0, stopped = false;
     root.innerHTML = '<div class="waiting-screen">' +
-      '<h2>Connecting...</h2><p>Finding a friend to connect you to</p>' +
+      '<h2>Connecting...</h2><p>Finding someone to connect you to</p>' +
       '<div class="waiting-heart" aria-hidden="true">💜</div>' +
       '<p>Platonic friendship only. Admins can read messages for safety. Contact details are blocked.</p>' +
       '<p class="status-line" id="chat-connect-status"></p>' +
@@ -1919,7 +1919,7 @@
         '<h2>Connecting...</h2>' +
         '<p>' + (priority
           ? 'Looking for your priority CAF first — subscribers and tippers are matched to their CAF before general matching.'
-          : 'Finding a friend to connect you to') + '</p>' +
+          : 'Finding someone to connect you to') + '</p>' +
         '<div class="waiting-heart" aria-hidden="true">💜</div>' +
         '<p>Platonic friendship only. Admins can read messages for safety. Contact details are blocked.</p>' +
         '<span class="typing-dots" aria-hidden="true"><i></i><i></i><i></i></span>' +
@@ -1942,7 +1942,7 @@
       root.innerHTML =
         '<div class="chat-partner"><div class="chat-partner-top">' + avatar(p, 46) +
         '<div class="chat-partner-name"><b>' + esc(p.displayName) + badge(p.role) + '</b>' +
-        '<span class="muted">' + (p.handle ? '@' + esc(p.handle) : 'Random visitor') + ' · you are <span id="chat-me-name"></span></span>' +
+        '<span class="muted">' + (p.handle ? '@' + esc(p.handle) : 'Guest') + ' · you are <span id="chat-me-name"></span></span>' +
         cafMoneyIcons(p, p.subscribed) + '</div>' +
         '<div class="chat-partner-actions" id="chat-partner-actions">' + partnerActions(p, st && st.me && st.me.role) + '</div></div>' +
         '<p class="chat-safety">Platonic friendship only — no romance, dating or therapy. Admins can read this chat; contact details are blocked. In crisis call/text 988 (US).</p>' +
@@ -2321,7 +2321,7 @@
   function reportCard(r, kind) {
     var status = r.status || 'OPEN';
     var who = kind === 'randomReport'
-      ? esc(r.reporterLabel || 'Stranger') + ' → ' + esc(r.reportedLabel || 'Stranger') + ' (random chat)'
+      ? esc(r.reporterLabel || 'Guest') + ' → ' + esc(r.reportedLabel || 'Guest') + ' (random chat)'
       : '@' + esc(r.reporterHandle) + ' → @' + esc(r.reportedHandle);
     var ban = kind === 'randomReport'
       ? (r.reportedHandle ? banButtons(r.reportedHandle, 'ACTIVE')
@@ -2361,7 +2361,7 @@
   function flaggedMsgCard(m, kind) {
     var who = kind === 'dm'
       ? '@' + esc(m.fromHandle) + ' → @' + esc(m.toHandle)
-      : esc(m.fromHandle ? '@' + m.fromHandle : (m.fromLabel || 'Stranger')) + ' (random chat)';
+      : esc(m.fromHandle ? '@' + m.fromHandle : (m.fromLabel || 'Guest')) + ' (random chat)';
     return '<div class="card mod-card" data-mod-status="OPEN" data-mod-type="flag">' +
       '<div class="row"><b>' + (kind === 'dm' ? 'FLAGGED DM' : 'FLAGGED RANDOM') + '</b> ' + statusPill('OPEN') +
       '<span>' + who + '</span></div>' +
@@ -2433,7 +2433,7 @@
         html += attempts.map(function (a) {
           return '<div class="card mod-card" data-mod-status="OPEN" data-mod-type="attempt">' +
             '<div class="row"><b>BLOCKED</b> ' + statusPill('OPEN') + '<span>' + esc(a.context) + ' ' +
-            ((a.user || a.handle) ? '@' + esc(a.handle || a.user.handle) : 'anonymous') + '</span></div>' +
+            ((a.user || a.handle) ? '@' + esc(a.handle || a.user.handle) : 'Guest') + '</span></div>' +
             '<div>' + esc(a.reason) + (a.excerpt ? ': “' + esc(a.excerpt) + '”' : ' (message deleted, content not stored)') + '</div>' +
             '<div class="muted">' + esc(fmtDate(a.createdAt)) + '</div></div>';
         }).join('');
@@ -2443,7 +2443,7 @@
         html += '<h2>Repeat offenders</h2>';
         html += offenders.length ? offenders.map(function (o) {
           var who = o.handle ? '<a href="' + profileHref(o.handle) + '"><b>' + esc(o.displayName) + '</b></a> @' + esc(o.handle)
-            : '<b>' + esc(o.displayName || 'Stranger') + '</b> (anonymous)';
+            : '<b>' + esc(o.displayName || 'Guest') + '</b> (Guest)';
           var ban = o.handle ? banButtons(o.handle, o.status || 'ACTIVE')
             : o.anonId ? banButtons('anon:' + o.anonId, 'ACTIVE') : '';
           return '<div class="card"><div class="row">' + who + badge(o.role) +
@@ -2479,7 +2479,7 @@
 
         html += '<h2>Payment recipient ledger</h2>' + table(['When', 'Type', 'Payer → Recipient CAF', 'Amount / cut / net', 'Status'], ledger.map(function (l) {
           return '<tr><td>' + esc(fmtDate(l.createdAt)) + '</td><td>' + esc(l.type) + '</td><td>' +
-            esc(l.payerHandle ? '@' + l.payerHandle : (l.payerLabel || 'anonymous')) + ' → @' + esc(l.recipientHandle) +
+            esc(l.payerHandle ? '@' + l.payerHandle : (l.payerLabel || 'Guest')) + ' → @' + esc(l.recipientHandle) +
             '</td><td>' + money(l.amountCents) + ' / ' + money(l.platformCutCents) + ' / ' + money(l.netCents) +
             '</td><td>' + esc(l.status) + (l.mock ? ' · mock' : '') + '</td></tr>';
         }));
@@ -2489,7 +2489,7 @@
             '</td><td class="muted">' + esc(t.recipientSubaccountId || '') + '</td></tr>';
         }));
 
-        html += '<h2>Anonymous sessions</h2>' + table(['Label', 'Status', 'Last seen', 'Action'], anons.map(function (a) {
+        html += '<h2>Guest sessions</h2>' + table(['Label', 'Status', 'Last seen', 'Action'], anons.map(function (a) {
           return '<tr><td>' + esc(a.label) + '</td><td>' + esc(a.status) + '</td><td>' + esc(fmtDate(a.lastSeenAt)) +
             '</td><td>' + banButtons('anon:' + a.id, a.status) + '</td></tr>';
         }));
@@ -2579,29 +2579,33 @@
   /* ---------- policy pages (copy from the src policy pages) ---------- */
   var PAGES = {
     about: '<div class="about-top"><button type="button" class="about-menu-link" data-action="scroll-menu">Menu ↓</button></div>' +
-      '<div class="screen-head about-head"><h1>How it works</h1><p>Cuteyea (Cute Affections) connects you with random friends for genuine companionship — free from the pressure to cheat on your partner, and free from the stress and consequences that follow.</p></div>' +
+      '<div class="screen-head about-head"><h1>How it works</h1><p>Cuteyea (Cute Affections) connects you with people around the world for spontaneous chats intended to lead to genuine but platonic companionship — free from the pressure of cheating on your partner.</p></div>' +
       '<img class="cover-small" src="cover.jpg" alt="A quiet morning diary and coffee moment">' +
       '<div class="card"><p style="margin:0">Every life needs a few people who simply know what to say — the ones whose words settle your mind and remind you that you are seen. cuteyea exists to bring that kind of companionship to life partners who have grown emotionally distant, yet still long for warmth, laughter and a spark in their days. Here, that connection stays purely platonic — a friendship that refreshes your spirit without ever crossing the line, so you can feel alive again while remaining fully committed to the partner you chose. You have only one life to live, and you deserve to live it happily.</p></div>' +
-      '<div class="card"><h3 style="margin-top:0">Start with a conversation</h3>' +
-      '<p>Tap <b>Start chatting</b> — no signup needed. You are paired with a random person for kind, platonic companionship: affectionate words that soothe and comfort, surprise check-ins and jokes, and someone who asks how you are, really.</p>' +
-      '<p><b>Pairing order:</b> when you log on, you are matched first to a CAF you subscribe to; a tip earns priority matching to that CAF on your next login (used only when that match actually happens, most recent tip first). If your priority CAF is offline or busy, you can skip to general matching and keep your tip priority. Then random visitors meet an available logged-in friend (♥ CAF badge first); two random visitors may be paired. Blocked pairs never match. Tap <b>Next person</b> anytime.</p>' +
-      '<p><b>Tip &amp; subscribe:</b> only a <b>registered CAF</b> shows the small tip and subscribe icons below their username in chat — never a Stranger or ordinary Friend, and never yourself. <b>First tap</b> shows an underlined tooltip link (“Tip my time” / “Subscribe”); tap that link, or tap the icon again, to open payment to that CAF. Subscribing unlocks their private diary DM plus priority matching; tipping earns priority matching next login. You can be <b>both</b>: a CAF receiving tips/subscriptions and a Friend inspired by another CAF you tip or subscribe to — a Friend can register as CAF on the same account from their profile. <b>CAF access is always free</b> — picking a preferred amount at signup is optional — while chatting, a CAF may <b>suggest</b> a subscription ($10/$20/$30/$40) and the friend accepts or declines the offer card in chat. Cancel anytime — access continues to the end of the paid period and cancelling can be undone.</p></div>' +
+      '<div class="card"><h3 style="margin-top:0">Start as a Guest</h3>' +
+      '<p>Tap <b>Start chatting</b> — no account needed. You enter a spontaneous chat as a <b>Guest</b> (shown as Guest #xxxx). Registered clients are <b>Friends</b>; registered providers wear the ♥ <b>CAF</b> badge. A person can be both a CAF and a Friend on the same account.</p>' +
+      '<p><b>Pairing order:</b> an active subscription comes first — next time you log on, you are matched to that CAF before general matching when they are available. A tip earns a priority credit for that CAF on your next login, used only when that match actually happens, most recent tip first. If your priority CAF is offline or busy, you may wait or skip to general matching and keep the tip credit. General matching then pairs Guests with an available CAF first, then a logged-in Friend; Guest-to-Guest pairing and a waiting queue follow when everyone else is busy. Blocked pairs never match. Tap <b>Next person</b> anytime.</p>' +
+      '<p><b>Tip &amp; subscribe:</b> only a <b>registered CAF</b> shows the small tip and subscribe icons below their username in chat — never a Guest, ordinary Friend, or yourself. <b>First tap</b> shows an underlined tooltip link (“Tip my time” / “Subscribe”); tap that link, or tap the icon again, to open payment to that CAF. Subscribing unlocks their private diary DM plus priority matching; tipping earns priority matching next login. Every tip/subscription is tracked in a recipient ledger showing payer, recipient CAF account, amount and status. <b>CAF access is always free</b>; a preferred amount at signup is optional, and a CAF may suggest $10/$20/$30/$40 while chatting for the Friend to accept or decline. Cancel anytime — access continues to the end of the paid period and cancelling can be undone. Payments are currently mock: no real card is charged and no payout is made yet.</p></div>' +
+      '<div class="card"><h3 style="margin-top:0">Registered Friends and CAFs</h3>' +
+      '<p>Sign up to become a Friend with a username, profile, diary DMs, notifications and a registered-only <b>Conversations</b> history stacked by username. Register as a CAF on the same account to receive tips/subscriptions while still tipping or subscribing to other CAFs who inspire you. Email verification and password reset links are sent to your account email; keep your password private.</p>' +
+      '<p>CAFs may send surprise check-ins and jokes to subscribers; receiving them is on by default and can be turned off anytime. CAFs are self-registered and are <b>not screened or vetted</b>, and are not therapists or other professionals.</p></div>' +
       '<div class="card"><h3 style="margin-top:0">The boundaries</h3>' +
-      '<p>Platonic friendship only — no romance, flirting, dating, sexual content, meetings, or therapy. For married &amp; committed people who intend to stay faithful. Connect without cheating.</p>' +
-      '<p>Admins can read all messages for safety. Phone numbers (digits or spelled out), emails, handles and links are blocked. CAFs are self-registered and are <b>not screened or vetted</b>.</p>' +
-      '<p>In crisis call/text <b>988</b> (US) or emergency services.</p>' +
+      '<p>Platonic companionship only — no romance, flirting, dating, sexual content, meetings, or therapy. For adults who intend to stay faithful to their partner. Connect without cheating.</p>' +
+      '<p><b>Admins can read all messages</b> for safety. Phone numbers (digits or spelled out), emails, handles, links and mentions of other platforms are blocked and deleted immediately — never delivered or stored as a message. Report or block anyone who breaks the rules; Guest sessions and accounts can be banned.</p>' +
+      '<p>In crisis call/text <b>988</b> (US) or emergency services. cuteyea is companionship, not crisis care.</p>' +
+      '<p>Read the <a href="#/terms">Terms of Service</a>, <a href="#/rules">Rules</a>, <a href="#/privacy">Privacy</a> and <a href="#/refund">Refunds &amp; cancellation</a>.</p>' +
       '<p>You have only one life to live, and you deserve to live it happily.</p></div>' +
       '<div class="card" id="about-menu"><h3 style="margin-top:0">Menu</h3><nav class="menu-list">' +
       '<a href="#/cafs">♥ CAF</a><a href="#/feed">Feed</a><a href="#/conversations">Conversations</a><a href="#/messages">Messages</a>' +
       '<a href="#/subscriptions">My subscriptions</a><a href="#/notifications">Notifications</a>' +
-      '<a href="#/checkins">Surprise check-ins &amp; jokes</a><a href="#/rules">Rules</a><a href="#/terms">Terms</a>' +
+      '<a href="#/checkins">Surprise check-ins &amp; jokes</a><a href="#/rules">Rules</a><a href="#/terms">Terms of Service</a>' +
       '<a href="#/privacy">Privacy</a><a href="#/refund">Refunds &amp; cancellation</a></nav></div>',
     rules: "<h1>Rules \u2014 Connect without cheating</h1><div class=\"card\">" +
       "<p><b>Platonic friendship only.</b> No romance, flirting, dating, sexual content, photos for attraction, meetings, or contact outside Cute Affections.</p>" +
-      "<p><b>Not therapy.</b> CAFs are registered friends offering platonic companionship, not therapists, counsellors or medical professionals. No diagnosis or treatment. If your words suggest you may harm yourself, we show you a support card: in crisis, call/text <b>988</b> (US) or your local emergency number.</p>" +
+      "<p><b>Not therapy.</b> CAFs are registered Cute Affection Friends offering platonic companionship, not therapists, counsellors or medical professionals. No diagnosis or treatment. If your words suggest you may harm yourself, we show you a support card: in crisis, call/text <b>988</b> (US) or your local emergency number.</p>" +
       "<p><b>Admins can read all messages.</b> Diary DMs are private from other members, but platform admins can read diary DMs, random chats and posts for safety and rule enforcement. Messages are not end-to-end encrypted. Do not share anything you need kept from the platform.</p>" +
       "<p><b>No contact details.</b> Phone numbers (digits, spaced or spelled out), emails, social handles, links and mentions of other platforms are blocked in posts, diary DMs, random chat, profile text and check-ins. Blocked text is deleted \u2014 it is not delivered and not stored as a message; the attempt (context, reason, time) is logged for admins. Repeat attempts can suspend or ban your account.</p>" +
-      "<p><b>Random chat:</b> visitors may chat without an account as a Stranger. The same platonic rules, admin visibility and contact-detail blocking apply. Anonymous sessions can be banned. Report or block anyone who breaks these rules.</p>" +
+      "<p><b>Random chat:</b> Guests may chat without an account as Guest #xxxx. The same platonic rules, admin visibility and contact-detail blocking apply. Guest sessions can be banned. Report or block anyone who breaks these rules.</p>" +
       "<p><b>18+ only.</b> For married or committed adults who want to stay faithful. Nickname or first name only.</p>" +
       "<p><b>CAFs are self-registered</b> and are not screened or vetted by Cute Affections. They are not employees or professionals. Profile photos show right away and are flagged for admin review; an admin can remove a photo.</p>" +
       "<p><b>Surprise check-ins and jokes</b> are part of the friendship and are on by default for subscribers \u2014 you can turn them off anytime in Subscriptions or on your profile, and no new ones will be sent to you.</p>" +
@@ -2609,16 +2613,16 @@
       "<p><b>Your data:</b> on your own profile you can download a JSON copy of your data, or delete your account. Deletion is immediate and cannot be undone; shared threads then show you as Deleted user. See <a href=\"#/privacy\">Privacy</a>.</p>" +
       "<p>You have only one life to live, and you deserve to live it happily.</p>" +
       "</div>",
-    terms: "<h1>Terms</h1><div class=\"card\">" +
-      "<p class=\"muted\">Last updated 18 December 2026. These terms describe how cuteyea (Cute Affections) actually works today. Payments are currently <b>mock</b> \u2014 see below. The operator&rsquo;s legal name and address, a support contact, and the governing law are still being finalized and will be published here before real payments begin; until then, treat this page as the current operating terms, not a finished legal contract.</p>" +
+    terms: "<h1>Terms of Service</h1><div class=\"card\">" +
+      "<p class=\"muted\">Last updated 20 December 2026. These Terms of Service describe how cuteyea (Cute Affections) actually works today. Payments are currently <b>mock</b> \u2014 see below. The operator&rsquo;s legal name and address, a support contact, and the governing law are still being finalized and will be published here before real payments begin; until then, treat this page as the current operating terms, not a finished legal contract.</p>" +
       "<h3>What cuteyea is</h3>" +
-      "<p>cuteyea is a platonic companionship marketplace for adults (18+) who are married or committed and intend to stay faithful. <b>CAFs</b> are registered Cute Affection Friends; everyone else is a <b>friend</b>. Companionship here is friendship only \u2014 no romance, flirting, dating, sexual content, meetings, or moving contact outside cuteyea. It is not therapy, counselling or medical care. In crisis, call/text <b>988</b> (US) or your local emergency number.</p>" +
+      "<p>cuteyea is a platonic companionship marketplace for adults (18+) who are married or committed and intend to stay faithful. Unregistered users are <b>Guests</b>. Registered clients are <b>Friends</b>. <b>CAFs</b> are registered Cute Affection Friends, and one person may be both a CAF and a Friend on the same account. Companionship here is friendship only \u2014 no romance, flirting, dating, sexual content, meetings, or moving contact outside cuteyea. It is not therapy, counselling or medical care. In crisis, call/text <b>988</b> (US) or your local emergency number.</p>" +
       "<h3>Accounts</h3>" +
-      "<p>You sign up with an email, a handle and a password, and attest that you are 18 or older and accept the <a href=\"#/rules\">Rules</a>, including admin message visibility. CAFs register themselves: they are <b>not screened, vetted, employed or supervised</b> by cuteyea, and they are not therapists or other professionals. CAF access is always free. Keep your password to yourself; changing or resetting it signs out your other sessions. Accounts that break the Rules may be suspended or banned, and anonymous random-chat sessions may be banned.</p>" +
+      "<p>Guests may use spontaneous chat without an account after attesting they are 18 or older and accepting these Terms and the <a href=\"#/rules\">Rules</a>. To become a Friend or CAF, you sign up with an email, a handle and a password, attest that you are 18 or older, and accept these Terms and the Rules, including admin message visibility. We may send email-verification and password-reset links to your account email. CAFs register themselves: they are <b>not screened, vetted, employed or supervised</b> by cuteyea, and they are not therapists or other professionals. CAF access is always free. Keep your password to yourself; changing or resetting it signs out your other sessions. Accounts that break the Rules may be suspended or banned, and Guest random-chat sessions may be banned.</p>" +
       "<h3>Safety, admins and the contact filter</h3>" +
       "<p><b>Admins can read all messages</b> \u2014 diary DMs, random chats and posts \u2014 for safety and moderation. Messages are stored on our server and are not end-to-end encrypted, and are not private from the platform. Phone numbers (digits, spaced or spelled out), emails, social handles, links and mentions of other platforms are blocked: blocked text is deleted, never delivered and never stored as a message, and the attempt is logged (context, reason and time) for admins. Content may also be flagged for admin review, and posts may be hidden or removed by admins. If your words suggest you may harm yourself, we show you a 988/emergency support card; the message itself is still delivered unless the contact filter deletes it.</p>" +
       "<h3>Subscriptions and tips \u2014 currently mock payments</h3>" +
-      "<p>A CAF may suggest a subscription of $10, $20, $30 or $40 per month while chatting, or set a preferred suggested amount on their profile; the friend accepts or declines. An accepted subscription unlocks the private diary DM with that CAF and priority pairing in random chat. A platform cut is recorded on each subscription and tip.</p>" +
+      "<p>A CAF may suggest a subscription of $10, $20, $30 or $40 per month while chatting, or set a preferred suggested amount on their profile; the friend accepts or declines. An accepted subscription unlocks the private diary DM with that CAF and priority pairing next time the Friend logs on. A tip earns a priority credit for that CAF, used only when that priority match actually happens. Only registered CAFs can receive tips or subscriptions; nobody may tip or subscribe to themselves. Each payment is tracked in a recipient ledger with payer, recipient CAF account, amount, platform cut, net and status.</p>" +
       "<p><b>Right now, checkout is mock:</b> subscribing or tipping records the amount, the platform cut and a monthly period, but <b>no real card is charged, nothing renews for real money, and no CAF is paid out</b>. We do not store card or bank details, and you should never enter a full card number in cuteyea (the tip form asks only for a name and last 4 digits to simulate checkout, and does not store them). Real payments, if and when they start, are planned through Whop subaccounts, and the refund policy, payout terms and operator details will be published before any real charge.</p>" +
       "<p><b>Cancelling:</b> cancel anytime from the CAF&rsquo;s profile or in <a href=\"#/subscriptions\">Subscriptions</a>. Access and priority pairing continue until the end of the current period, cancelling can be undone before then, and access locks when the period ends. Deleting your account cancels subscriptions immediately instead (see below). See <a href=\"#/refund\">Refunds &amp; cancellation</a>.</p>" +
       "<h3>Check-ins, posts and your content</h3>" +
@@ -2632,10 +2636,10 @@
       "<p class=\"muted\">Last updated 18 December 2026. This page describes what cuteyea (Cute Affections) actually stores and who can see it today. Payments are currently <b>mock</b>. The operator&rsquo;s legal name and address and a support/privacy contact are still being finalized and will be published here before real payments begin.</p>" +
       "<h3>What we store</h3>" +
       "<p>To operate the service we store, on our server database: your account (email, handle, display name, password as a one-way hash, role, 18+ attestation, email-verification state); your profile (bio, timezone, languages, style tags, availability, reply windows, CAF capacity and suggested amount, profile photo if you upload one); your posts and likes; follows and blocks; diary DMs and random-chat messages, including subscription offer cards; subscription and tip records (amounts, platform cut, status, period dates); notifications; surprise check-ins you send or receive and your opt-in choice; reports you file and reports about you; and admin moderation records (flags, hide/remove decisions, audit log).</p>" +
-      "<p>We also store safety and security records: contact-filter attempts (context, reason and time \u2014 <b>the blocked text itself is deleted and not stored</b>), crisis-language flags, hashed email-verification/password-reset tokens, session information, rate-limit counters keyed by hashed identifiers, and for anonymous random chat a Stranger label with hashed token/IP identifiers. Your browser stores your sign-in token and anonymous-chat token locally so you stay signed in.</p>" +
+      "<p>We also store safety and security records: contact-filter attempts (context, reason and time \u2014 <b>the blocked text itself is deleted and not stored</b>), crisis-language flags, hashed email-verification/password-reset tokens, session information, rate-limit counters keyed by hashed identifiers, and for Guest random chat a Guest label with hashed token/IP identifiers. Your browser stores your sign-in token and anonymous-chat token locally so you stay signed in.</p>" +
       "<h3>Who can see it</h3>" +
-      "<p><b>Admins can read all messages</b> \u2014 diary DMs, random chats and posts \u2014 for safety and moderation. Diary DMs are private from other members (only you, the other person, and admins), but they are <b>not end-to-end encrypted and not private from the platform</b>. Your public profile, CAF directory listing and posts are visible to other visitors. Profile photos show immediately and are flagged for admin review; photo metadata (EXIF) is stripped when you upload.</p>" +
-      "<p>Your data is processed by the hosting and database providers that run cuteyea. Email verification and password-reset messages are sent through an email provider when one is configured; until then, no email is sent. If real payments start through Whop, Whop would process payment and CAF identity/payout details \u2014 that is not live today.</p>" +
+      "<p><b>Admins can read all messages</b> \u2014 diary DMs, random chats and posts \u2014 for safety and moderation. Diary DMs are private from other members (only you, the other person, and admins), but they are <b>not end-to-end encrypted and not private from the platform</b>. Your public profile, CAF directory listing and posts are visible to Guests and registered users. Profile photos show immediately and are flagged for admin review; photo metadata (EXIF) is stripped when you upload.</p>" +
+      "<p>Your data is processed by the hosting and database providers that run cuteyea. Email verification and password-reset messages are sent through our email provider from the cuteyea.com sending domain. If real payments start through Whop, Whop would process payment and CAF identity/payout details \u2014 that is not live today.</p>" +
       "<h3>Payments \u2014 mock, no card data</h3>" +
       "<p>Subscriptions and tips are currently <b>mock</b>: amounts and platform cuts are recorded, but no real card is charged and no payout is made. We do not store card or bank details. The tip form&rsquo;s name and last-4-digits fields only simulate checkout and are not stored. Never enter a full card number in cuteyea.</p>" +
       "<h3>How long we keep it</h3>" +
@@ -2764,7 +2768,7 @@
 
   /* ---------- router ---------- */
   var TITLES = {
-    '/': 'Cuteyea (Cute Affections) connects you with random friends for genuine companionship — free from the pressure to cheat on your partner, and free from the stress and consequences that follow',
+    '/': 'Spontaneous chats — Platonic companionship | cuteyea',
     '/chat': 'Random chat | cuteyea',
     '/cafs': 'CAF | cuteyea',
     '/feed': 'Feed | cuteyea',
@@ -2781,7 +2785,7 @@
     '/admin': 'Admin | cuteyea',
     '/about': 'How it works | cuteyea',
     '/rules': 'Rules | cuteyea',
-    '/terms': 'Terms | cuteyea',
+    '/terms': 'Terms of Service | cuteyea',
     '/privacy': 'Privacy | cuteyea',
     '/refund': 'Refunds | cuteyea'
   };
@@ -2830,7 +2834,7 @@
     else if (path === '/admin') viewAdmin(seq);
     else if (PAGES[seg[0]] && seg.length === 1) {
       app.innerHTML = PAGES[seg[0]] +
-        '<nav class="policy-links"><a href="#/rules">Rules</a><a href="#/terms">Terms</a><a href="#/privacy">Privacy</a><a href="#/refund">Refunds</a></nav>' +
+        '<nav class="policy-links"><a href="#/rules">Rules</a><a href="#/terms">Terms of Service</a><a href="#/privacy">Privacy</a><a href="#/refund">Refunds</a></nav>' +
         '<p class="fineprint" style="color:var(--muted)">Connect without cheating. You have only one life to live, and you deserve to live it happily.</p>';
       reloadView = route;
     }
