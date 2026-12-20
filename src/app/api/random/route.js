@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { ensureParticipant, participantState, endChat, tryMatchAll } from '@/lib/random';
+import { ensureParticipant, participantState, endChat, tryMatchAll, claimChatSession, chatSessionOwner, releaseChatSession, consumePartnerLeft } from '@/lib/random';
 import { checkContact, flagCheck, crisisCheck, CRISIS_REASON, DELETED_NOTICE } from '@/lib/filter';
 import { createSubscription } from '@/lib/whop';
 import { notify } from '@/lib/notify';
@@ -25,6 +25,7 @@ function shape(st, user, anonToken = null) {
       // stays alive for graceMs instead of ending.
       reconnecting: !!st.partnerReconnecting,
     } : null,
+    partnerLeft: !!st.partnerLeft,
     graceMs: st.graceMs || null,
     priority: st.priority || null,
     chatId: st.chat?.id || null,
@@ -32,10 +33,24 @@ function shape(st, user, anonToken = null) {
   };
 }
 
-export async function GET() {
+function chatClientId(req, body) {
+  const raw = req?.headers?.get?.('x-chat-client') || body?.chatClientId || '';
+  const id = String(raw).trim().slice(0, 80);
+  return /^[A-Za-z0-9._-]+$/.test(id) ? id : null;
+}
+function replacedResponse(anonToken) {
+  return NextResponse.json({ status: 'replaced', replaced: true,
+    error: 'This chat was replaced by a new chat on another session.',
+    partner: null, chatId: null, messages: [], anonToken: anonToken || null }, { status: 409 });
+}
+
+export async function GET(req) {
   const { participant, user, anon, anonToken } = await ensureParticipant();
   if (anon?.status === 'BANNED') return NextResponse.json({ error: 'This session is banned.', anonToken }, { status: 403 });
+  // Replaced session: never show/act on the new session's chat.
+  if (!chatSessionOwner(participant.id, chatClientId(req))) return replacedResponse(anonToken);
   const st = await participantState(participant);
+  st.partnerLeft = consumePartnerLeft(participant.id);
   return NextResponse.json(shape(st, user, anonToken));
 }
 
@@ -45,6 +60,13 @@ export async function POST(req) {
   if (anon?.status === 'BANNED') return NextResponse.json({ error: 'This session is banned.', anonToken }, { status: 403 });
   if (user && user.status !== 'ACTIVE') return NextResponse.json({ error: 'Account suspended.' }, { status: 403 });
   const action = body.action;
+  const clientId = chatClientId(req, body);
+  // Single active session: only start/next may claim (latest wins, replacing
+  // any other session); every other action from a replaced client is refused
+  // so the old session cannot message/leave/block the new one.
+  if (action !== 'start' && action !== 'next' && !chatSessionOwner(participant.id, clientId)) {
+    return replacedResponse(anonToken);
+  }
   let crisis = false; // sender-only crisis card signal (Batch 1); never in GET/poll shape
 
   // Rate limiting (Batch 5, in-memory): anonymous start/next cycling and
@@ -67,12 +89,26 @@ export async function POST(req) {
   }
 
   if (action === 'start') {
-    if (!participant.currentChatId) {
+    const claim = claimChatSession(participant.id, clientId);
+    if (claim.replacedClientId && participant.currentChatId) {
+      // New chat replaces the other active session: end its chat (partner
+      // gets a left notice + returns to waiting), then queue fresh here.
+      const oldChatId = participant.currentChatId;
+      const members = await db.chatMember.findMany({ where: { chatId: oldChatId } }).catch(() => []);
+      const oldPartnerId = members.find(m => m.participantId !== participant.id)?.participantId || null;
+      await endChat(oldChatId, 'replaced', participant.id);
       await db.participant.update({ where: { id: participant.id },
-        data: { state: 'WAITING', wantsChat: true, available: true, priorityBypassUntil: null, queueSince: participant.queueSince || new Date(), lastSeenAt: new Date() } });
+        data: { state: 'WAITING', wantsChat: true, available: true, currentChatId: null, priorityBypassUntil: new Date(Date.now() + 30 * 60000), queueSince: new Date(), lastSeenAt: new Date(),
+          avoidId: oldPartnerId || undefined, avoidUntil: oldPartnerId ? new Date(Date.now() + 120000) : undefined } });
+      if (user) await db.user.update({ where: { id: user.id }, data: { availableForRandom: true } }).catch(() => {});
+    } else if (!participant.currentChatId) {
+      await db.participant.update({ where: { id: participant.id },
+        data: { state: 'WAITING', wantsChat: true, available: true, priorityBypassUntil: null, queueSince: claim.replacedClientId ? new Date() : (participant.queueSince || new Date()), lastSeenAt: new Date() } });
       if (user) await db.user.update({ where: { id: user.id }, data: { availableForRandom: true } }).catch(() => {});
     }
+    // Same client + active chat = resume (app-switch grace), unchanged.
   } else if (action === 'next') {
+    claimChatSession(participant.id, clientId);
     if (participant.currentChatId) await endChat(participant.currentChatId, 'next', participant.id);
     await db.participant.update({ where: { id: participant.id },
       data: { state: 'WAITING', wantsChat: true, available: true, priorityBypassUntil: new Date(Date.now() + 30 * 60000), queueSince: new Date(), lastSeenAt: new Date() } });
@@ -86,6 +122,7 @@ export async function POST(req) {
     await db.participant.update({ where: { id: participant.id },
       data: { state: 'OFFLINE', wantsChat: false, available: false, currentChatId: null, queueSince: null } });
     if (user) await db.user.update({ where: { id: user.id }, data: { availableForRandom: false } }).catch(() => {});
+    releaseChatSession(participant.id, clientId);
     return NextResponse.json({ status: 'idle', anonToken: anonToken || null });
   } else if (action === 'message') {
     const text = String(body.body || '').trim();
@@ -184,6 +221,8 @@ export async function POST(req) {
     return NextResponse.json({ error: 'Unknown action.' }, { status: 400 });
   }
   await tryMatchAll();
+  if (!chatSessionOwner(participant.id, clientId)) return replacedResponse(anonToken);
   const st = await participantState(participant);
+  st.partnerLeft = consumePartnerLeft(participant.id);
   return NextResponse.json({ ...shape(st, user, anonToken), crisis });
 }
