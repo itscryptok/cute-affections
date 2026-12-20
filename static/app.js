@@ -643,6 +643,14 @@
   function viewCafs(seq, query) {
     app.innerHTML = '<div class="screen-head"><h1>CAF ♥</h1>' +
       '<p>Cuteyea connects you with people around the world for spontaneous chats that are intended to lead to genuine companionship — sharing thoughtful life events and experiences without the pressure of turning into a romantic date.</p><p>CAFs (registered Cute Affection Friends) are self-registered with the ♥ CAF badge — not screened or vetted. Chat is free — a CAF may suggest a subscription ($10/$20/$30/$40) while you chat. Admins monitor messages and enforce the platonic rules.</p></div>' +
+      '<div class="card" id="caf-details"><h3 style="margin-top:0">Being a CAF</h3>' +
+      '<p><b>CAF — registered Cute Affection Friend ♥, supporting guests with companionship time:</b></p>' +
+      '<ul>' +
+      '<li><b>Free access</b> — CAF access to cuteyea is always free; there is no CAF paywall.</li>' +
+      '<li><b>♥ CAF badge</b> — your profile and chat name show the registered Cute Affection Friend badge.</li>' +
+      '<li><b>Receive tips and subscriptions</b> — Guests and Friends can tip you, and Friends can subscribe to you for diary DMs and priority matching; you may suggest $10/$20/$30/$40 while chatting.</li>' +
+      '<li><b>Dual role</b> — you can also be a Friend on the same account and tip or subscribe to other CAFs who inspire you.</li>' +
+      '</ul></div>' +
       '<img class="cover-small" src="cover.jpg" alt="A quiet morning diary and coffee moment">' +
       '<div id="cafs-body">' + wakingCard('registered Cute Affection Friends') + '</div>';
     reloadView = function () { viewCafs(seq, query); };
@@ -2693,14 +2701,8 @@
       '<p><b>Pairing order:</b> an active subscription comes first — next time you log on, you are matched to that CAF before general matching when they are available. A tip earns a priority credit for that CAF on your next login, used only when that match actually happens, most recent tip first. If your priority CAF is offline or busy, you may wait or skip to general matching and keep the tip credit. General matching then pairs Guests with an available CAF first, then a logged-in Friend; Guest-to-Guest pairing and a waiting queue follow when everyone else is busy. Blocked pairs never match. Tap <b>Next person</b> anytime.</p>' +
       '<p><b>Tip &amp; subscribe:</b> only a <b>registered CAF</b> shows the small tip and subscribe icons below their username in chat — never a Guest, ordinary Friend, or yourself. <b>First tap</b> shows an underlined tooltip link (“Tip my time” / “Subscribe”); tap that link, or tap the icon again, to open payment to that CAF. Subscribing unlocks their private diary DM plus priority matching; tipping earns priority matching next login. Every tip/subscription is tracked in a recipient ledger showing payer, recipient CAF account, amount and status. <b>CAF access is always free</b>; a preferred amount at signup is optional, and a CAF may suggest $10/$20/$30/$40 while chatting for the Friend to accept or decline. Cancel anytime — access continues to the end of the paid period and cancelling can be undone. Payments are currently mock: no real card is charged and no payout is made yet.</p></div>' +
       '<div class="card" id="about-caf"><h3 style="margin-top:0">Registered Friends and CAFs</h3>' +
-      '<p>Sign up to become a Friend with a username, profile, diary DMs, notifications and a registered-only <b>Conversations</b> history stacked by username. Email verification and password reset links are sent to your account email; keep your password private.</p>' +
-      '<p><b>As a CAF — registered Cute Affection Friend ♥, supporting guests with companionship time:</b></p>' +
-      '<ul>' +
-      '<li><b>Free access</b> — CAF access to cuteyea is always free; there is no CAF paywall.</li>' +
-      '<li><b>♥ CAF badge</b> — your profile and chat name show the registered Cute Affection Friend badge.</li>' +
-      '<li><b>Receive tips and subscriptions</b> — Guests and Friends can tip you, and Friends can subscribe to you for diary DMs and priority matching; you may suggest $10/$20/$30/$40 while chatting.</li>' +
-      '<li><b>Dual role</b> — you can also be a Friend on the same account and tip or subscribe to other CAFs who inspire you.</li>' +
-      '</ul>' +
+      '<p>Sign up to become a Friend with a username, profile, diary DMs, notifications and a registered-only <b>Conversations</b> history stacked by username. Register as a CAF on the same account to receive tips/subscriptions while still tipping or subscribing to other CAFs who inspire you. Email verification and password reset links are sent to your account email; keep your password private.</p>' +
+      '<p><a href="#/cafs"><b>See CAFs</b></a> — browse registered Cute Affection Friends and what being a CAF includes.</p>' +
       '<p>CAFs may send surprise check-ins and jokes to subscribers; receiving them is on by default and can be turned off anytime. CAFs are self-registered and are <b>not screened or vetted</b>, and are not therapists or other professionals.</p></div>' +
       '<div class="card"><p style="margin:0">You can <a href="#" data-install-app><b>add cuteyea as an app to your phone and other mobile devices</b></a> — tap <b>Add</b> on Android or <b>How</b> on iOS to put it on your home screen, no app store needed.</p></div>' +
       '<div class="card"><h3 style="margin-top:0">The boundaries</h3>' +
