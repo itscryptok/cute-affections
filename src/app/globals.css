@@ -49,3 +49,5 @@ th{color:var(--navy)}
 footer{border-top:1px solid #c9bdf2;background:var(--navy);padding:24px 18px;text-align:center;color:#d8ccf7}
 footer a{color:#fff}
 @media(max-width:760px){.hero{grid-template-columns:1fr}h1{font-size:34px}.msg{max-width:88%}}
+.filters .online-toggle{display:flex;align-items:center;gap:9px;font-weight:600;cursor:pointer}
+.online-now{color:#15803d;font-weight:700}
