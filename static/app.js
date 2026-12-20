@@ -689,7 +689,7 @@
         (total
           ? total + (total === 1 ? ' person' : ' people') + ' online now' +
             (waiting ? ' · ' + waiting + ' waiting to chat' : '')
-          : 'No one online right now — Host CAF checks in regularly') +
+          : 'No one online right now — An Admin agent checks in regularly to help with anything.') +
         '</span>';
     }
     function tick() {
