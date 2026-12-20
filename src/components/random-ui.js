@@ -172,7 +172,7 @@ export function RandomChat() {
       {err && <p className="error">{err}</p>}
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <button type="submit" style={{ flex: 1 }}>Send</button>
-        <button type="button" className="next-btn" onClick={() => act('next')}>Another</button>
+        <button type="button" className="next-btn" onClick={() => act('next')}>New chat</button>
       </div>
       <button type="button" className="ghost" onClick={() => act('leave').then(() => location.href = '/')}>Leave chat</button>
     </form>
