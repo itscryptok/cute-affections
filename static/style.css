@@ -160,6 +160,11 @@ body[data-route="/"] .fineprint{color:#b9b1e4}
 .filters>*{min-width:0}
 .filters input:first-child{grid-column:1/-1}
 .filters button{grid-column:1/-1}
+.filters .online-toggle{grid-column:1/-1;display:flex;align-items:center;gap:9px;min-height:52px;padding:0 16px;
+  border:1.5px solid var(--line);border-radius:16px;background:#fff;color:var(--navy);
+  font-size:16px;font-weight:600;cursor:pointer;box-sizing:border-box}
+.filters .online-toggle .online-dot{flex:none;width:10px;height:10px;border-radius:50%;background:#22c55e}
+.online-now{color:#15803d;font-weight:700}
 .waking{text-align:center;padding:34px 18px;border-style:dashed}
 .spinner{
   width:38px;height:38px;border-radius:50%;border:4px solid var(--lav);
