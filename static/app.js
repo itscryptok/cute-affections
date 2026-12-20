@@ -733,7 +733,7 @@
   /* ---------- CAF directory (route #/cafs kept; internal role 'CAF' = registered friend) ---------- */
   function viewCafs(seq, query) {
     app.innerHTML = '<div class="screen-head"><h1>CAF ♥</h1>' +
-      '<p>Connect with anyone across the world. Build companionship without the pressure of dating.</p><p>CAFs (registered Cute Affection Friends) are self-registered with the ♥ CAF badge — not screened or vetted. Chat is free. Admins monitor messages and enforce the platonic rules.</p></div>' +
+      '<p>Connect with anyone across the world. Build companionship and know what is going on in real life elsewhere, without the pressure of dating.</p><p>CAFs (registered Cute Affection Friends) are self-registered with the ♥ CAF badge — not screened or vetted. Chat is free. Admins monitor messages and enforce the platonic rules.</p></div>' +
       '<div class="card" id="caf-details"><h3 style="margin-top:0">Being a CAF</h3>' +
       '<p><b>CAF — registered Cute Affection Friend ♥, supporting guests with companionship time:</b></p>' +
       '<ul>' +
@@ -2042,7 +2042,7 @@
       root.innerHTML = '<div class="gate-screen home-screen">' +
         '<img class="home-logo" src="logo-wide.png" alt="cuteyea logo"><p class="home-brand">cuteyea</p>' +
         '<h1><span>Spontaneous chats</span><span>Platonic companionship</span></h1>' +
-        '<div class="home-intro-wrap"><p class="home-intro is-collapsed" id="chat-home-intro"><span class="home-desc-text">Connect with anyone across the world. Build companionship without the pressure of dating.</span> <span class="home-motto-text">You have one life to live \u2014 live it to the fullest through healthy, no-strings-attached conversation with people across the globe.</span></p>' +
+        '<div class="home-intro-wrap"><p class="home-intro is-collapsed" id="chat-home-intro"><span class="home-desc-text">Connect with anyone across the world. Build companionship and know what is going on in real life elsewhere, without the pressure of dating.</span> <span class="home-motto-text">You have one life to live \u2014 live it to the fullest through healthy, no-strings-attached conversation with people across the globe.</span></p>' +
         '<button type="button" class="home-more-less" data-home-more aria-expanded="false" aria-controls="chat-home-intro">more</button></div>' +
         '<div class="start-card"><label class="consent"><input type="checkbox" id="chat-adult"><span>I am 18+. I am entering as a Guest. Platonic only; admins can read messages for safety. I accept the <a href="#/terms">Terms of Service</a>.</span></label>' +
         '<p class="error status-line" id="chat-gate-error"></p>' +
