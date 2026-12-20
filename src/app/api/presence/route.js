@@ -16,6 +16,7 @@ export async function GET() {
 export async function POST(req) {
   const u = await currentUser();
   if (!u) return NextResponse.json({ error: 'Log in first.' }, { status: 401 });
+  if (u.placeholder) return NextResponse.json({ error: 'Sample CAF profiles are not available for chat.' }, { status: 403 });
   const { available, heartbeat } = await req.json().catch(() => ({}));
   const { participant } = await ensureParticipant();
   if (heartbeat) {
