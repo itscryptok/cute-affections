@@ -11,6 +11,9 @@ import { sessionSecret } from './session-token';
 // session auth itself fails closed in that state anyway.
 const hash = (v) => crypto.createHash('sha256').update((sessionSecret() || 'no-secret-configured') + v).digest('hex');
 export const FRESH_MS = 25000;
+// Dec 20 terminology: unregistered users are Guests. Normalize legacy
+// Stranger labels already stored in the DB so they never display again.
+export const guestLabel = (label) => String(label || '').replace(/^Stranger\b/, 'Guest');
 
 // Anon identity for random chat. The static frontend (cross-origin, no cookie)
 // sends its persisted token as `x-anon-token` and stores the `anonToken` we
@@ -28,12 +31,14 @@ export async function getOrCreateAnon() {
       if (cookieToken !== raw) {
         try { c.set('ca_anon', raw, { httpOnly: true, sameSite: 'lax', path: '/', maxAge: 60 * 60 * 24 * 30 }); } catch { /* read-only context */ }
       }
-      return { ...a, anonToken: raw };
+      const label = guestLabel(a.label);
+      if (label !== a.label) await db.anonSession.update({ where: { id: a.id }, data: { label } }).catch(() => {});
+      return { ...a, label, anonToken: raw };
     }
   }
   const token = crypto.randomBytes(24).toString('hex');
   const ip = (h?.get('x-forwarded-for') || '').split(',')[0].trim() || 'local';
-  const label = `Stranger #${1000 + Math.floor(Math.random() * 9000)}`;
+  const label = `Guest #${1000 + Math.floor(Math.random() * 9000)}`;
   const a = await db.anonSession.create({ data: { tokenHash: hash(token), label, ipHash: hash(ip) } });
   try { c.set('ca_anon', token, { httpOnly: true, sameSite: 'lax', path: '/', maxAge: 60 * 60 * 24 * 30 }); } catch { /* read-only context */ }
   return { ...a, anonToken: token };
@@ -51,7 +56,7 @@ export async function ensureParticipant() {
   }
   const anon = await getOrCreateAnon();
   let p = await db.participant.findUnique({ where: { anonId: anon.id } });
-  const data = { kind: 'ANON', displayName: anon.label, handle: null, role: 'CLIENT', lastSeenAt: new Date() };
+  const data = { kind: 'ANON', displayName: guestLabel(anon.label), handle: null, role: 'CLIENT', lastSeenAt: new Date() };
   p = p ? await db.participant.update({ where: { id: p.id }, data })
         : await db.participant.create({ data: { ...data, anonId: anon.id } });
   await db.anonSession.update({ where: { id: anon.id }, data: { lastSeenAt: new Date() } }).catch(() => {});
@@ -212,11 +217,11 @@ export async function participantState(p) {
       if (sub) priority = { type: 'SUBSCRIPTION' };
       else if (credit) priority = { type: 'TIP' };
     }
-    return { me, status: me.state === 'WAITING' ? 'waiting' : 'idle', chat: null, partner: null, messages: [], priority };
+    return { me: { ...me, displayName: guestLabel(me.displayName) }, status: me.state === 'WAITING' ? 'waiting' : 'idle', chat: null, partner: null, messages: [], priority };
   }
   const chat = await db.chatSession.findUnique({ where: { id: me.currentChatId },
     include: { members: { include: { participant: true } }, messages: { orderBy: { createdAt: 'asc' }, take: 200 } } });
-  if (!chat || chat.status !== 'ACTIVE') return { me, status: 'waiting', chat: null, partner: null, messages: [] };
+  if (!chat || chat.status !== 'ACTIVE') return { me: { ...me, displayName: guestLabel(me.displayName) }, status: 'waiting', chat: null, partner: null, messages: [] };
   const partner = chat.members.find(m => m.participantId !== me.id)?.participant || null;
   let partnerUser = null, subscribed = false, subscribedToMe = false;
   if (partner?.userId) {
@@ -228,6 +233,6 @@ export async function participantState(p) {
       subscribedToMe = !!(s2 && s2.status === 'ACTIVE' && (!s2.currentPeriodEnd || s2.currentPeriodEnd > new Date()));
     }
   }
-  return { me, status: 'chatting', chat, partner, partnerUser, subscribed, subscribedToMe,
+  return { me: { ...me, displayName: guestLabel(me.displayName) }, status: 'chatting', chat, partner: partner ? { ...partner, displayName: guestLabel(partner.displayName) } : partner, partnerUser, subscribed, subscribedToMe,
     messages: chat.messages.map(m => ({ id: m.id, body: m.body, mine: m.senderId === me.id, at: m.createdAt, kind: m.kind || 'TEXT', offerPriceCents: m.offerPriceCents ?? null, offerStatus: m.offerStatus ?? null })) };
 }
