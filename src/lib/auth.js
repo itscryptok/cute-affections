@@ -96,6 +96,7 @@ export async function revokeCurrentToken() {
 export const publicUser = (u) => u && ({ id: u.id, handle: u.handle, displayName: u.displayName, bio: u.bio, role: u.role, status: u.status,
   priceCents: u.priceCents, timezone: u.timezone, languages: u.languages, styleTags: u.styleTags, availability: u.availability,
   capacity: u.capacity, replyWindows: u.replyWindows, kycStatus: u.kycStatus, createdAt: u.createdAt,
+  placeholder: !!u.placeholder,
   avatarData: u.avatarData || null });
 // The signed-in user's own record: publicUser + their own email,
 // email-verification state, avatar moderation state and onboarding
