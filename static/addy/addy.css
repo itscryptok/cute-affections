@@ -1,0 +1,79 @@
+/* /addy admin page (Dec 20 2026) — standalone, navy/lilac palette. */
+:root {
+  --navy: #0b1533; --ink: #141a33; --muted: #3d4166; --lilac: #e9e4fb;
+  --accent: #6d4bd8; --accent-dark: #5538b8; --danger: #b3261e;
+  --line: #c9c2ec; --card: #ffffff; --bg: #f2effc;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 16px/1.5 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+.topbar {
+  display: flex; align-items: center; gap: 12px;
+  background: var(--navy); color: #fff; padding: 10px 16px;
+  position: sticky; top: 0; z-index: 10;
+}
+.brand { display: flex; align-items: center; gap: 10px; color: #fff; text-decoration: none; font-weight: 700; font-size: 20px; }
+.brand img { border-radius: 10px; }
+.brand small { display: block; font-weight: 400; font-size: 12px; color: #cfc6f5; }
+.spacer { flex: 1; }
+.screen { max-width: 980px; margin: 0 auto; padding: 18px 14px 60px; }
+.card {
+  background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+  padding: 18px; margin: 14px 0; box-shadow: 0 2px 10px rgba(11,21,51,.06);
+}
+.auth-card { max-width: 440px; margin: 40px auto; }
+h1 { font-size: 26px; margin: 6px 0 4px; }
+h2 { font-size: 20px; margin: 26px 0 8px; }
+h3 { font-size: 17px; margin: 14px 0 6px; }
+.muted { color: var(--muted); }
+.error { color: var(--danger); min-height: 1.2em; }
+label { display: block; font-weight: 600; margin: 14px 0 6px; }
+input, select, textarea {
+  width: 100%; padding: 12px; font-size: 16px; color: var(--ink);
+  border: 1.5px solid var(--line); border-radius: 12px; background: #fff;
+}
+input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); border-color: var(--accent); }
+button {
+  font: inherit; font-weight: 700; cursor: pointer; border-radius: 999px;
+  border: 1.5px solid var(--accent); background: var(--accent); color: #fff;
+  padding: 10px 20px; margin: 6px 6px 6px 0;
+}
+button:hover { background: var(--accent-dark); }
+button.ghost { background: #fff; color: var(--accent-dark); }
+button.ghost:hover { background: var(--lilac); }
+button.danger { background: #fff; color: var(--danger); border-color: var(--danger); }
+button.danger:hover { background: #fdecea; }
+button.small { padding: 6px 14px; font-size: 14px; }
+.topbar button { background: transparent; border-color: #cfc6f5; color: #fff; margin: 0; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+.stat { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; text-align: center; }
+.stat b { display: block; font-size: 26px; color: var(--navy); }
+.stat span { color: var(--muted); font-size: 13px; }
+.tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 18px 0 4px; }
+.tabs button { background: #fff; color: var(--accent-dark); }
+.tabs button.on { background: var(--navy); border-color: var(--navy); color: #fff; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.badge {
+  display: inline-block; padding: 2px 10px; border-radius: 999px;
+  background: var(--lilac); color: var(--navy); font-size: 12px; font-weight: 700;
+}
+.badge.open { background: #ffe1de; color: var(--danger); }
+.badge.caf { background: var(--accent); color: #fff; }
+.badge.banned { background: var(--danger); color: #fff; }
+.flag-item, .user-item { border-top: 1px solid var(--line); padding: 14px 2px; }
+.flag-item:first-of-type, .user-item:first-of-type { border-top: none; }
+.preview { color: var(--muted); overflow-wrap: anywhere; }
+.messages { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; }
+.msg { background: var(--lilac); border-radius: 14px; padding: 10px 14px; max-width: 92%; overflow-wrap: anywhere; }
+.msg.flagged { outline: 2px solid var(--danger); background: #fdecea; }
+.msg .who { font-weight: 700; font-size: 13px; color: var(--navy); }
+.msg .when { font-size: 12px; color: var(--muted); }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+td, th { text-align: left; padding: 8px 6px; border-top: 1px solid var(--line); vertical-align: top; }
+.searchbar { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
+.searchbar input { flex: 1 1 200px; }
+.searchbar select { flex: 0 1 180px; }
+a { color: var(--accent-dark); }
+@media (max-width: 560px) { .screen { padding: 12px 10px 60px; } h1 { font-size: 22px; } }
