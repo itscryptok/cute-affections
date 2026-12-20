@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic';
 // Aggregates, per other registered user:
 //   - diary DMs (Message rows where I am sender or receiver)
 //   - random chats (ChatSession/RandomMessage) where BOTH participants are
-//     registered users. Anonymous Strangers have no username and are excluded.
+//     registered users. Guests have no username and are excluded.
 // Returns only the signed-in user's own conversations; anonymous -> 401.
 // Batch 4: real unreadCount per conversation from ThreadRead.lastReadAt
 // (diary DMs + registered random-chat messages after it; opening the diary
@@ -21,7 +21,7 @@ export async function GET() {
   const me = await currentUser().catch(() => null);
   if (!me) {
     return NextResponse.json(
-      { error: 'Log in first. Conversation history is for registered CAF and Friends only.' },
+      { error: 'Log in first. Conversation history is for registered CAF and Friends only — Guests have no username history.' },
       { status: 401 }
     );
   }
