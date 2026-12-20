@@ -3,7 +3,8 @@
 Vanilla HTML/CSS/JS SPA, no build step. Deploy this folder as a static site;
 the API runs as a separate service. The landing page is static HTML and paints
 instantly even while the API service is asleep; CAF cards and chat connect
-asynchronously with "waking up" states and retry/backoff.
+asynchronously: page load pings API health, every call gates behind it and
+transient failures auto-retry up to ~90s behind a calm "Connecting…" state.
 
 - `index.html` — shell + instant landing + SEO/OG meta (Batch 7: absolute
   canonical/OG/Twitter/JSON-LD on https://cute-affections.onrender.com/)
