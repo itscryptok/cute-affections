@@ -83,6 +83,24 @@
       '<button type="button" class="money-tip" id="' + subId + '" data-money-tip="subscribe" aria-label="' +
       (subscribed ? 'Manage subscription to @' : 'Open subscribe payment for @') + esc(partner.handle) + '">' + subLabel + '</button></span></span>';
   }
+
+  /* ---------- compact chat header action icons (Dec 20 2026) ----------
+     Report / Block & next / View profile as small circular icons in the
+     same row below the username as the CAF tip/subscribe icons, instead
+     of text buttons + safety paragraph eating vertical space. Safety
+     disclosures live on consent / waiting / How it works / Rules / Terms. */
+  var REPORT_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h12l-2.5 4L17 12H5"/></svg>';
+  var BLOCK_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="12" r="6.5"/><path d="M5.4 7.4l9.2 9.2"/><path d="M18.5 9l3 3-3 3"/></svg>';
+  var PROFILE_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M4.8 20c1.4-3.4 4-5 7.2-5s5.8 1.6 7.2 5"/></svg>';
+  var SUGGEST_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12.5v-9h9L21 12l-8.5 8.5z"/><circle cx="8" cy="8" r="1.6"/></svg>';
+  var LIST_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M8.5 6h12M8.5 12h12M8.5 18h12"/><circle cx="4" cy="6" r="1.1" fill="currentColor" stroke="none"/><circle cx="4" cy="12" r="1.1" fill="currentColor" stroke="none"/><circle cx="4" cy="18" r="1.1" fill="currentColor" stroke="none"/></svg>';
+  function chatActionIcons(p) {
+    return '<button type="button" class="chat-icon-btn" data-chat-action="report" data-tooltip="Report" title="Report" aria-label="Report this chat">' + REPORT_SVG + '</button>' +
+      '<button type="button" class="chat-icon-btn" data-chat-action="block" data-tooltip="Block &amp; next" title="Block &amp; next" aria-label="Block this person and find next">' + BLOCK_SVG + '</button>' +
+      (p && p.handle
+        ? '<a class="chat-icon-btn" href="' + profileHref(p.handle) + '" data-tooltip="View profile" title="View profile" aria-label="View profile of @' + esc(p.handle) + '">' + PROFILE_SVG + '</a>'
+        : '');
+  }
   function closeMoneyTooltips(except) {
     document.querySelectorAll('.money-icon-wrap.armed').forEach(function (wrap) {
       if (wrap !== except) {
@@ -1350,12 +1368,13 @@
         var existingForm = document.getElementById('dm-form');
         var draft = existingForm ? existingForm.querySelector('textarea').value : '';
         el.innerHTML =
-          '<div class="thread-head"><div class="chat-partner-top">' + avatar(other, 46) +
+          '<div class="thread-head"><div class="chat-partner-top">' + avatar(other, 40) +
           '<div class="chat-partner-name"><b>' + esc(other.displayName) + badge(other.role) + '</b>' +
           '<span class="muted">@' + esc(other.handle) + (other.replyWindows ? ' · replies ' + esc(other.replyWindows) : '') + '</span>' +
-          cafMoneyIcons(other, data.subscribedToPartner === true) + '</div>' +
-          '<a class="button ghost-link" href="#/messages">All</a></div>' +
-          '<p class="chat-safety">Diary DM — admins can read this thread for safety. Phone numbers, emails, handles and links are blocked.</p></div>' +
+          '<div class="chat-icon-row">' + cafMoneyIcons(other, data.subscribedToPartner === true) +
+          (other.handle ? '<a class="chat-icon-btn" href="' + profileHref(other.handle) + '" data-tooltip="View profile" title="View profile" aria-label="View profile of @' + esc(other.handle) + '">' + PROFILE_SVG + '</a>' : '') +
+          '<a class="chat-icon-btn" href="#/messages" data-tooltip="All conversations" title="All conversations" aria-label="All conversations">' + LIST_SVG + '</a>' +
+          '</div></div></div></div>' +
           (readOnly
             ? '<p class="chat-safety">This account has been deleted. Your shared thread history is kept here as <b>Deleted user</b> — it is read-only now.</p>' +
               '<div class="chat-messages" id="dm-list">' + dmHtml(messages) + '</div>'
@@ -1932,7 +1951,7 @@
       // Suggest is the CAF's own action; tip/subscribe icons for the
       // partner live below their username (cafMoneyIcons).
       if ((myRole === 'CAF' || (me && me.role === 'CAF')) && p.handle && !(me && me.handle === p.handle) && !p.subscribedToMe) {
-        return '<button class="tip-btn" data-chat-action="suggest">Suggest subscription</button>';
+        return '<button type="button" class="chat-icon-btn is-accent" data-chat-action="suggest" data-tooltip="Suggest subscription" title="Suggest subscription" aria-label="Suggest a subscription amount">' + SUGGEST_SVG + '</button>';
       }
       return '';
     }
@@ -1940,17 +1959,12 @@
       renderedKey = 'chat:' + (st.chatId || '') + ':' + (p.handle || p.displayName);
       lastMsgSig = '';
       root.innerHTML =
-        '<div class="chat-partner"><div class="chat-partner-top">' + avatar(p, 46) +
+        '<div class="chat-partner"><div class="chat-partner-top">' + avatar(p, 40) +
         '<div class="chat-partner-name"><b>' + esc(p.displayName) + badge(p.role) + '</b>' +
         '<span class="muted">' + (p.handle ? '@' + esc(p.handle) : 'Guest') + ' · you are <span id="chat-me-name"></span></span>' +
-        cafMoneyIcons(p, p.subscribed) + '</div>' +
-        '<div class="chat-partner-actions" id="chat-partner-actions">' + partnerActions(p, st && st.me && st.me.role) + '</div></div>' +
-        '<p class="chat-safety">Platonic friendship only — no romance, dating or therapy. Admins can read this chat; contact details are blocked. In crisis call/text 988 (US).</p>' +
-        '<div class="chat-tools">' +
-        '<button class="ghost" data-chat-action="report">Report</button>' +
-        '<button class="ghost" data-chat-action="block">Block &amp; next</button>' +
-        (p.handle ? '<a href="' + profileHref(p.handle) + '">View profile</a>' : '') +
-        '<span class="ok" id="chat-notice"></span></div></div>' +
+        '<div class="chat-icon-row">' + cafMoneyIcons(p, p.subscribed) + chatActionIcons(p) +
+        '<span class="chat-partner-actions" id="chat-partner-actions">' + partnerActions(p, st && st.me && st.me.role) + '</span></div></div></div>' +
+        '<span class="ok chat-notice" id="chat-notice" role="status"></span></div>' +
         '<div class="chat-messages" id="chat-box"></div>' +
         '<form class="composer" id="chat-form">' +
         '<p class="error status-line" id="chat-error"></p>' +
@@ -2053,6 +2067,23 @@
         if (failures >= 2) setError('Reconnecting… our server may be waking up.');
       });
     }
+
+    function confirmBlock() {
+      var backdrop = document.createElement('div');
+      backdrop.className = 'modal-backdrop';
+      backdrop.innerHTML = '<div class="modal card" role="dialog" aria-modal="true" aria-label="Block and next">' +
+        '<h3 style="margin-top:0">Block &amp; next?</h3>' +
+        '<p class="muted">You will not be matched with this person again, and we will find someone new.</p>' +
+        '<div class="row"><button type="button" data-block-confirm>Block &amp; next</button>' +
+        '<button type="button" class="ghost" data-block-cancel>Cancel</button></div></div>';
+      document.body.appendChild(backdrop);
+      backdrop.addEventListener('click', function (e) {
+        if (e.target === backdrop || e.target.closest('[data-block-cancel]')) { backdrop.remove(); return; }
+        if (!e.target.closest('[data-block-confirm]')) return;
+        backdrop.remove();
+        act('block').then(function () { setNotice('Blocked. Finding someone new…'); });
+      });
+    }
     root.addEventListener('click', function (e) {
       var btn = e.target.closest('[data-chat-action]');
       if (!btn || !st) return;
@@ -2068,7 +2099,7 @@
       } else if (action === 'report') {
         act('report').then(function () { setNotice('Reported. Admins will review this chat.'); });
       } else if (action === 'block') {
-        act('block').then(function () { setNotice('Blocked. Finding someone new…'); });
+        confirmBlock();
       } else if (action === 'suggest') {
         openSuggestModal(function (cents) {
           post('/api/random', { action: 'suggest', priceCents: cents }).then(function (d) {
@@ -2598,6 +2629,7 @@
       '<div class="card" id="about-menu"><h3 style="margin-top:0">Menu</h3><nav class="menu-list">' +
       '<a href="#/cafs">♥ CAF</a><a href="#/feed">Feed</a><a href="#/conversations">Conversations</a><a href="#/messages">Messages</a>' +
       '<a href="#/subscriptions">My subscriptions</a><a href="#/notifications">Notifications</a>' +
+      '<a href="#" data-install-app>Add cuteyea to home screen</a>' +
       '<a href="#/checkins">Surprise check-ins &amp; jokes</a><a href="#/rules">Rules</a><a href="#/terms">Terms of Service</a>' +
       '<a href="#/privacy">Privacy</a><a href="#/refund">Refunds &amp; cancellation</a></nav></div>',
     rules: "<h1>Rules \u2014 Connect without cheating</h1><div class=\"card\">" +
@@ -2873,6 +2905,145 @@
       }
     });
   })();
+
+
+  /* ---------- PWA: installable home-screen app (Dec 20 2026) ----------
+     Service worker caches only the static app shell/assets; API calls
+     are network-only (never cached), so account/chat data is never
+     stale. Install: Android/Chrome beforeinstallprompt banner, iOS
+     Safari Add-to-Home-Screen instructions sheet. Hidden when already
+     installed (standalone) or dismissed (14 days). */
+  var deferredInstallPrompt = null;
+  function isStandaloneApp() {
+    return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+      window.navigator.standalone === true;
+  }
+  function isIosDevice() {
+    return /iphone|ipad|ipod/i.test(navigator.userAgent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  }
+  function installDismissed() {
+    var until = Number(store.get('ca_install_dismissed_until') || 0);
+    return until > Date.now();
+  }
+  function dismissInstall() {
+    store.set('ca_install_dismissed_until', String(Date.now() + 14 * 24 * 3600 * 1000));
+    var b = document.getElementById('install-banner');
+    if (b) b.remove();
+  }
+  function showInstallBanner() {
+    if (isStandaloneApp() || installDismissed()) return;
+    if (document.getElementById('install-banner')) return;
+    var path = currentPath();
+    if (path === '/chat' || path.indexOf('/messages/') === 0) return; // never over a live chat
+    var ios = isIosDevice() && !deferredInstallPrompt;
+    if (!ios && !deferredInstallPrompt) return;
+    var banner = document.createElement('div');
+    banner.id = 'install-banner';
+    banner.className = 'install-banner';
+    banner.setAttribute('role', 'region');
+    banner.setAttribute('aria-label', 'Install cuteyea app');
+    banner.innerHTML = '<img src="icon-192.png" alt="" width="40" height="40">' +
+      '<span class="install-banner-text"><b>Add cuteyea to your home screen</b>' +
+      '<small>Open it like an app — spontaneous chats, one tap away.</small></span>' +
+      '<button type="button" class="install-btn" data-install-go>' + (ios ? 'How' : 'Install') + '</button>' +
+      '<button type="button" class="install-dismiss" data-install-dismiss aria-label="Dismiss install suggestion">✕</button>';
+    document.querySelector('.app-shell').appendChild(banner);
+    banner.addEventListener('click', function (e) {
+      if (e.target.closest('[data-install-dismiss]')) { dismissInstall(); return; }
+      if (!e.target.closest('[data-install-go]')) return;
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        deferredInstallPrompt.userChoice.then(function (choice) {
+          deferredInstallPrompt = null;
+          if (choice && choice.outcome === 'accepted') banner.remove();
+          else dismissInstall();
+        }).catch(function () { dismissInstall(); });
+      } else {
+        openIosInstallSheet();
+      }
+    });
+  }
+  function openIosInstallSheet() {
+    var backdrop = document.createElement('div');
+    backdrop.className = 'modal-backdrop';
+    backdrop.innerHTML = '<div class="modal card" role="dialog" aria-modal="true" aria-label="Add cuteyea to home screen">' +
+      '<div style="text-align:center"><img src="icon-192.png" alt="cuteyea logo" width="72" height="72" style="border-radius:18px"></div>' +
+      '<h3 style="text-align:center">Add cuteyea to your home screen</h3>' +
+      '<ol class="ios-install-steps">' +
+      '<li>Tap the <b>Share</b> button in Safari (the square with an arrow pointing up).</li>' +
+      '<li>Scroll down and tap <b>Add to Home Screen</b>.</li>' +
+      '<li>Tap <b>Add</b> — cuteyea now opens like an app from your home screen.</li></ol>' +
+      '<div class="row" style="justify-content:center"><button type="button" data-ios-install-close>Got it</button></div></div>';
+    document.body.appendChild(backdrop);
+    backdrop.addEventListener('click', function (e) {
+      if (e.target === backdrop || e.target.closest('[data-ios-install-close]')) backdrop.remove();
+    });
+  }
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    showInstallBanner();
+  });
+  window.addEventListener('appinstalled', function () {
+    deferredInstallPrompt = null;
+    var b = document.getElementById('install-banner');
+    if (b) b.remove();
+  });
+  document.addEventListener('click', function (e) {
+    var trigger = e.target.closest('[data-install-app]');
+    if (!trigger) return;
+    e.preventDefault();
+    if (isStandaloneApp()) return;
+    if (deferredInstallPrompt) {
+      deferredInstallPrompt.prompt();
+      deferredInstallPrompt.userChoice.then(function () { deferredInstallPrompt = null; }).catch(function () {});
+    } else if (isIosDevice()) {
+      openIosInstallSheet();
+    } else {
+      showInstallBanner();
+      if (!document.getElementById('install-banner')) openIosInstallSheet();
+    }
+  });
+  function showUpdateBanner(worker) {
+    if (document.getElementById('update-banner')) return;
+    var banner = document.createElement('div');
+    banner.id = 'update-banner';
+    banner.className = 'install-banner';
+    banner.innerHTML = '<span class="install-banner-text"><b>A new version of cuteyea is ready</b>' +
+      '<small>Tap Update to refresh — your account and chats stay as they are.</small></span>' +
+      '<button type="button" class="install-btn" data-update-go>Update</button>' +
+      '<button type="button" class="install-dismiss" data-update-dismiss aria-label="Dismiss update">✕</button>';
+    document.querySelector('.app-shell').appendChild(banner);
+    banner.addEventListener('click', function (e) {
+      if (e.target.closest('[data-update-dismiss]')) { banner.remove(); return; }
+      if (e.target.closest('[data-update-go]') && worker) {
+        worker.postMessage({ type: 'SKIP_WAITING' });
+      }
+    });
+  }
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js').then(function (reg) {
+        if (reg.waiting && navigator.serviceWorker.controller) showUpdateBanner(reg.waiting);
+        reg.addEventListener('updatefound', function () {
+          var worker = reg.installing;
+          if (!worker) return;
+          worker.addEventListener('statechange', function () {
+            if (worker.state === 'installed' && navigator.serviceWorker.controller) showUpdateBanner(worker);
+          });
+        });
+      }).catch(function () { /* PWA is progressive enhancement */ });
+      var refreshing = false;
+      navigator.serviceWorker.addEventListener('controllerchange', function () {
+        if (refreshing) return;
+        refreshing = true;
+        location.reload();
+      });
+    });
+  }
+  // iOS has no beforeinstallprompt: offer instructions once per dismissal window.
+  setTimeout(showInstallBanner, 2500);
 
   /* ---------- boot ---------- */
   renderNav();       // instant, from cached user if any
