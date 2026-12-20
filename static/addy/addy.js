@@ -155,7 +155,10 @@
       '<div class="stat"><b>' + o.activeSubscriptions + '</b><span>active subscriptions</span></div>' +
       '</div>' +
       '<p class="muted">Accounts: ' + o.kinds.human + ' human · ' + o.kinds.demo + ' demo · ' +
-      o.kinds.qa + ' QA · ' + o.kinds.host + ' host · ' + o.kinds.admin + ' admin</p>' +
+      o.kinds.qa + ' QA · ' + o.kinds.host + ' host · ' + o.kinds.admin + ' admin' +
+      (o.placeholders ? ' · ' + o.placeholders.count + ' sample CAF placeholders (' +
+        (o.placeholders.hidden ? 'hidden since ' + fmt(o.placeholders.hiddenAt)
+          : 'visible until ' + o.placeholders.threshold + ' real signups, now ' + o.placeholders.realSignups) + ')' : '') + '</p>' +
       '<div class="tabs" role="tablist">' +
       ['flagged', 'users', 'guests', 'settings'].map(function (t) {
         return '<button type="button" data-tab="' + t + '" class="' + (tab === t ? 'on' : '') + '">' +
