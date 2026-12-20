@@ -377,7 +377,7 @@ th{color:var(--navy);background:var(--lav2)}
 .offer-card{background:linear-gradient(160deg,#f4f1ff,#e9e4fb);border:2px solid var(--purple);border-radius:20px;padding:16px;margin:10px auto;max-width:92%;color:var(--navy);box-shadow:var(--shadow)}
 .offer-card .row{gap:10px;flex-wrap:wrap}
 
-.home-desc{color:#d9d2f5;font-size:15px;line-height:1.45;margin:14px auto 6px;max-width:340px;text-align:center}
+.home-desc{color:#e6defc;font-size:17px;line-height:1.55;margin:14px auto 6px;max-width:340px;text-align:center}
 
 .brand-name{font-weight:800;letter-spacing:.01em;text-transform:lowercase}
 .home-brand{color:#fff;font-weight:800;font-size:22px;letter-spacing:.02em;margin:2px 0 0;text-transform:lowercase}
@@ -452,7 +452,7 @@ body[data-route^="/messages/"] .site-footer{display:none}
    JS trims the visible text so prefix + "… more" fits exactly 2 lines;
    expanded shows the full text with a "less" link. */
 .home-desc-more{background:none;border:0;padding:0 2px;min-height:0;display:inline;
-  font:inherit;font-size:15px;font-weight:650;color:var(--lilac);
+  font:inherit;font-size:17px;font-weight:650;color:var(--lilac);
   text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .home-desc-more:hover{background:none;color:#fff}
 @media(min-width:900px){
@@ -588,8 +588,8 @@ button.danger:hover{background:#fee2e2}
 .money-icon-wrap.armed .money-icon{outline:2px solid var(--navy);outline-offset:2px}
 .chat-partner-name .money-icons{display:flex}
 
-/* Homepage description: slightly wider on phones so it fits 5 lines
-   instead of flowing to a 6th "date." line (owner Dec 20). */
+/* Homepage description width on phones. Collapsed = 2 lines + more;
+   expanded full text may exceed 5 lines at regular size (owner Dec 20). */
 @media(max-width:600px){.home-desc{width:min(364px,calc(100vw - 16px));max-width:none}}
 
 /* Compact chat header icon row (Dec 20): tip/subscribe/report/block/profile
