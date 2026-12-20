@@ -48,7 +48,7 @@ export async function GET() {
     })),
     tipsReceived: tipsReceived.map(t => ({
       id: t.id, amountCents: t.amountCents, platformCutCents: t.platformCutCents,
-      netCents: t.netCents, payerLabel: t.payerLabel, payerUserId: t.payerUserId,
+      netCents: t.netCents, payerLabel: String(t.payerLabel || '').replace(/^Stranger\b/, 'Guest'), payerUserId: t.payerUserId,
       status: t.status, createdAt: t.createdAt,
     })),
     checkinsOptIn: me.checkinsOptIn !== false,
