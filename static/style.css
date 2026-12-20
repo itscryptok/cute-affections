@@ -666,3 +666,16 @@ button.danger:hover{background:#fee2e2}
 .gate-screen .home-links,.gate-screen .home-links a{color:#e6defc}
 .gate-screen{overflow-x:hidden}
 .gate-screen .home-desc,.gate-screen .home-motto{max-width:100%}
+
+/* Homepage intro more/less (owner Dec 20): collapsed = max 2 lines,
+   visible underlined more/less link below, high contrast on navy. */
+.home-intro-wrap{max-width:364px;margin:14px auto 4px;text-align:center}
+.home-intro{color:#e6defc;font-size:17px;line-height:1.55;margin:0;text-align:center}
+.home-intro .home-motto-text{color:#fff;font-weight:700}
+.home-intro.is-collapsed{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.home-more-less{background:none;border:0;min-height:44px;padding:6px 14px;margin:0 auto;
+  display:inline-block;font:inherit;font-size:17px;font-weight:800;color:#fff;
+  text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px;cursor:pointer}
+.home-more-less:hover,.home-more-less:focus-visible{background:none;color:#c9b8ff}
+.gate-screen .home-intro-wrap{max-width:100%}
+@media(max-width:600px){.home-intro-wrap{width:min(364px,calc(100vw - 16px))}}
