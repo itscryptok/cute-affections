@@ -2629,7 +2629,7 @@
       '<div class="card" id="about-menu"><h3 style="margin-top:0">Menu</h3><nav class="menu-list">' +
       '<a href="#/cafs">♥ CAF</a><a href="#/feed">Feed</a><a href="#/conversations">Conversations</a><a href="#/messages">Messages</a>' +
       '<a href="#/subscriptions">My subscriptions</a><a href="#/notifications">Notifications</a>' +
-      '<a href="#" data-install-app>Add cuteyea to home screen</a>' +
+      '<a href="#" data-install-app>Add as app on your phone</a>' +
       '<a href="#/checkins">Surprise check-ins &amp; jokes</a><a href="#/rules">Rules</a><a href="#/terms">Terms of Service</a>' +
       '<a href="#/privacy">Privacy</a><a href="#/refund">Refunds &amp; cancellation</a></nav></div>',
     rules: "<h1>Rules \u2014 Connect without cheating</h1><div class=\"card\">" +
@@ -2910,9 +2910,14 @@
   /* ---------- PWA: installable home-screen app (Dec 20 2026) ----------
      Service worker caches only the static app shell/assets; API calls
      are network-only (never cached), so account/chat data is never
-     stale. Install: Android/Chrome beforeinstallprompt banner, iOS
-     Safari Add-to-Home-Screen instructions sheet. Hidden when already
-     installed (standalone) or dismissed (14 days). */
+     stale. Trigger shows on every phone (Android + iOS) whether or
+     not Chrome fires beforeinstallprompt: older Android phones/Chrome
+     often never fire it (engagement heuristics), which left the owner
+     seeing no trigger at all. Android "Add" uses the native prompt
+     when available, else manual Chrome-menu instructions. iOS "How"
+     opens Add-to-Home-Screen instructions. Hidden when already
+     installed (standalone) or dismissed (7 days, v2 key so the new
+     trigger is seen even if the old one was dismissed). */
   var deferredInstallPrompt = null;
   function isStandaloneApp() {
     return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
@@ -2922,63 +2927,82 @@
     return /iphone|ipad|ipod/i.test(navigator.userAgent) ||
       (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   }
+  function isAndroidDevice() {
+    return /android/i.test(navigator.userAgent);
+  }
   function installDismissed() {
-    var until = Number(store.get('ca_install_dismissed_until') || 0);
+    var until = Number(store.get('ca_install_dismissed_until_v2') || 0);
     return until > Date.now();
   }
   function dismissInstall() {
-    store.set('ca_install_dismissed_until', String(Date.now() + 14 * 24 * 3600 * 1000));
+    store.set('ca_install_dismissed_until_v2', String(Date.now() + 7 * 24 * 3600 * 1000));
     var b = document.getElementById('install-banner');
     if (b) b.remove();
+  }
+  function runInstallAction() {
+    if (isIosDevice()) { openIosInstallSheet(); return; }
+    if (deferredInstallPrompt) {
+      deferredInstallPrompt.prompt();
+      deferredInstallPrompt.userChoice.then(function (choice) {
+        deferredInstallPrompt = null;
+        if (choice && choice.outcome === 'accepted') {
+          var b = document.getElementById('install-banner');
+          if (b) b.remove();
+        } else dismissInstall();
+      }).catch(function () { dismissInstall(); });
+    } else {
+      openAndroidInstallSheet();
+    }
   }
   function showInstallBanner() {
     if (isStandaloneApp() || installDismissed()) return;
     if (document.getElementById('install-banner')) return;
     var path = currentPath();
     if (path === '/chat' || path.indexOf('/messages/') === 0) return; // never over a live chat
-    var ios = isIosDevice() && !deferredInstallPrompt;
-    if (!ios && !deferredInstallPrompt) return;
+    var ios = isIosDevice();
+    // Phones always see the trigger; desktop only with a native prompt.
+    if (!ios && !isAndroidDevice() && !deferredInstallPrompt) return;
     var banner = document.createElement('div');
     banner.id = 'install-banner';
     banner.className = 'install-banner';
     banner.setAttribute('role', 'region');
-    banner.setAttribute('aria-label', 'Install cuteyea app');
-    banner.innerHTML = '<img src="icon-192.png" alt="" width="40" height="40">' +
-      '<span class="install-banner-text"><b>Add cuteyea to your home screen</b>' +
-      '<small>Open it like an app — spontaneous chats, one tap away.</small></span>' +
-      '<button type="button" class="install-btn" data-install-go>' + (ios ? 'How' : 'Install') + '</button>' +
-      '<button type="button" class="install-dismiss" data-install-dismiss aria-label="Dismiss install suggestion">✕</button>';
+    banner.setAttribute('aria-label', 'Add as app on your phone');
+    banner.innerHTML = '<img src="icon-192.png" alt="" width="32" height="32">' +
+      '<span class="install-banner-text install-banner-text--one">Add as app on your phone</span>' +
+      '<button type="button" class="install-btn" data-install-go>' + (ios ? 'How' : 'Add') + '</button>' +
+      '<button type="button" class="install-dismiss" data-install-dismiss aria-label="Dismiss">\u2715</button>';
     document.querySelector('.app-shell').appendChild(banner);
     banner.addEventListener('click', function (e) {
       if (e.target.closest('[data-install-dismiss]')) { dismissInstall(); return; }
       if (!e.target.closest('[data-install-go]')) return;
-      if (deferredInstallPrompt) {
-        deferredInstallPrompt.prompt();
-        deferredInstallPrompt.userChoice.then(function (choice) {
-          deferredInstallPrompt = null;
-          if (choice && choice.outcome === 'accepted') banner.remove();
-          else dismissInstall();
-        }).catch(function () { dismissInstall(); });
-      } else {
-        openIosInstallSheet();
-      }
+      runInstallAction();
+    });
+  }
+  function openInstallSheet(title, stepsHtml) {
+    var backdrop = document.createElement('div');
+    backdrop.className = 'modal-backdrop';
+    backdrop.innerHTML = '<div class="modal card" role="dialog" aria-modal="true" aria-label="' + title + '">' +
+      '<div style="text-align:center"><img src="icon-192.png" alt="cuteyea logo" width="72" height="72" style="border-radius:18px"></div>' +
+      '<h3 style="text-align:center">' + title + '</h3>' +
+      '<ol class="ios-install-steps">' + stepsHtml + '</ol>' +
+      '<div class="row" style="justify-content:center"><button type="button" data-install-close>Got it</button></div></div>';
+    document.body.appendChild(backdrop);
+    backdrop.addEventListener('click', function (e) {
+      if (e.target === backdrop || e.target.closest('[data-install-close]')) backdrop.remove();
     });
   }
   function openIosInstallSheet() {
-    var backdrop = document.createElement('div');
-    backdrop.className = 'modal-backdrop';
-    backdrop.innerHTML = '<div class="modal card" role="dialog" aria-modal="true" aria-label="Add cuteyea to home screen">' +
-      '<div style="text-align:center"><img src="icon-192.png" alt="cuteyea logo" width="72" height="72" style="border-radius:18px"></div>' +
-      '<h3 style="text-align:center">Add cuteyea to your home screen</h3>' +
-      '<ol class="ios-install-steps">' +
+    openInstallSheet('Add as app on your phone',
       '<li>Tap the <b>Share</b> button in Safari (the square with an arrow pointing up).</li>' +
       '<li>Scroll down and tap <b>Add to Home Screen</b>.</li>' +
-      '<li>Tap <b>Add</b> — cuteyea now opens like an app from your home screen.</li></ol>' +
-      '<div class="row" style="justify-content:center"><button type="button" data-ios-install-close>Got it</button></div></div>';
-    document.body.appendChild(backdrop);
-    backdrop.addEventListener('click', function (e) {
-      if (e.target === backdrop || e.target.closest('[data-ios-install-close]')) backdrop.remove();
-    });
+      '<li>Tap <b>Add</b> \u2014 cuteyea now opens like an app from your home screen.</li>');
+  }
+  function openAndroidInstallSheet() {
+    openInstallSheet('Add as app on your phone',
+      '<li>Tap the <b>\u22ee menu</b> at the top right of Chrome.</li>' +
+      '<li>Tap <b>Install app</b> \u2014 on older Chrome it may say <b>Add to Home screen</b>.</li>' +
+      '<li>Tap <b>Install</b> or <b>Add</b> \u2014 cuteyea now opens like an app from your home screen.</li>' +
+      '<li>No such option? Open cuteyea.com in <b>Chrome</b> itself (not inside another app) and try again.</li>');
   }
   window.addEventListener('beforeinstallprompt', function (e) {
     e.preventDefault();
@@ -2995,15 +3019,7 @@
     if (!trigger) return;
     e.preventDefault();
     if (isStandaloneApp()) return;
-    if (deferredInstallPrompt) {
-      deferredInstallPrompt.prompt();
-      deferredInstallPrompt.userChoice.then(function () { deferredInstallPrompt = null; }).catch(function () {});
-    } else if (isIosDevice()) {
-      openIosInstallSheet();
-    } else {
-      showInstallBanner();
-      if (!document.getElementById('install-banner')) openIosInstallSheet();
-    }
+    runInstallAction();
   });
   function showUpdateBanner(worker) {
     if (document.getElementById('update-banner')) return;
@@ -3042,8 +3058,10 @@
       });
     });
   }
-  // iOS has no beforeinstallprompt: offer instructions once per dismissal window.
-  setTimeout(showInstallBanner, 2500);
+  // Phones see the trigger whether or not beforeinstallprompt fires;
+  // re-check on route change so it appears after leaving a live chat.
+  setTimeout(showInstallBanner, 1500);
+  window.addEventListener('hashchange', function () { setTimeout(showInstallBanner, 800); });
 
   /* ---------- boot ---------- */
   renderNav();       // instant, from cached user if any
