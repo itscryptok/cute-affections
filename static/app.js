@@ -755,7 +755,7 @@
   /* ---------- CAF directory (route #/cafs kept; internal role 'CAF' = registered friend) ---------- */
   function viewCafs(seq, query) {
     app.innerHTML = '<div class="screen-head"><h1>CAF ♥</h1>' +
-      '<p>Cuteyea connects you with people around the world for spontaneous chats that are intended to lead to genuine companionship — sharing humor, laughs, thoughtful life events and experiences without the pressure of turning into a romantic date.</p><p>CAFs (registered Cute Affection Friends) are self-registered with the ♥ CAF badge — not screened or vetted. Chat is free. Admins monitor messages and enforce the platonic rules.</p></div>' +
+      '<p>Connect with anyone across the world. Build companionship without the pressure of dating.</p><p>CAFs (registered Cute Affection Friends) are self-registered with the ♥ CAF badge — not screened or vetted. Chat is free. Admins monitor messages and enforce the platonic rules.</p></div>' +
       '<div class="card" id="caf-details"><h3 style="margin-top:0">Being a CAF</h3>' +
       '<p><b>CAF — registered Cute Affection Friend ♥, supporting guests with companionship time:</b></p>' +
       '<ul>' +
@@ -2069,7 +2069,7 @@
         '<p class="error status-line" id="chat-gate-error"></p>' +
         '<p class="online-count" id="chat-online-count" aria-live="polite"></p>' +
         '<button id="chat-gate-start" class="start-btn">Start chatting</button></div>' +
-        '<p class="home-links" style="color:var(--muted)"><a href="#/about">How it works</a></p></div>';
+        '<p class="home-links" style="color:var(--muted)"><a href="#/about">About</a></p></div>';
       wireOnlineCount(document.getElementById('chat-online-count'));
       document.getElementById('chat-gate-start').addEventListener('click', function () {
         if (!document.getElementById('chat-adult').checked) {
@@ -2819,24 +2819,30 @@
   /* ---------- policy pages (copy from the src policy pages) ---------- */
   var PAGES = {
     about: '<div class="about-top"><button type="button" class="about-menu-link" data-action="scroll-menu">Menu ↓</button></div>' +
-      '<div class="screen-head about-head"><h1>How it works</h1><p>Cuteyea connects you with people around the world for spontaneous chats that are intended to lead to genuine companionship — sharing humor, laughs, thoughtful life events and experiences without the pressure of turning into a romantic date.</p></div>' +
+      '<div class="screen-head about-head"><h1>About cuteyea</h1><p>Cuteyea connects you with people around the world for spontaneous chats that are intended to lead to genuine companionship — sharing humor, laughs, thoughtful life events and experiences without the pressure of turning into a romantic date.</p></div>' +
       '<img class="cover-small" src="cover.jpg" alt="A quiet morning diary and coffee moment">' +
       '<div class="card"><p style="margin:0">Every life needs a few people who simply know what to say — the ones whose words settle your mind and remind you that you are seen. cuteyea exists to bring that kind of companionship to life partners who have grown emotionally distant, yet still long for warmth, laughter and a spark in their days. Here, that connection stays purely platonic — a friendship that refreshes your spirit without ever crossing the line, so you can feel alive again while remaining fully committed to the partner you chose. You have only one life to live, and you deserve to live it happily.</p></div>' +
-      '<div class="card"><h3 style="margin-top:0">Start as a Guest</h3>' +
-      '<p>Tap <b>Start chatting</b> — no account needed. You enter a spontaneous chat as a <b>Guest</b> (shown as Guest #xxxx). Registered clients are <b>Friends</b>; registered providers wear the ♥ <b>CAF</b> badge. A person can be both a CAF and a Friend on the same account.</p>' +
-      '<p><b>Pairing order:</b> an active subscription comes first — next time you log on, you are matched to that CAF before general matching when they are available. A tip earns a priority credit for that CAF on your next login, used only when that match actually happens, most recent tip first. If your priority CAF is offline or busy, you may wait or skip to general matching and keep the tip credit. General matching then pairs Guests with an available CAF first, then a logged-in Friend; Guest-to-Guest pairing and a waiting queue follow when everyone else is busy. Blocked pairs never match. Tap <b>New chat</b> anytime.</p>' +
-      '<p><b>Tip &amp; subscribe:</b> only a <b>registered CAF</b> shows the small tip and subscribe icons below their username in chat — never a Guest, ordinary Friend, or yourself. <b>First tap</b> shows an underlined tooltip link (“Tip my time” / “Subscribe”); tap that link, or tap the icon again, to open payment to that CAF. Subscribing unlocks their private diary DM plus priority matching; tipping earns priority matching next login. Every tip/subscription is tracked in a recipient ledger showing payer, recipient CAF account, amount and status. <b>CAF access is always free</b>; a preferred amount at signup is optional, and a CAF may suggest a subscription while chatting for the Friend to accept or decline. Cancel anytime — access continues to the end of the paid period and cancelling can be undone. Payments are currently mock: no real card is charged and no payout is made yet.</p></div>' +
+      '<div class="card"><h3 style="margin-top:0">Platonic, not therapy</h3>' +
+      '<p>cuteyea is <b>platonic companionship only</b> — no romance, flirting, dating, sexual content, meetings, or contact outside cuteyea. It is <b>not therapy</b>, counselling or medical care, and CAFs are not therapists or other professionals. For adults <b>18+</b> who intend to stay faithful to their partner. Connect without cheating.</p>' +
+      '<p>In crisis call/text <b>988</b> (US) or your local emergency number. cuteyea is companionship, not crisis care.</p></div>' +
+      '<div class="card"><h3 style="margin-top:0">How it works</h3>' +
+      '<p>Tap <b>Start chatting</b> — no account needed. Unregistered users enter as a <b>Guest</b> (shown as Guest #xxxx). Registered clients are <b>Friends</b>. <b>CAFs</b> are registered Cute Affection Friends who wear the ♥ CAF badge and support Guests and Friends with companionship time. One person can be both a CAF and a Friend on the same account. CAFs are self-registered — <b>not screened or vetted</b>.</p>' +
+      '<p><b>Spontaneous chat &amp; New chat:</b> you are paired with someone online, or wait in line until someone joins. Tap <b>New chat</b> anytime to move on — it looks for another online <b>CAF first, then a Friend, then a Guest, and the Host CAF again only if no one else is available</b>. Starting a New chat replaces any other active chat session for your identity. Blocked pairs never match.</p>' +
+      '<p><b>Priority:</b> an active subscription matches you to that CAF first next time you log on, when they are available. A tip earns a priority credit for that CAF on your next login, used only when that match actually happens.</p></div>' +
+      '<div class="card"><h3 style="margin-top:0">Diary, subscribe &amp; tip</h3>' +
+      '<p>Chat is free. A subscription unlocks a private diary DM with that CAF plus priority matching; a tip earns priority matching. <b>Amounts are never thrown in your face:</b> you only see a CAF\'s amount after you click <b>Subscribe</b> on their profile page, or tap the subscribe/tip icon below their username in chat (first tap shows the tooltip, tap again to open payment). Only a registered CAF shows those icons — never a Guest, ordinary Friend, Sample CAF, or yourself.</p>' +
+      '<p>CAF access is always free. A CAF may optionally set a preferred suggested amount, or suggest one while chatting for the Friend to accept or decline. Cancel anytime — access continues to the end of the paid period and cancelling can be undone. Every tip/subscription is tracked to the recipient CAF account. Payments are currently mock: no real card is charged and no payout is made yet.</p></div>' +
       '<div class="card" id="about-caf"><h3 style="margin-top:0">CAF</h3>' +
-      '<p>You can provide conversational companionship and get rewarded for your time. <a href="#/cafs">Read more here</a></p></div>' +
+      '<p>You can provide conversational companionship and get rewarded for your time. <a href="#/cafs">Read more here</a></p>' +
+      '<p><b>Sample CAFs</b> in the directory are clearly labelled placeholder profiles, not real people — they never come online, chat, or receive tips/subscriptions, and they hide away once enough real people have signed up.</p>' +
+      '<p><b>Host CAF:</b> @cuteyea_host is our clearly labelled AI-assisted host, checking in regularly to fill gaps while human CAFs join, so a waiting Guest or Friend is not left alone. It never claims to be human.</p></div>' +
+      '<div class="card"><h3 style="margin-top:0">Safety</h3>' +
+      '<p><b>Admins can read all messages</b> — random chats, diary DMs and posts — for safety. Messages are not end-to-end encrypted and are not private from the platform.</p>' +
+      '<p>Phone numbers (digits, spaced or spelled out), emails, handles, links and mentions of other platforms are <b>blocked and deleted immediately</b> — never delivered or stored as a message. Report or block anyone who breaks the rules; Guest sessions and accounts can be banned.</p>' +
+      '<p>Read the <a href="#/terms">Terms of Service</a>, <a href="#/rules">Rules</a>, <a href="#/privacy">Privacy</a> and <a href="#/refund">Refunds &amp; cancellation</a>.</p></div>' +
       '<div class="card"><p style="margin:0">You can <a href="#" data-install-app><b>add cuteyea as an app to your phone and other mobile devices</b></a> — tap <b>Add</b> on Android or <b>How</b> on iOS to put it on your home screen, no app store needed.</p></div>' +
-      '<div class="card"><h3 style="margin-top:0">The boundaries</h3>' +
-      '<p>Platonic companionship only — no romance, flirting, dating, sexual content, meetings, or therapy. For adults who intend to stay faithful to their partner. Connect without cheating.</p>' +
-      '<p><b>Admins can read all messages</b> for safety. Phone numbers (digits or spelled out), emails, handles, links and mentions of other platforms are blocked and deleted immediately — never delivered or stored as a message. Report or block anyone who breaks the rules; Guest sessions and accounts can be banned.</p>' +
-      '<p>In crisis call/text <b>988</b> (US) or emergency services. cuteyea is companionship, not crisis care.</p>' +
-      '<p>Read the <a href="#/terms">Terms of Service</a>, <a href="#/rules">Rules</a>, <a href="#/privacy">Privacy</a> and <a href="#/refund">Refunds &amp; cancellation</a>.</p>' +
-      '<p>You have only one life to live, and you deserve to live it happily.</p></div>' +
       '<div class="card" id="about-menu"><h3 style="margin-top:0">Menu</h3><nav class="menu-list">' +
-      '<a href="#/cafs">♥ CAF</a><a href="#/feed">Feed</a><a href="#/conversations">Conversations</a><a href="#/messages">Messages</a>' +
+      '<a href="#/about">About</a><a href="#/cafs">♥ CAF</a><a href="#/feed">Feed</a><a href="#/conversations">Conversations</a><a href="#/messages">Messages</a>' +
       '<a href="#/subscriptions">My subscriptions</a><a href="#/notifications">Notifications</a>' +
       '<a href="#" data-install-app>Add as an app to your phone</a>' +
       '<a href="#/checkins">Surprise check-ins &amp; jokes</a><a href="#/rules">Rules</a><a href="#/terms">Terms of Service</a>' +
@@ -3027,7 +3033,7 @@
     '/checkins': 'Surprise check-ins & jokes | cuteyea',
     '/admin': 'Admin | cuteyea',
     '/addy': 'addy — cuteyea admin',
-    '/about': 'How it works | cuteyea',
+    '/about': 'About | cuteyea',
     '/rules': 'Rules | cuteyea',
     '/terms': 'Terms of Service | cuteyea',
     '/privacy': 'Privacy | cuteyea',
@@ -3097,6 +3103,7 @@
       reloadView = route;
     }
   }
+  if ((location.pathname === '/about' || location.pathname === '/about/') && !location.hash) history.replaceState(null, '', '/#/about');
   window.addEventListener('hashchange', route);
 
   /* ---------- burger toggle: show/hide How it works ---------- */
@@ -3111,7 +3118,7 @@
     if (!btn) return;
     var open = currentPath() === '/about';
     btn.setAttribute('aria-expanded', open ? 'true' : 'false');
-    btn.setAttribute('aria-label', open ? 'Hide how it works' : 'Show how it works');
+    btn.setAttribute('aria-label', open ? 'Hide about' : 'Show about');
     var icon = document.getElementById('burger-icon');
     if (icon) icon.textContent = open ? '✕' : '☰';
   }
