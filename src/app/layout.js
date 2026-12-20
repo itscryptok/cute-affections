@@ -9,22 +9,22 @@ import { AvailabilityToggle } from '@/components/random-ui';
 // domain is connected — human loop). Hash routes in the static app are
 // unindexable, so the landing page is the one indexable URL.
 const site = (process.env.NEXT_PUBLIC_SITE_URL || 'https://cute-affections.onrender.com').replace(/\/+$/, '');
-const DESCRIPTION = 'Cuteyea (Cute Affections) connects you with random friends for genuine companionship — free from the pressure to cheat on your partner, and free from the stress and consequences that follow.';
+const DESCRIPTION = 'Cuteyea (Cute Affections) connects you with people around the world for spontaneous chats intended to lead to genuine but platonic companionship — free from the pressure of cheating on your partner.';
 export const metadata = {
   metadataBase: new URL(site),
-  title: { default:'cuteyea — Platonic companionship across the globe', template:'%s | cuteyea' },
-  description:'Platonic companionship across the globe: ' + DESCRIPTION,
+  title: { default:'cuteyea — Spontaneous chats — Platonic companionship', template:'%s | cuteyea' },
+  description:'Spontaneous chats — Platonic companionship: ' + DESCRIPTION,
   alternates:{ canonical:'/' },
   icons:{ icon:'/icon-192.png', apple:'/icon-192.png' },
-  openGraph:{ title:'cuteyea — Platonic companionship across the globe', description:DESCRIPTION, url:'/', siteName:'cuteyea', locale:'en_US', images:[{url:'/logo-full.jpg', width:800, height:800, alt:'cuteyea logo'}], type:'website' },
-  twitter:{ card:'summary_large_image', title:'cuteyea — Platonic companionship across the globe', description:DESCRIPTION, images:['/logo-full.jpg'] },
+  openGraph:{ title:'cuteyea — Spontaneous chats — Platonic companionship', description:DESCRIPTION, url:'/', siteName:'cuteyea', locale:'en_US', images:[{url:'/logo-full.jpg', width:800, height:800, alt:'cuteyea logo'}], type:'website' },
+  twitter:{ card:'summary_large_image', title:'cuteyea — Spontaneous chats — Platonic companionship', description:DESCRIPTION, images:['/logo-full.jpg'] },
 };
 export default async function RootLayout({children}){
   const u = await currentUser().catch(()=>null);
   const jsonLd = {'@context':'https://schema.org','@graph':[
     {'@type':'Organization','@id':site+'/#organization',name:'cuteyea',alternateName:'Cute Affections',url:site+'/',logo:site+'/icon-512.png',description:DESCRIPTION},
     {'@type':'WebSite','@id':site+'/#website',name:'cuteyea',alternateName:'Cute Affections',url:site+'/',description:DESCRIPTION,publisher:{'@id':site+'/#organization'}},
-    {'@type':'WebPage','@id':site+'/#webpage',url:site+'/',name:'cuteyea — Platonic companionship across the globe',headline:'Platonic companionship across the globe',description:DESCRIPTION,isPartOf:{'@id':site+'/#website'},about:{'@id':site+'/#organization'},primaryImageOfPage:site+'/logo-full.jpg'},
+    {'@type':'WebPage','@id':site+'/#webpage',url:site+'/',name:'cuteyea — Spontaneous chats — Platonic companionship',headline:'Spontaneous chats — Platonic companionship',description:DESCRIPTION,isPartOf:{'@id':site+'/#website'},about:{'@id':site+'/#organization'},primaryImageOfPage:site+'/logo-full.jpg'},
   ]};
   return <html lang="en"><body>
     <script type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify(jsonLd)}}/>
@@ -38,7 +38,7 @@ export default async function RootLayout({children}){
     </nav></header>
     <main>{children}</main>
     <footer>Connect without cheating. You have only one life to live, and you deserve to live it happily.<br/>
-      <a href="/rules">Rules</a> · <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a> · <a href="/refund">Refunds</a><br/>
+      <a href="/rules">Rules</a> · <a href="/terms">Terms of Service</a> · <a href="/privacy">Privacy</a> · <a href="/refund">Refunds</a><br/>
       Platonic friendship only — not dating, romance, or therapy. In crisis call/text 988 (US) or emergency services.</footer>
   </body></html>;
 }
