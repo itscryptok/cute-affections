@@ -9,7 +9,8 @@
   var app = document.getElementById('app');
   var topActions = document.getElementById('top-actions');
   var data = null;
-  var tab = ['flagged','users','guests','settings'].indexOf(location.hash.replace('#','')) >= 0
+  var activityMinutes = 20;
+  var tab = ['flagged','activity','users','guests','settings'].indexOf(location.hash.replace('#','')) >= 0
     ? location.hash.replace('#','') : 'flagged';
   var flagFilter = { status: 'OPEN', q: '' };
   var userFilter = { q: '', kind: 'all', role: 'all' };
@@ -181,7 +182,7 @@
   function loadDashboard() {
     renderTop();
     app.innerHTML = '<div class="card"><p>Connecting…</p></div>';
-    api('/api/addy/data').then(function (d) {
+    api('/api/addy/data?activityMinutes=' + activityMinutes).then(function (d) {
       data = d; renderDashboard();
     }).catch(function (e) {
       if (e.status === 401) { setToken(null); boot(); return; }
@@ -222,9 +223,9 @@
         (o.placeholders.hidden ? 'hidden since ' + fmt(o.placeholders.hiddenAt)
           : 'visible until ' + o.placeholders.threshold + ' real signups, now ' + o.placeholders.realSignups) + ')' : '') + '</p>' +
       '<div class="tabs" role="tablist">' +
-      ['flagged', 'users', 'guests', 'settings'].map(function (t) {
+      ['flagged', 'activity', 'users', 'guests', 'settings'].map(function (t) {
         return '<button type="button" data-tab="' + t + '" class="' + (tab === t ? 'on' : '') + '">' +
-          ({ flagged: 'Flagged conversations', users: 'Registered users', guests: 'Guests', settings: 'Settings' })[t] +
+          ({ flagged: 'Flagged conversations', activity: 'Activity log', users: 'Registered users', guests: 'Guests', settings: 'Settings' })[t] +
           '</button>';
       }).join('') +
       '<button type="button" class="ghost" id="refresh-btn">Refresh</button></div>' +
@@ -235,6 +236,7 @@
     });
     document.getElementById('refresh-btn').addEventListener('click', loadDashboard);
     if (tab === 'flagged') renderFlagged();
+    else if (tab === 'activity') renderActivity();
     else if (tab === 'users') renderUsers();
     else if (tab === 'guests') renderGuests();
     else renderSettings();
@@ -367,6 +369,34 @@
       document.getElementById('conv-close').addEventListener('click', function () { box.innerHTML = ''; });
     }).catch(function (e) {
       box.innerHTML = '<div class="card"><p class="error">' + esc(e.message) + '</p></div>';
+    });
+  }
+
+  /* ---- activity log ---- */
+  function renderActivity() {
+    var body = document.getElementById('tab-body');
+    var a = data.activity || { people: [], events: [] };
+    var stateLabel = { browsing: 'Browsing', waiting: 'Waiting to chat', 'in-chat': 'In chat', left: 'Left' };
+    body.innerHTML = '<div class="card"><h3>Who was online</h3>' +
+      '<p class="muted">Presence only — no message content. First/last seen are within the selected window.</p>' +
+      '<div class="searchbar"><select id="activity-window">' +
+      [[20,'Last 20 minutes'],[60,'Last hour'],[1440,'Last 24 hours'],[10080,'Last 7 days']].map(function (o) {
+        return '<option value="' + o[0] + '"' + (activityMinutes === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
+      }).join('') + '</select></div>' +
+      (a.people.length ? '<table><tr><th>Who</th><th>Role</th><th>State</th><th>First seen</th><th>Last seen</th></tr>' +
+        a.people.map(function (p) {
+          return '<tr><td>' + esc(p.handle ? '@' + p.handle : p.label) + '</td><td>' + esc(p.roleLabel) +
+            '</td><td>' + esc(stateLabel[p.state] || p.state) + '</td><td>' + esc(fmt(p.firstSeenAt)) +
+            '</td><td>' + esc(fmt(p.lastSeenAt)) + '</td></tr>';
+        }).join('') + '</table>'
+        : '<p class="muted">No activity recorded in this window yet.</p>') +
+      (a.events.length ? '<h3>Events</h3><table><tr><th>When</th><th>Who</th><th>Role</th><th>Event</th></tr>' +
+        a.events.map(function (e) {
+          return '<tr><td>' + esc(fmt(e.createdAt)) + '</td><td>' + esc(e.handle ? '@' + e.handle : e.label) +
+            '</td><td>' + esc(e.roleLabel) + '</td><td>' + esc(e.event) + '</td></tr>';
+        }).join('') + '</table>' : '') + '</div>';
+    document.getElementById('activity-window').addEventListener('change', function (e) {
+      activityMinutes = Number(e.target.value) || 20; loadDashboard();
     });
   }
 
