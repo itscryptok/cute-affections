@@ -528,3 +528,21 @@ model AdminGate {
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 }
+
+// /addy presence activity log (Dec 20 2026): transition-only events
+// (joined/browsing/waiting/in-chat/left), admin-only, no message content.
+// Created lazily by src/lib/activity.js (idempotent DDL).
+model PresenceActivity {
+  id            String   @id @default(cuid())
+  participantId String
+  userId        String?
+  anonId        String?
+  label         String
+  handle        String?
+  roleLabel     String   // Guest | Friend | CAF | Host | Admin
+  event         String   // joined | browsing | waiting | in-chat | left
+  state         String   // browsing | waiting | in-chat | left
+  createdAt     DateTime @default(now())
+  @@index([createdAt])
+  @@index([participantId, createdAt])
+}
