@@ -577,3 +577,7 @@ button.danger:hover{background:#fee2e2}
   opacity:1;visibility:visible;pointer-events:auto;transform:translateX(-50%) translateY(0)}
 .money-icon-wrap.armed .money-icon{outline:2px solid var(--navy);outline-offset:2px}
 .chat-partner-name .money-icons{display:flex}
+
+/* Homepage description: slightly wider on phones so it fits 5 lines
+   instead of flowing to a 6th "date." line (owner Dec 20). */
+@media(max-width:600px){.home-desc{width:min(364px,calc(100vw - 16px));max-width:none}}
