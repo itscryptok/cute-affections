@@ -2,7 +2,6 @@ import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { db } from '@/lib/db';
 import { setSession, makeToken, selfUser } from '@/lib/auth';
-import { createSubaccount } from '@/lib/whop';
 import { issueAuthToken, PURPOSE } from '@/lib/auth-tokens';
 import { clientIp, dbHit, rateLimited, LIMITS } from '@/lib/rate-limit';
 import { logError } from '@/lib/monitoring';
@@ -38,8 +37,8 @@ export async function POST(req){
     // skipping leaves it for the onboarding checklist to confirm (incl. none).
     priceChoiceMadeAt:(r==='CAF' && [1000,2000,3000,4000].includes(Number(priceCents))) ? new Date() : null,
     bio:r==='CAF'?'Registered Cute Affection Friend. Connect without cheating.':'Here for platonic connection and encouragement.'}});
-  if(r==='CAF'){ const s = await createSubaccount(user);
-    user = await db.user.update({where:{id:user.id},data:{whopSubaccountId:s.subaccountId,kycStatus:s.kycStatus}}); }
+  // Lazy Whop (Dec 21): no subaccount/payout form at signup. Onboarding
+  // starts only on first tip/subscription received or Withdraw tap.
   // Email verification (Batch 2): soft gate — the account works immediately;
   // a banner asks them to verify. Mail failure never blocks signup.
   let emailVerificationSent = false;
