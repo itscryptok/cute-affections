@@ -7,6 +7,7 @@ import { notify } from '@/lib/notify';
 import { isCaf, recordLedger } from '@/lib/payments';
 import { clientIp, checkLimits, LIMITS } from '@/lib/rate-limit';
 import { recordActivity } from '@/lib/activity';
+import { triggerLazyOnboarding } from '@/lib/earnings';
 
 function shape(st, user, anonToken = null) {
   return {
@@ -187,10 +188,11 @@ export async function POST(req) {
           ? await db.subscription.update({ where: { id: ex.id }, data })
           : await db.subscription.create({ data: { clientId: user.id, cafId: cafUser.id, ...data } });
         if (!wasActive) {
+          await triggerLazyOnboarding(cafUser, 'first-subscription');
           await recordLedger({ type: 'SUBSCRIPTION', sourceId: subRow.id, subscriptionId: subRow.id,
             payerUserId: user.id, payerHandle: user.handle, payerLabel: user.displayName,
             recipientUserId: cafUser.id, recipientHandle: cafUser.handle,
-            recipientSubaccountId: cafUser.whopSubaccountId || `mock_sub_${cafUser.handle}`,
+            recipientSubaccountId: (cafUser.whopSubaccountId && !cafUser.whopSubaccountId.startsWith('mock_sub_')) ? cafUser.whopSubaccountId : null,
             amountCents: s.priceCents, platformCutCents: s.platformCutCents,
             netCents: s.priceCents - s.platformCutCents, status: 'ACTIVE',
             whopRef: s.subscriptionId, chatId: participant.currentChatId,
