@@ -2041,7 +2041,7 @@
     if (!me && !attested) {
       root.innerHTML = '<div class="gate-screen home-screen">' +
         '<img class="home-logo" src="logo-wide.png" alt="cuteyea logo"><p class="home-brand">cuteyea</p>' +
-        '<h1 class="home-headline"><span class="headline-line headline-line--one">Spontaneous chats</span><span class="headline-line headline-line--two">Friendly companions</span></h1>' +
+        '<h1 class="home-headline"><span class="headline-line headline-line--one">Spontaneous chats</span><span class="headline-line headline-line--two">Platonic companions</span></h1>' +
         '<div class="home-intro-wrap"><p class="home-intro is-collapsed" id="chat-home-intro"><span class="home-desc-text">Connect with anyone across the world. Build companionship and know what is going on in real life elsewhere, without the pressure of dating.</span> <span class="home-motto-text">You have one life to live \u2014 live it to the fullest through healthy, no-strings-attached conversation with people across the globe.</span></p>' +
         '<button type="button" class="home-more-less" data-home-more aria-expanded="false" aria-controls="chat-home-intro">more</button></div>' +
         '<div class="start-card"><label class="consent"><input type="checkbox" id="chat-adult"><span>I am 18+. I am entering as a Guest. Platonic only; admins can read messages for safety. I accept the <a href="#/terms">Terms of Service</a>.</span></label>' +
@@ -3009,7 +3009,7 @@
 
   /* ---------- router ---------- */
   var TITLES = {
-    '/': 'Spontaneous chats — Friendly companions | cuteyea',
+    '/': 'Spontaneous chats — Platonic companions | cuteyea',
     '/chat': 'Random chat | cuteyea',
     '/cafs': 'CAF | cuteyea',
     '/feed': 'Feed | cuteyea',
