@@ -91,9 +91,23 @@ export function notePartnerLeft(participantId, chatId, reason) {
   partnerLeftNotices.set(participantId, { at: Date.now(), chatId, reason });
 }
 export function consumePartnerLeft(participantId) {
+  return !!consumePartnerLeftNotice(participantId);
+}
+export function consumePartnerLeftNotice(participantId) {
   const n = partnerLeftNotices.get(participantId);
-  if (!n) return false;
+  if (!n) return null;
   partnerLeftNotices.delete(participantId);
-  return Date.now() - n.at < 10 * 60 * 1000;
+  return Date.now() - n.at < 10 * 60 * 1000 ? n : null;
+}
+// Idle random chat (owner Dec 21): no message from either side for
+// 2 minutes ends the session. Clock starts at match, resets on any message.
+export const CHAT_IDLE_MS = 2 * 60 * 1000;
+export function chatIdleDeadline(chatCreatedAt, lastMessageAt) {
+  const start = Math.max(new Date(chatCreatedAt).getTime(),
+    lastMessageAt ? new Date(lastMessageAt).getTime() : 0);
+  return start + CHAT_IDLE_MS;
+}
+export function isChatIdle(chatCreatedAt, lastMessageAt, now = Date.now()) {
+  return now >= chatIdleDeadline(chatCreatedAt, lastMessageAt);
 }
 
