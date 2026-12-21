@@ -12,19 +12,19 @@ const site = (process.env.NEXT_PUBLIC_SITE_URL || 'https://cute-affections.onren
 const DESCRIPTION = 'Cuteyea connects you with people around the world for spontaneous chats that are intended to lead to genuine companionship — sharing humor, laughs, thoughtful life events and experiences without the pressure of turning into a romantic date.';
 export const metadata = {
   metadataBase: new URL(site),
-  title: { default:'cuteyea — Spontaneous chats — Friendly companions', template:'%s | cuteyea' },
-  description:'Spontaneous chats — Friendly companions: ' + DESCRIPTION,
+  title: { default:'cuteyea — Spontaneous chats — Platonic companions', template:'%s | cuteyea' },
+  description:'Spontaneous chats — Platonic companions: ' + DESCRIPTION,
   alternates:{ canonical:'/' },
   icons:{ icon:'/icon-192.png', apple:'/icon-192.png' },
-  openGraph:{ title:'cuteyea — Spontaneous chats — Friendly companions', description:DESCRIPTION, url:'/', siteName:'cuteyea', locale:'en_US', images:[{url:'/logo-full.jpg', width:800, height:800, alt:'cuteyea logo'}], type:'website' },
-  twitter:{ card:'summary_large_image', title:'cuteyea — Spontaneous chats — Friendly companions', description:DESCRIPTION, images:['/logo-full.jpg'] },
+  openGraph:{ title:'cuteyea — Spontaneous chats — Platonic companions', description:DESCRIPTION, url:'/', siteName:'cuteyea', locale:'en_US', images:[{url:'/logo-full.jpg', width:800, height:800, alt:'cuteyea logo'}], type:'website' },
+  twitter:{ card:'summary_large_image', title:'cuteyea — Spontaneous chats — Platonic companions', description:DESCRIPTION, images:['/logo-full.jpg'] },
 };
 export default async function RootLayout({children}){
   const u = await currentUser().catch(()=>null);
   const jsonLd = {'@context':'https://schema.org','@graph':[
     {'@type':'Organization','@id':site+'/#organization',name:'cuteyea',alternateName:'Cute Affections',url:site+'/',logo:site+'/icon-512.png',description:DESCRIPTION},
     {'@type':'WebSite','@id':site+'/#website',name:'cuteyea',alternateName:'Cute Affections',url:site+'/',description:DESCRIPTION,publisher:{'@id':site+'/#organization'}},
-    {'@type':'WebPage','@id':site+'/#webpage',url:site+'/',name:'cuteyea — Spontaneous chats — Friendly companions',headline:'Spontaneous chats — Friendly companions',description:DESCRIPTION,isPartOf:{'@id':site+'/#website'},about:{'@id':site+'/#organization'},primaryImageOfPage:site+'/logo-full.jpg'},
+    {'@type':'WebPage','@id':site+'/#webpage',url:site+'/',name:'cuteyea — Spontaneous chats — Platonic companions',headline:'Spontaneous chats — Platonic companions',description:DESCRIPTION,isPartOf:{'@id':site+'/#website'},about:{'@id':site+'/#organization'},primaryImageOfPage:site+'/logo-full.jpg'},
   ]};
   return <html lang="en"><body>
     <script type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify(jsonLd)}}/>
