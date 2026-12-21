@@ -3,7 +3,6 @@ import { db } from '@/lib/db';
 import { currentUser, publicUser, selfUser } from '@/lib/auth';
 import { checkContact, DELETED_NOTICE } from '@/lib/filter';
 import { processAvatarDataUrl } from '@/lib/avatar';
-import { createSubaccount } from '@/lib/whop';
 import { placeholderState, visibleInDirectory } from '@/lib/placeholder';
 export const dynamic = 'force-dynamic';
 // Mirrors src/app/u/[handle]/page.js.
@@ -109,8 +108,7 @@ export async function PATCH(req) {
   if (becomingCaf) {
     if (me.role === 'ADMIN') return NextResponse.json({ error: 'Admin accounts cannot become CAF.' }, { status: 403 });
     data.role = 'CAF';
-    const sub = await createSubaccount(me).catch(() => null);
-    if (sub && !me.whopSubaccountId) { data.whopSubaccountId = sub.subaccountId; data.kycStatus = sub.kycStatus; }
+    // Lazy Whop: becoming a CAF creates no subaccount/payout form.
   }
   if ((has('capacity') || has('priceCents')) && me.role !== 'CAF' && !becomingCaf) {
     return NextResponse.json({ error: 'Only CAFs set capacity and a subscription price.' }, { status: 403 });
