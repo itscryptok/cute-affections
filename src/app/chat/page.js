@@ -1,4 +1,4 @@
 import { RandomChat } from '@/components/random-ui';
-export const metadata={title:'Random chat',description:'Cuteyea connects you with people around the world for spontaneous chats that are intended to lead to genuine companionship — sharing humor, laughs, thoughtful life events and experiences without the pressure of turning into a romantic date. Enter as a Guest — no signup needed.'};
+export const metadata={title:'Random chat',description:'Cuteyea connects you with people elsewhere around the world for spontaneous chats intended for platonic companionship — sharing humor, laughs, thoughtful life events and everyday experiences, without the expectation of a date or romantic involvement. It is not dating, therapy, or counselling. Enter as a Guest — no signup needed.'};
 export default function Page(){ return <><h1 style={{fontSize:32}}>A kind conversation, right now</h1>
 <p className="muted">Spontaneous chats. Platonic companions. Enter as a Guest — connect without cheating.</p><RandomChat/></>; }
