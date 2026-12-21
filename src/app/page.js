@@ -3,7 +3,7 @@ import { Badge, Avatar } from '@/components/ui';
 import { StartChat } from '@/components/random-ui';
 import { placeholderState, visibleInDirectory } from '@/lib/placeholder';
 export const dynamic='force-dynamic';
-export const metadata={title:'cuteyea — Spontaneous chats — Friendly companions',
+export const metadata={title:'cuteyea — Spontaneous chats — Platonic companions',
  description:'Cuteyea connects you with people around the world for spontaneous chats that are intended to lead to genuine companionship — sharing humor, laughs, thoughtful life events and experiences without the pressure of turning into a romantic date.'};
 export default async function Home(){
   const phState = await placeholderState(db).catch(()=>null);
@@ -12,7 +12,7 @@ export default async function Home(){
   return <>
     <section className="hero"><div>
       <p className="muted">Connect without cheating · for married &amp; committed people who intend to stay faithful</p>
-      <h1 class="home-headline"><span class="headline-line headline-line--one">Spontaneous chats</span><span class="headline-line headline-line--two">Friendly companions</span></h1>
+      <h1 class="home-headline"><span class="headline-line headline-line--one">Spontaneous chats</span><span class="headline-line headline-line--two">Platonic companions</span></h1>
       <p>Start as a Guest, not with a signup. We pair you for a spontaneous chat for kind, platonic companionship — affectionate words that soothe and comfort, surprise check-ins and jokes, and someone who asks how you are, really.</p>
       <StartChat/>
       <p className="muted">Prefer a known Friend? <a href="/cafs">Browse CAFs</a> · <a href="/feed">See public posts</a> · <a href="/signup">Create an account</a> to get a username, profile and subscribers of your own.</p>
