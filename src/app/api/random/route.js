@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { ensureParticipant, participantState, endChat, tryMatchAll, claimChatSession, chatSessionOwner, releaseChatSession, consumePartnerLeft } from '@/lib/random';
+import { ensureParticipant, participantState, endChat, tryMatchAll, claimChatSession, chatSessionOwner, releaseChatSession, consumePartnerLeftNotice, expireIdleChats } from '@/lib/random';
 import { checkContact, flagCheck, crisisCheck, CRISIS_REASON, DELETED_NOTICE } from '@/lib/filter';
 import { createSubscription } from '@/lib/whop';
 import { notify } from '@/lib/notify';
@@ -28,6 +28,10 @@ function shape(st, user, anonToken = null) {
       reconnecting: !!st.partnerReconnecting,
     } : null,
     partnerLeft: !!st.partnerLeft,
+    partnerLeftReason: st.partnerLeftReason || null,
+    endReason: st.partnerLeftReason || null,
+    idleEndsAt: st.idleEndsAt || null,
+    idleTimeoutMs: st.idleTimeoutMs || null,
     graceMs: st.graceMs || null,
     priority: st.priority || null,
     chatId: st.chat?.id || null,
@@ -46,13 +50,18 @@ function replacedResponse(anonToken) {
     partner: null, chatId: null, messages: [], anonToken: anonToken || null }, { status: 409 });
 }
 
+function attachNotice(st, participantId) {
+  const n = consumePartnerLeftNotice(participantId);
+  st.partnerLeft = !!n;
+  st.partnerLeftReason = n?.reason || null;
+  return st;
+}
 export async function GET(req) {
   const { participant, user, anon, anonToken } = await ensureParticipant();
   if (anon?.status === 'BANNED') return NextResponse.json({ error: 'This session is banned.', anonToken }, { status: 403 });
   // Replaced session: never show/act on the new session's chat.
   if (!chatSessionOwner(participant.id, chatClientId(req))) return replacedResponse(anonToken);
-  const st = await participantState(participant);
-  st.partnerLeft = consumePartnerLeft(participant.id);
+  const st = attachNotice(await participantState(participant), participant.id);
   return NextResponse.json(shape(st, user, anonToken));
 }
 
@@ -68,6 +77,18 @@ export async function POST(req) {
   // so the old session cannot message/leave/block the new one.
   if (action !== 'start' && action !== 'next' && !chatSessionOwner(participant.id, clientId)) {
     return replacedResponse(anonToken);
+  }
+  // Idle timeout first: a message after 2 silent minutes must not revive
+  // an ended chat. Refresh participant if their chat just expired.
+  const hadChatId = participant.currentChatId;
+  await expireIdleChats();
+  if (hadChatId) {
+    const freshP = await db.participant.findUnique({ where: { id: participant.id } }).catch(() => null);
+    if (freshP && !freshP.currentChatId && ['message','suggest','accept-offer','decline-offer'].includes(action)) {
+      const st = attachNotice(await participantState(freshP), participant.id);
+      return NextResponse.json({ ...shape(st, user, anonToken), error: 'This chat ended after 2 minutes with no messages.' }, { status: 409 });
+    }
+    if (freshP) Object.assign(participant, freshP);
   }
   let crisis = false; // sender-only crisis card signal (Batch 1); never in GET/poll shape
 
@@ -230,7 +251,6 @@ export async function POST(req) {
   }
   await tryMatchAll();
   if (!chatSessionOwner(participant.id, clientId)) return replacedResponse(anonToken);
-  const st = await participantState(participant);
-  st.partnerLeft = consumePartnerLeft(participant.id);
+  const st = attachNotice(await participantState(participant), participant.id);
   return NextResponse.json({ ...shape(st, user, anonToken), crisis });
 }
