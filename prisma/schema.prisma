@@ -546,3 +546,20 @@ model PresenceActivity {
   @@index([createdAt])
   @@index([participantId, createdAt])
 }
+
+// CAF withdrawal requests (Dec 21 2026, lazy Whop): created lazily by
+// src/lib/earnings.js (idempotent DDL). Mock rows stay
+// PENDING_PAYOUT_SETUP until owner Whop verification + live adapter.
+model PayoutRequest {
+  id          String   @id @default(cuid())
+  userId      String
+  handle      String
+  amountCents Int
+  currency    String   @default("USD")
+  status      String   @default("PENDING_PAYOUT_SETUP")
+  mock        Boolean  @default(true)
+  whopRef     String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  @@index([userId, createdAt])
+}
