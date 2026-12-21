@@ -4,7 +4,7 @@ import { StartChat } from '@/components/random-ui';
 import { placeholderState, visibleInDirectory } from '@/lib/placeholder';
 export const dynamic='force-dynamic';
 export const metadata={title:'cuteyea — Spontaneous chats — Platonic companions',
- description:'Cuteyea connects you with people around the world for spontaneous chats that are intended to lead to genuine companionship — sharing humor, laughs, thoughtful life events and experiences without the pressure of turning into a romantic date.'};
+ description:'Cuteyea connects you with people elsewhere around the world for spontaneous chats intended for platonic companionship — sharing humor, laughs, thoughtful life events and everyday experiences, without the expectation of a date or romantic involvement. It is not dating, therapy, or counselling.'};
 export default async function Home(){
   const phState = await placeholderState(db).catch(()=>null);
   const allCafs = await db.user.findMany({where:{role:'CAF',status:'ACTIVE'},orderBy:{createdAt:'asc'}}).catch(()=>[]);
