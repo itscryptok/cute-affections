@@ -2120,6 +2120,18 @@
           '<p class="muted">Your tip priority is kept if you skip; it is used only when you are actually matched to that CAF.</p>' : '') +
         '<button class="ghost" data-chat-action="leave" style="min-width:180px">Stop waiting</button></div>';
     }
+    function renderIdleEnded(reason) {
+      renderedKey = 'idle-ended:' + (reason || ''); lastMsgSig = '';
+      root.innerHTML = '<div class="waiting-screen">' +
+        '<h2>Chat ended</h2>' +
+        '<p>' + (reason === 'idle-timeout'
+          ? 'This chat ended after 2 minutes with no messages from either side.'
+          : 'Your partner left.') + '</p>' +
+        '<div class="waiting-heart" aria-hidden="true">💜</div>' +
+        '<p class="error status-line" id="chat-error"></p><p class="ok" id="chat-notice"></p>' +
+        '<button data-chat-action="requeue" style="min-width:220px">Find someone new</button>' +
+        '<button class="ghost" data-chat-action="leave" style="min-width:180px">Leave</button></div>';
+    }
     function partnerActions(p, myRole) {
       // Suggest is the CAF's own action; tip/subscribe icons for the
       // partner live below their username (cafMoneyIcons).
@@ -2138,7 +2150,8 @@
         '<div class="chat-icon-row">' + cafMoneyIcons(p, p.subscribed) + chatActionIcons(p) +
         '<span class="chat-partner-actions" id="chat-partner-actions">' + partnerActions(p, st && st.me && st.me.role) + '</span></div></div></div>' +
         '<span class="ok chat-notice" id="chat-notice" role="status"></span>' +
-        '<p class="muted chat-reconnecting" id="chat-reconnecting" role="status" hidden></p></div>' +
+        '<p class="muted chat-reconnecting" id="chat-reconnecting" role="status" hidden></p>' +
+        '<p class="muted chat-idle-warning" id="chat-idle-warning" role="status" hidden></p></div>' +
         '<div class="chat-messages" id="chat-box"></div>' +
         '<form class="composer" id="chat-form">' +
         '<p class="error status-line" id="chat-error"></p>' +
@@ -2175,6 +2188,7 @@
           applyState(d);
         }).catch(function (err) {
           if (err.data && err.data.crisis) showCrisisCard();
+          if (err.data && err.data.status === 'idle') { applyState(err.data); return; }
           setError(err.message); if (err.status !== 422) ta.value = text;
         });
       });
@@ -2183,12 +2197,21 @@
       if (seq !== routeSeq || stopped || !d || !d.status) return;
       st = d; failures = 0;
       if (d.chatId) store.set('ca_chat_id', d.chatId); else if (d.status === 'idle') store.set('ca_chat_id', null);
-      if (d.status === 'waiting' || d.status === 'idle') {
+      if (d.status === 'idle') {
+        var ikey = 'idle-ended:' + (d.endReason || d.partnerLeftReason || '');
+        if (renderedKey !== ikey) renderIdleEnded(d.endReason || d.partnerLeftReason);
+      } else if (d.status === 'waiting') {
         var wkey = 'waiting:' + (d.priority ? d.priority.type : '');
         if (renderedKey !== wkey) renderWaiting(d.priority);
       } else if (d.status === 'chatting' && d.partner) {
         var key = 'chat:' + (d.chatId || '') + ':' + (d.partner.handle || d.partner.displayName);
         if (key !== renderedKey) renderChat(d.partner);
+        var idleEl = document.getElementById('chat-idle-warning');
+        if (idleEl) {
+          var idleLeft = d.idleEndsAt ? Math.ceil((new Date(d.idleEndsAt).getTime() - Date.now()) / 1000) : 999;
+          idleEl.hidden = !(idleLeft <= 30 && idleLeft > 0);
+          idleEl.textContent = idleEl.hidden ? '' : 'Chat ends in ' + idleLeft + 's if no message is sent.';
+        }
         var rec = document.getElementById('chat-reconnecting');
         if (rec) { rec.hidden = !d.partner.reconnecting; rec.textContent = d.partner.reconnecting ? 'Partner reconnecting… they may have switched apps — this chat stays open for a few minutes.' : ''; }
         var actions = document.getElementById('chat-partner-actions');
@@ -2224,7 +2247,7 @@
       }
       var meEl = document.getElementById('chat-me-name');
       if (meEl && d.me) meEl.textContent = d.me.displayName + (d.me.handle ? ' (@' + d.me.handle + ')' : '');
-      if (d.partnerLeft) setNotice(d.status === 'chatting' ? 'Your previous partner left.' : 'Your partner left. Finding someone new…');
+      if (d.partnerLeft && d.status !== 'idle') setNotice(d.status === 'chatting' ? 'Your previous partner left.' : 'Your partner left. Finding someone new…');
     }
     function act(action, extra) {
       setError('');
@@ -2292,6 +2315,8 @@
         stopped = true; store.set('ca_chat_id', null);
         post('/api/random', { action: 'leave' }, { timeout: 8000, noWake: true }).catch(function () {})
           .then(function () { location.hash = '#/'; });
+      } else if (action === 'requeue') {
+        setNotice(''); act('start');
       } else if (action === 'next') {
         setNotice(''); act('next');
       } else if (action === 'skip-priority') {
@@ -2855,7 +2880,7 @@
     'how-it-works': '<div class="screen-head about-head"><h1>How it works</h1><p>Build talk-buddy companionship, share warm encouraging thoughts, and hear what everyday life is like elsewhere around the world — in conversations intended to stay platonic, without the expectation of a date or romantic involvement.</p><p class="about-motto">You have one life to live — live it to the fullest through friendly, platonic conversation with other people across the globe.</p></div>' +
       '<div class="card"><h3 style="margin-top:0">Starting a chat</h3>' +
       '<p>Tap <b>Start chatting</b> — no account needed. Unregistered users enter as a <b>Guest</b> (shown as Guest #xxxx). Registered clients are <b>Friends</b>. <b>CAFs</b> are registered Cute Affection Friends who wear the ♥ CAF badge and support Guests and Friends with companionship time. One person can be both a CAF and a Friend on the same account. CAFs are self-registered — <b>not screened or vetted</b>.</p>' +
-      '<p><b>Spontaneous chat &amp; New chat:</b> you are paired with someone online, or wait in line until someone joins. Tap <b>New chat</b> anytime to move on — it looks for another online <b>CAF first, then a Friend, then a Guest, and the Host CAF again only if no one else is available</b>. Starting a New chat replaces any other active chat session for your identity. Blocked pairs never match.</p>' +
+      '<p><b>Spontaneous chat &amp; New chat:</b> you are paired with someone online, or wait in line until someone joins. Tap <b>New chat</b> anytime to move on — it looks for another online <b>CAF first, then a Friend, then a Guest, and the Host CAF again only if no one else is available</b>. Starting a New chat replaces any other active chat session for your identity. A chat with no messages from either side for 2 minutes ends automatically, with an option to find someone new. Blocked pairs never match.</p>' +
       '<p><b>Priority:</b> an active subscription matches you to that CAF first next time you log on, when they are available. A tip earns a priority credit for that CAF on your next login, used only when that match actually happens.</p></div>' +
       '<div class="card"><h3 style="margin-top:0">Diary, subscribe &amp; tip</h3>' +
       '<p>Chat is free. A subscription unlocks a private diary DM with that CAF plus priority matching; a tip earns priority matching. <b>Amounts are never thrown in your face:</b> you only see a CAF\'s amount after you click <b>Subscribe</b> on their profile page, or tap the subscribe/tip icon below their username in chat (first tap shows the tooltip, tap again to open payment). Only a registered CAF shows those icons — never a Guest, ordinary Friend, Sample CAF, or yourself.</p>' +
