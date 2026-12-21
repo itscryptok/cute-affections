@@ -130,7 +130,16 @@ export function RandomChat() {
 
   if (!st) return <div className="card"><p>Connecting…</p>{err && <p className="error">{err}</p>}</div>;
 
-  if (st.status === 'waiting' || st.status === 'idle') {
+  if (st.status === 'idle') {
+    return <div className="card" style={{ textAlign: 'center', padding: 36 }}>
+      <h2>Chat ended</h2>
+      <p className="muted">{st.endReason === 'idle-timeout' ? 'This chat ended after 2 minutes with no messages from either side.' : 'Your partner left.'}</p>
+      {err && <p className="error">{err}</p>}
+      <button onClick={() => act('start')}>Find someone new</button>{' '}
+      <button className="ghost" onClick={() => act('leave').then(() => location.href = '/')}>Leave</button>
+    </div>;
+  }
+  if (st.status === 'waiting') {
     return <div className="card" style={{ textAlign: 'center', padding: 36 }}>
       <h2>Connecting...</h2>
       <p className="muted">Finding someone to connect you to</p>
