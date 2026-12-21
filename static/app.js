@@ -1673,6 +1673,28 @@
         html += '<p class="muted">Tip or subscribe to a CAF and you will be matched to them first next time you log on.</p>';
       }
       if (me && me.role === 'CAF') {
+        var earn = data.earnings || {};
+        var es = earn.summary || {};
+        var estate = earn.state || {};
+        html += '<h2>CAF earnings</h2><div class="card earnings-card">' +
+          '<div class="stat-grid">' +
+          '<div class="card"><b>' + money(es.grossCents) + '</b><div class="muted">Gross tips + subscriptions</div></div>' +
+          '<div class="card"><b>' + money(es.platformCutCents) + '</b><div class="muted">Platform cut (20%)</div></div>' +
+          '<div class="card"><b>' + money(es.netWithdrawableCents) + '</b><div class="muted">Net withdrawable</div></div>' +
+          '<div class="card"><b>' + money(es.availableCents) + '</b><div class="muted">Available now</div></div>' +
+          '<div class="card"><b>' + money(es.pendingCents) + '</b><div class="muted">Pending payout setup</div></div>' +
+          '<div class="card"><b>' + money(es.grossTipsCents) + ' / ' + money(es.grossSubscriptionsCents) + '</b><div class="muted">Tips / subscriptions gross</div></div>' +
+          '</div>' +
+          '<p class="muted">No payout form at signup. Your Whop subaccount setup starts only when you first earn or tap Withdraw — identity and bank/PayPal/card details are entered on Whop, never in cuteyea. ' +
+          (estate.mock ? '<b>Mock mode:</b> balances display only, no real money moves yet, so available now is $0.00.' : '') + '</p>' +
+          '<p>Payout status: <b>' + esc(estate.payoutReady ? 'Ready' : (estate.onboardingStarted ? 'Setup pending' : 'Not started')) + '</b></p>' +
+          '<span class="row"><button data-action="earnings-withdraw">Withdraw</button>' +
+          '<button class="ghost" data-action="earnings-setup">Set up payouts</button></span>' +
+          '<p class="status-line" data-earnings-status aria-live="polite"></p>' +
+          ((earn.withdrawals || []).length ? '<h3>Withdrawal requests</h3>' + earn.withdrawals.map(function (w) {
+            return '<div>' + money(w.amountCents) + ' · ' + esc(w.status) + (w.mock ? ' · mock' : '') + ' · ' + esc(fmtDate(w.createdAt)) + '</div>';
+          }).join('') : '') +
+          '</div>';
         html += '<a class="card conv-entry" href="#/checkins"><b>☀ Surprise check-ins &amp; jokes</b>' +
           '<span class="muted">Compose for your ' + subscribers.length + ' active subscriber' +
           (subscribers.length === 1 ? '' : 's') + ' — send now or schedule.</span>' +
@@ -2837,7 +2859,8 @@
       '<p><b>Priority:</b> an active subscription matches you to that CAF first next time you log on, when they are available. A tip earns a priority credit for that CAF on your next login, used only when that match actually happens.</p></div>' +
       '<div class="card"><h3 style="margin-top:0">Diary, subscribe &amp; tip</h3>' +
       '<p>Chat is free. A subscription unlocks a private diary DM with that CAF plus priority matching; a tip earns priority matching. <b>Amounts are never thrown in your face:</b> you only see a CAF\'s amount after you click <b>Subscribe</b> on their profile page, or tap the subscribe/tip icon below their username in chat (first tap shows the tooltip, tap again to open payment). Only a registered CAF shows those icons — never a Guest, ordinary Friend, Sample CAF, or yourself.</p>' +
-      '<p>CAF access is always free. A CAF may optionally set a preferred suggested amount, or suggest one while chatting for the Friend to accept or decline. Cancel anytime — access continues to the end of the paid period and cancelling can be undone. Every tip/subscription is tracked to the recipient CAF account. Payments are currently mock: no real card is charged and no payout is made yet.</p></div>' +
+      '<p><b>What a CAF subscription gives you:</b> a private diary DM with that CAF, priority matching to them first next time you log on (when they are available), and surprise check-ins &amp; jokes in your diary DM (on by default, turn off anytime). Cancel anytime — access continues to the end of the paid period and cancelling can be undone before then.</p>' +
+      '<p>CAF access is always free. A CAF may optionally set a preferred suggested amount, or suggest one while chatting for the Friend to accept or decline. Every tip/subscription is tracked to the recipient CAF account in their earnings ledger: gross amount, <b>20% platform cut</b>, and net to the CAF. No payout form at CAF signup — Whop subaccount setup starts only when a CAF first earns or taps Withdraw, and identity/bank/PayPal/card details are entered on Whop, never in cuteyea. Payments are currently mock: no real card is charged and no payout is made yet.</p></div>' +
       '<div class="card"><p style="margin:0">New here? <a href="#/about"><b>About cuteyea</b></a> · <a href="#/cafs"><b>Meet the CAFs</b></a> · <a href="#/chat"><b>Start chatting</b></a></p></div>',
     rules: "<h1>Rules \u2014 Connect without cheating</h1><div class=\"card\">" +
       "<p><b>Platonic friendship only.</b> No romance, flirting, dating, sexual content, photos for attraction, meetings, or contact outside Cute Affections.</p>" +
@@ -2962,6 +2985,15 @@
           var slot = btn.closest('.card') && btn.closest('.card').querySelector('[data-sub-error]');
           if (slot) slot.textContent = err.message;
         });
+    } else if (action === 'earnings-withdraw' || action === 'earnings-setup') {
+      btn.disabled = true;
+      var slot = document.querySelector('[data-earnings-status]');
+      post('/api/earnings', { action: action === 'earnings-withdraw' ? 'withdraw' : 'setup-payouts' })
+        .then(function (d) {
+          if (slot) slot.textContent = d.message || (action === 'earnings-withdraw' ? 'Withdrawal request recorded.' : 'Payout setup started.');
+          setTimeout(function () { if (reloadView) reloadView(); }, 1200);
+        })
+        .catch(function (err) { btn.disabled = false; if (slot) slot.textContent = err.message; });
     } else if (action === 'scroll-to-edit') {
       var editForm = document.getElementById('edit-profile-form');
       if (editForm) editForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
