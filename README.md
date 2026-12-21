@@ -376,3 +376,13 @@ WHOP_WEBHOOK_SECRET in Render env** — available-now $0, withdrawals
 PENDING_PAYOUT_SETUP, no real money. How-it-works states subscriber
 benefits: private diary DM, priority matching next login, surprise
 check-ins/jokes, cancel anytime to period end.
+
+## Random-chat idle timeout (Dec 21 2026)
+A random chat with no message from either side for **2 minutes** ends
+automatically (`idle-timeout`): clock starts at match, any message resets
+it, last-30s warning shows in chat. Both sides get the ended notice and a
+**Find someone new** requeue option; nobody is auto-requeued (avoids instant
+silent rematch, plus 120s mutual avoid). Enforced server-side on every
+random-chat poll/action (`expireIdleChats` in `src/lib/random.js`), so a
+message after the deadline cannot revive the chat. Tests:
+`tests/chat-idle-timeout.test.mjs`.
