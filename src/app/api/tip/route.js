@@ -4,6 +4,7 @@ import { ensureParticipant } from '@/lib/random';
 import { createTip } from '@/lib/whop';
 import { notify } from '@/lib/notify';
 import { isCaf, recordLedger, grantTipPriority } from '@/lib/payments';
+import { triggerLazyOnboarding } from '@/lib/earnings';
 import { clientIp, checkLimits, LIMITS } from '@/lib/rate-limit';
 
 // Mock Whop payment form handler. Captures recipient subaccount so the
@@ -44,6 +45,7 @@ export async function POST(req) {
     recipientSubaccountId: t.recipientSubaccountId, amountCents: t.amountCents,
     platformCutCents: t.platformCutCents, netCents: t.netCents, whopTipId: t.tipId, status: 'PAID',
   } });
+  await triggerLazyOnboarding(recipient, 'first-tip');
   await recordLedger({ type: 'TIP', sourceId: tip.id,
     payerUserId: user?.id || null, payerHandle: user?.handle || null, payerLabel: participant.displayName,
     recipientUserId: recipient.id, recipientHandle: recipient.handle,
