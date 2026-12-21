@@ -4,6 +4,7 @@ import { currentUser } from '@/lib/auth';
 import { createSubscription, cancelSubscription } from '@/lib/whop';
 import { notify } from '@/lib/notify';
 import { isCaf, recordLedger } from '@/lib/payments';
+import { triggerLazyOnboarding } from '@/lib/earnings';
 import { clientIp, checkLimits, LIMITS } from '@/lib/rate-limit';
 export async function POST(req){
   const u = await currentUser(); if(!u) return NextResponse.json({error:'Log in first.'},{status:401});
@@ -44,10 +45,11 @@ export async function POST(req){
     ? await db.subscription.update({where:{id:ex.id},data:{status:'ACTIVE',priceCents:s.priceCents,platformCutCents:s.platformCutCents,whopSubscriptionId:s.subscriptionId,cancelledAt:null,cancelAtPeriodEnd:false,currentPeriodEnd:new Date(Date.now()+30*864e5)}})
     : await db.subscription.create({data:{clientId:u.id,cafId:caf.id,status:'ACTIVE',priceCents:s.priceCents,platformCutCents:s.platformCutCents,whopSubscriptionId:s.subscriptionId,currentPeriodEnd:new Date(Date.now()+30*864e5)}});
   if (!wasActive) {
+    await triggerLazyOnboarding(caf, 'first-subscription');
     await recordLedger({ type:'SUBSCRIPTION', sourceId:sub.id, subscriptionId:sub.id,
       payerUserId:u.id, payerHandle:u.handle, payerLabel:u.displayName,
       recipientUserId:caf.id, recipientHandle:caf.handle,
-      recipientSubaccountId:caf.whopSubaccountId || `mock_sub_${caf.handle}`,
+      recipientSubaccountId:(caf.whopSubaccountId && !caf.whopSubaccountId.startsWith('mock_sub_')) ? caf.whopSubaccountId : null,
       amountCents:sub.priceCents, platformCutCents:sub.platformCutCents,
       netCents:sub.priceCents-sub.platformCutCents, status:'ACTIVE',
       whopRef:s.subscriptionId, idempotencyKey: idem ? `sub:${idem}` : `sub:${sub.id}:${sub.currentPeriodEnd?.getTime()||''}` }).catch(()=>{});
