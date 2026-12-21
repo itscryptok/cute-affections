@@ -733,7 +733,7 @@
   /* ---------- CAF directory (route #/cafs kept; internal role 'CAF' = registered friend) ---------- */
   function viewCafs(seq, query) {
     app.innerHTML = '<div class="screen-head"><h1>CAF ♥</h1>' +
-      '<p>Connect with anyone across the world. Build companionship and know what is going on in real life elsewhere, without the pressure of dating.</p><p>CAFs (registered Cute Affection Friends) are self-registered with the ♥ CAF badge — not screened or vetted. Chat is free. Admins monitor messages and enforce the platonic rules.</p></div>' +
+      '<p>Build a talk-buddy companionship - receive warm encouraging thoughts and find out what is going on in real life elsewhere, without the pressure of being asked for a date.</p><p>CAFs (registered Cute Affection Friends) are self-registered with the ♥ CAF badge — not screened or vetted. Chat is free. Admins monitor messages and enforce the platonic rules.</p></div>' +
       '<div class="card" id="caf-details"><h3 style="margin-top:0">Being a CAF</h3>' +
       '<p><b>CAF — registered Cute Affection Friend ♥, supporting guests with companionship time:</b></p>' +
       '<ul>' +
@@ -2042,7 +2042,7 @@
       root.innerHTML = '<div class="gate-screen home-screen">' +
         '<img class="home-logo" src="logo-wide.png" alt="cuteyea logo"><p class="home-brand">cuteyea</p>' +
         '<h1 class="home-headline"><span class="headline-line headline-line--one">Spontaneous chats</span><span class="headline-line headline-line--two">Platonic companions</span></h1>' +
-        '<div class="home-intro-wrap"><p class="home-intro is-collapsed" id="chat-home-intro"><span class="home-desc-text">Connect with anyone across the world. Build companionship and know what is going on in real life elsewhere, without the pressure of dating.</span> <span class="home-motto-text">You have one life to live \u2014 live it to the fullest through healthy, no-strings-attached conversation with people across the globe.</span></p>' +
+        '<div class="home-intro-wrap"><p class="home-intro is-collapsed" id="chat-home-intro"><span class="home-desc-text">Build a talk-buddy companionship - receive warm encouraging thoughts and find out what is going on in real life elsewhere, without the pressure of being asked for a date.</span> <span class="home-motto-text">You have one life to live \u2014 live it to the fullest through healthy, no-strings-attached conversation with other people across the globe.</span></p>' +
         '<button type="button" class="home-more-less" data-home-more aria-expanded="false" aria-controls="chat-home-intro">more</button></div>' +
         '<div class="start-card"><label class="consent"><input type="checkbox" id="chat-adult"><span>I am 18+. I am entering as a Guest. Platonic only; admins can read messages for safety. I accept the <a href="#/terms">Terms of Service</a>.</span></label>' +
         '<p class="error status-line" id="chat-gate-error"></p>' +
@@ -2806,7 +2806,7 @@
   /* ---------- policy pages (copy from the src policy pages) ---------- */
   var PAGES = {
     about: '<div class="about-top"><button type="button" class="about-menu-link" data-action="scroll-menu">Menu ↓</button></div>' +
-      '<div class="screen-head about-head"><h1>About cuteyea</h1><p>Cuteyea connects you with people around the world for spontaneous chats that are intended to lead to genuine companionship — sharing humor, laughs, thoughtful life events and experiences without the pressure of turning into a romantic date.</p><p class="about-motto">You have one life to live — live it to the fullest through healthy, no-strings-attached conversation with people across the globe.</p></div>' +
+      '<div class="screen-head about-head"><h1>About cuteyea</h1><p>Cuteyea connects you with people around the world for spontaneous chats that are intended to lead to genuine companionship — sharing humor, laughs, thoughtful life events and experiences without the pressure of turning into a romantic date.</p><p class="about-motto">You have one life to live — live it to the fullest through healthy, no-strings-attached conversation with other people across the globe.</p></div>' +
       '<img class="cover-small" src="cover.jpg" alt="A quiet morning diary and coffee moment">' +
       '<div class="card"><p style="margin:0">Every life needs a few people who simply know what to say — the ones whose words settle your mind and remind you that you are seen. cuteyea exists to bring that kind of companionship to life partners who have grown emotionally distant, yet still long for warmth, laughter and a spark in their days. Here, that connection stays purely platonic — a friendship that refreshes your spirit without ever crossing the line, so you can feel alive again while remaining fully committed to the partner you chose. You have only one life to live, and you deserve to live it happily.</p></div>' +
       '<div class="card"><h3 style="margin-top:0">Platonic, not therapy</h3>' +
@@ -2830,7 +2830,7 @@
       '<a href="#" data-install-app>Add as an app to your phone</a>' +
       '<a href="#/checkins">Surprise check-ins &amp; jokes</a><a href="#/rules">Rules</a><a href="#/terms">Terms of Service</a>' +
       '<a href="#/privacy">Privacy Policy</a><a href="#/refund">Refunds &amp; cancellation</a></nav></div>',
-    'how-it-works': '<div class="screen-head about-head"><h1>How it works</h1><p>Connect with anyone across the world. Build companionship and know what is going on in real life elsewhere, without the pressure of dating.</p><p class="about-motto">You have one life to live — live it to the fullest through healthy, no-strings-attached conversation with people across the globe.</p></div>' +
+    'how-it-works': '<div class="screen-head about-head"><h1>How it works</h1><p>Build a talk-buddy companionship - receive warm encouraging thoughts and find out what is going on in real life elsewhere, without the pressure of being asked for a date.</p><p class="about-motto">You have one life to live — live it to the fullest through healthy, no-strings-attached conversation with other people across the globe.</p></div>' +
       '<div class="card"><h3 style="margin-top:0">Starting a chat</h3>' +
       '<p>Tap <b>Start chatting</b> — no account needed. Unregistered users enter as a <b>Guest</b> (shown as Guest #xxxx). Registered clients are <b>Friends</b>. <b>CAFs</b> are registered Cute Affection Friends who wear the ♥ CAF badge and support Guests and Friends with companionship time. One person can be both a CAF and a Friend on the same account. CAFs are self-registered — <b>not screened or vetted</b>.</p>' +
       '<p><b>Spontaneous chat &amp; New chat:</b> you are paired with someone online, or wait in line until someone joins. Tap <b>New chat</b> anytime to move on — it looks for another online <b>CAF first, then a Friend, then a Guest, and the Host CAF again only if no one else is available</b>. Starting a New chat replaces any other active chat session for your identity. Blocked pairs never match.</p>' +
