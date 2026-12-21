@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { currentUser, publicUser } from '@/lib/auth';
 import { ledgerRow, prioritySummary } from '@/lib/payments';
+import { earningsFor } from '@/lib/earnings';
 export const dynamic = 'force-dynamic';
 // Mirrors src/app/subscriptions/page.js: my subscriptions + tips I sent.
 export async function GET() {
@@ -26,7 +27,9 @@ export async function GET() {
       : Promise.resolve([]),
     prioritySummary(me.id),
   ]);
+  const earnings = me.role === 'CAF' ? await earningsFor(me).catch(() => null) : null;
   return NextResponse.json({
+    earnings,
     ledgerSent: ledgerSent.map(ledgerRow),
     ledgerReceived: ledgerReceived.map(ledgerRow),
     priority,
