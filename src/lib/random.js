@@ -3,9 +3,9 @@ import { cookies, headers } from 'next/headers';
 import { db } from './db';
 import { currentUser } from './auth';
 import { sessionSecret } from './session-token';
-import { pairScore, priorityOf, isAnotherSeeker, isHostParticipant, notePartnerLeft } from './matching';
+import { pairScore, priorityOf, isAnotherSeeker, isHostParticipant, notePartnerLeft, CHAT_IDLE_MS, chatIdleDeadline, isChatIdle } from './matching';
 import { recordActivity } from './activity';
-export { pairScore, anotherTier, isAnotherSeeker, isHostParticipant, HOST_HANDLE, claimChatSession, chatSessionOwner, releaseChatSession, consumePartnerLeft } from './matching';
+export { pairScore, anotherTier, isAnotherSeeker, isHostParticipant, HOST_HANDLE, claimChatSession, chatSessionOwner, releaseChatSession, consumePartnerLeft, consumePartnerLeftNotice, CHAT_IDLE_MS, chatIdleDeadline, isChatIdle } from './matching';
 
 // Anon token/IP hashing uses the same env-only secret rule as sessions
 // (Batch 5): no dev-secret fallback in production. If the secret is missing
@@ -114,20 +114,44 @@ export async function endChat(chatId, reason, leaverId = null) {
   for (const m of chat.members) {
     if (m.participantId !== leaverId) notePartnerLeft(m.participantId, chatId, reason);
   }
+  const idle = reason === 'idle-timeout';
   for (const m of chat.members) {
     const other = chat.members.find(x => x.participantId !== m.participantId);
-    await db.participant.update({ where: { id: m.participantId }, data: {
+    await db.participant.update({ where: { id: m.participantId }, data: idle ? {
+      // Idle end: nobody is auto-requeued (that would instantly rematch
+      // the same silent pair). Both get a notice + Find someone new option;
+      // 120s avoid also stops an immediate silent rematch if both requeue.
+      currentChatId: null, state: 'OFFLINE', wantsChat: false, available: false,
+      queueSince: null, avoidId: other?.participantId,
+      avoidUntil: new Date(Date.now() + 120000),
+    } : {
       currentChatId: null,
-      state: m.participantId === leaverId ? 'WAITING' : 'WAITING',
+      state: 'WAITING',
       wantsChat: true, queueSince: new Date(),
       avoidId: reason === 'next' && m.participantId === leaverId ? other?.participantId : undefined,
       avoidUntil: reason === 'next' && m.participantId === leaverId ? new Date(Date.now() + 120000) : undefined,
     } }).catch(() => {});
     const mp = await db.participant.findUnique({ where: { id: m.participantId } }).catch(() => null);
-    if (mp) await recordActivity(mp, 'waiting', 'waiting');
+    if (idle && mp?.userId) await db.user.update({ where: { id: mp.userId }, data: { availableForRandom: false } }).catch(() => {});
+    if (mp) await recordActivity(mp, idle ? 'left' : 'waiting', idle ? 'left' : 'waiting');
   }
 }
 
+export async function expireIdleChats(now = Date.now()) {
+  const cutoff = new Date(now - CHAT_IDLE_MS);
+  const chats = await db.chatSession.findMany({
+    where: { status: 'ACTIVE', createdAt: { lte: cutoff } },
+    include: { messages: { orderBy: { createdAt: 'desc' }, take: 1, select: { createdAt: true } } },
+  }).catch(() => []);
+  let ended = 0;
+  for (const chat of chats) {
+    if (isChatIdle(chat.createdAt, chat.messages[0]?.createdAt, now)) {
+      await endChat(chat.id, 'idle-timeout', null).catch(() => {});
+      ended++;
+    }
+  }
+  return ended;
+}
 async function activeSubs() {
   const subs = await db.subscription.findMany({ where: { status: 'ACTIVE' } });
   const now = Date.now();
@@ -138,6 +162,7 @@ async function pendingCredits() {
   return db.priorityCredit.findMany({ where: { status: 'PENDING' }, orderBy: { createdAt: 'desc' } }).catch(() => []);
 }
 export async function tryMatchAll() {
+  await expireIdleChats();
   await expireStale();
   const subs = await activeSubs();
   const credits = await pendingCredits();
@@ -273,5 +298,6 @@ export async function participantState(p) {
   return { me: { ...me, displayName: guestLabel(me.displayName) }, status: 'chatting', chat, partner: partner ? { ...partner, displayName: guestLabel(partner.displayName) } : partner, partnerUser, subscribed, subscribedToMe,
     partnerReconnecting: partnerSeenAgoMs != null && partnerSeenAgoMs > RECONNECTING_MS,
     partnerSeenAgoMs, graceMs: GRACE_MS,
+    idleEndsAt: new Date(chatIdleDeadline(chat.createdAt, chat.messages[chat.messages.length - 1]?.createdAt)).toISOString(), idleTimeoutMs: CHAT_IDLE_MS,
     messages: chat.messages.map(m => ({ id: m.id, body: m.body, mine: m.senderId === me.id, at: m.createdAt, kind: m.kind || 'TEXT', offerPriceCents: m.offerPriceCents ?? null, offerStatus: m.offerStatus ?? null })) };
 }
