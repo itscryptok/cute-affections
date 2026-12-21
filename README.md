@@ -359,3 +359,20 @@ subscription by suggestion" or the preferred tier labelled as a suggestion.
   start command, reverted to `npm start`); existing tips/subs backfilled
   into the ledger. Tests: `tests/dec19-e2e.mjs` (local + live ALL PASS),
   screenshots `screenshots-dec19/`.
+
+## Lazy Whop subaccounts + CAF earnings (Dec 21 2026)
+Approved architecture: one Whop subaccount per CAF, created lazily — no
+payout form/subaccount at signup or become-CAF. First tip/subscription
+received or Withdraw/Set-up-payouts tap flips onboarding to pending;
+identity + bank/PayPal/card are entered on Whop hosted pages, never in
+cuteyea. Platform cut is fixed **20%** in `src/lib/whop.js` (old env
+values cannot override). Subs tab shows CAF earnings: gross tips/subs,
+20% cut, net withdrawable, available now, pending, ledger, withdrawal
+requests (`PayoutRequest`, lazy DDL). API: `GET/POST /api/earnings`
+(setup-payouts|withdraw), webhook stub `POST /api/webhooks/whop`
+(untrusted until signature verification wired). **Mock until owner
+Whop payout verification + WHOP_API_KEY/WHOP_COMPANY_ID/
+WHOP_WEBHOOK_SECRET in Render env** — available-now $0, withdrawals
+PENDING_PAYOUT_SETUP, no real money. How-it-works states subscriber
+benefits: private diary DM, priority matching next login, surprise
+check-ins/jokes, cancel anytime to period end.
