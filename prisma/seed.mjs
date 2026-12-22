@@ -19,7 +19,7 @@ const cafData=[
 ];
 // Dec 20 2026: these 10 are placeholder Sample CAFs — honestly labeled,
 // excluded from matching/online/subscribe/tip, protected from demo/QA
-// cleanup, auto-hidden at 20 real signups (src/lib/placeholder.js).
+// cleanup, auto-hidden at 50 total accounts (src/lib/placeholder.js).
 const cafs=[];
 for(const [handle,displayName,bio,priceCents,timezone,languages,styleTags,availability] of cafData){
   cafs.push(await db.user.upsert({where:{email:`${handle}@demo.local`},update:{placeholder:true,priceCents:null,availableForRandom:false},create:{email:`${handle}@demo.local`,passwordHash:hash,handle,displayName,bio,priceCents:null,timezone,languages,styleTags,availability,
