@@ -602,3 +602,21 @@ model Review {
   @@index([kind, status, createdAt])
   @@index([cafId, status, createdAt])
 }
+
+// Contact form (Dec 22 2026): messages from #/contact, read in /addy.
+// Created lazily by src/lib/contact.js (idempotent DDL, shared emus-db,
+// cute_affections schema). No IP stored; emailNotified tracks the
+// hello@cuteyea.com notification (reply-to = sender).
+model ContactMessage {
+  id            String   @id @default(cuid())
+  name          String
+  email         String
+  topic         String
+  message       String
+  status        String   @default("NEW")
+  emailNotified Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  @@index([status, createdAt])
+  @@index([createdAt])
+}
