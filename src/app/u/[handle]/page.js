@@ -30,7 +30,7 @@ export default async function Profile({params}){
       {u.placeholder
         ? <p className="muted"><b>Sample CAF profile.</b> This is an example of what a CAF profile looks like — not a real person, so chat, tips and subscriptions are not available here. Real CAFs are joining soon.</p>
         : u.role==='CAF' && (!me || me.id!==u.id) &&
-        <div style={{marginTop:14}}><SubscribeBox handle={u.handle} priceCents={u.priceCents}
+        <div style={{marginTop:14}}><SubscribeBox handle={u.handle}
           active={sub?.status==='ACTIVE'} loggedIn={!!me}/></div>}
     </div>
     <h2>Posts</h2>
