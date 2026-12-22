@@ -248,3 +248,34 @@ test('homepage: Share this app below Reviews box, native share + copy fallback',
   assert.ok(app.includes('Link copied'));
   assert.ok(css.includes('.share-app{display:inline-flex'));
 });
+
+test('About/How match latest functionality and intent (Dec 22 audit)', () => {
+  const app = read('static/app.js');
+  const about = app.slice(app.indexOf('about:'), app.indexOf("'how-it-works':"));
+  const how = app.slice(app.indexOf("'how-it-works':"), app.indexOf('rules:'));
+  for (const page of [about, how]) {
+    assert.ok(page.includes('Chat with someone. Chat with anyone.'));
+    assert.ok(page.includes('Free to use. Sign up optional.'));
+    assert.ok(!page.includes('Tap <b>Start chatting</b>'));
+    assert.ok(!page.includes('talk-buddy'));
+  }
+  assert.ok(about.includes('Slide to start chatting as a Guest'));
+  assert.ok(about.includes('Guest tip does not'));
+  assert.ok(about.includes('not a premium tier or a different class'));
+  assert.ok(about.includes('not counted in the homepage online/in-chat numbers'));
+  assert.ok(about.includes('separately from reporting a user'));
+  assert.ok(how.includes('there is no 18+ checkbox'));
+  assert.ok(how.includes('sliding to the end confirms that statement'));
+  assert.ok(how.includes('cannot subscribe'));
+  assert.ok(how.includes('same sign-up, chosen by intent'));
+  assert.ok(how.includes('Host chats are exempt'));
+  assert.ok(how.includes('xx online, xx in a chat'));
+  assert.ok(how.includes('real CAFs are counted'));
+  assert.ok(how.includes('Guest tip earns no priority, diary DM or subscription'));
+  assert.ok(how.includes('CAF does not see who tipped them'));
+  assert.ok(how.includes('pending money is not available to withdraw'));
+  assert.ok(how.includes('sample-labelled until approved real reviews replace them'));
+  assert.ok(read('static/how-it-works/index.html').includes('slide to start chatting as a Guest for free with sign-up optional'));
+  assert.ok(read('static/about/index.html').includes('Free to use, sign up optional'));
+  assert.ok(read('src/app/page.js').includes('registered user’s tip earns priority credit'));
+});
