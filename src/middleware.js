@@ -17,8 +17,8 @@ function corsHeaders(origin) {
     'Access-Control-Allow-Origin': origin,
     'Access-Control-Allow-Credentials': 'true',
     'Access-Control-Allow-Methods': 'GET,POST,PATCH,OPTIONS',
-    'Access-Control-Allow-Headers': 'content-type,authorization,x-anon-token,x-request-id,x-addy-token',
-    'Access-Control-Expose-Headers': 'content-disposition,x-request-id', // Batch 6 export filename; Batch 7 request id
+    'Access-Control-Allow-Headers': 'content-type,authorization,x-anon-token,x-chat-client,x-request-id,x-addy-token',
+    'Access-Control-Expose-Headers': 'content-disposition,x-request-id,x-anon-token', // Batch 6 export filename; Batch 7 request id
     'Access-Control-Max-Age': '86400',
     'Vary': 'Origin',
   };
