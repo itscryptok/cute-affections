@@ -28,6 +28,8 @@ const SCRUBBERS = [
   [/\bBearer\s+[A-Za-z0-9._~+/=-]+/g, 'Bearer [redacted]'],
   // key=value / key: value credentials
   [/\b(password|passwd|secret|token|api[_-]?key|authorization|cookie|session)\b(\s*[:=]\s*)[^\s,;'"&]+/gi, '$1$2[redacted]'],
+  // email addresses (personal info must not reach logs/error ring)
+  [/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g, '[redacted-email]'],
   // long opaque blobs (hashes, signed tokens) — keep short ids readable
   [/\b[A-Za-z0-9_-]{48,}\b/g, '[redacted-long-value]'],
 ];
