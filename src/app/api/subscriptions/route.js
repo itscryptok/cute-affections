@@ -31,7 +31,7 @@ export async function GET() {
   return NextResponse.json({
     earnings,
     ledgerSent: ledgerSent.map(ledgerRow),
-    ledgerReceived: ledgerReceived.map(ledgerRow),
+    ledgerReceived: ledgerReceived.map((l) => ledgerRow(l, { redactPayer: true })),
     priority,
     subscriptions: subs.map(s => ({
       id: s.id, status: s.status, priceCents: s.priceCents,
@@ -51,7 +51,7 @@ export async function GET() {
     })),
     tipsReceived: tipsReceived.map(t => ({
       id: t.id, amountCents: t.amountCents, platformCutCents: t.platformCutCents,
-      netCents: t.netCents, payerLabel: String(t.payerLabel || '').replace(/^Stranger\b/, 'Guest'), payerUserId: t.payerUserId,
+      netCents: t.netCents,
       status: t.status, createdAt: t.createdAt,
     })),
     checkinsOptIn: me.checkinsOptIn !== false,
