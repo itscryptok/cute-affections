@@ -942,24 +942,26 @@
   /* Share this app (owner Dec 22 2026): below the Reviews box.
      Native share sheet where available; otherwise copy the link
      (clipboard API, then a prompt fallback) and say so. */
+  function shareApp(status) {
+    var url = 'https://cuteyea.com/';
+    var data = { title: 'cuteyea', text: 'Spontaneous chats. Platonic companions. Join me on cuteyea:', url: url };
+    if (navigator.share) {
+      navigator.share(data).catch(function () { /* user closed the sheet */ });
+      return;
+    }
+    function copied() { if (status) status.textContent = 'Link copied — paste it anywhere to share.'; }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(copied).catch(function () { window.prompt('Copy this link to share cuteyea:', url); });
+    } else {
+      window.prompt('Copy this link to share cuteyea:', url);
+    }
+  }
   function wireShareApp() {
     var btn = document.getElementById('share-app');
     if (!btn || btn.dataset.wired) return;
     btn.dataset.wired = '1';
-    var status = document.getElementById('share-app-status');
     btn.addEventListener('click', function () {
-      var url = 'https://cuteyea.com/';
-      var data = { title: 'cuteyea', text: 'Spontaneous chats. Platonic companions. Join me on cuteyea:', url: url };
-      if (navigator.share) {
-        navigator.share(data).catch(function () { /* user closed the sheet */ });
-        return;
-      }
-      function copied() { if (status) status.textContent = 'Link copied — paste it anywhere to share.'; }
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(url).then(copied).catch(function () { window.prompt('Copy this link to share cuteyea:', url); });
-      } else {
-        window.prompt('Copy this link to share cuteyea:', url);
-      }
+      shareApp(document.getElementById('share-app-status'));
     });
   }
   /* Site reviews page (owner Dec 21 2026): submit a review of cuteyea;
@@ -3518,7 +3520,7 @@
       '<a href="#/subscriptions">My subscriptions</a><a href="#/notifications">Notifications</a>' +
       '<a href="#" data-install-app>Add as an app to your phone</a>' +
       '<a href="#/checkins">Surprise check-ins &amp; jokes</a><a href="#/rules">Rules</a><a href="#/terms">Terms of Service</a>' +
-      '<a href="#/privacy">Privacy Policy</a><a href="#/refund">Refunds &amp; cancellation</a><a href="#/contact">Contact us</a><a href="#/report-issue">Report an issue</a></nav></div>',
+      '<a href="#/privacy">Privacy Policy</a><a href="#/refund">Refunds &amp; cancellation</a><a href="#/contact">Contact us</a><a href="#" data-action="share-app">Share this app</a><a href="#/report-issue">Report an issue</a></nav><p class="muted" data-share-status aria-live="polite"></p></div>',
     'how-it-works': '<div class="screen-head about-head"><h1>How it works</h1><p>Build talk-buddy companionship, share warm encouraging thoughts, and hear what everyday life is like elsewhere around the world — in conversations intended to stay platonic, without the expectation of a date or romantic involvement.</p><p class="about-motto">You have one life to live — live it to the fullest through friendly, platonic conversation with other people across the globe.</p></div>' +
       '<div class="card"><h3 style="margin-top:0">Starting a chat</h3>' +
       '<p>Tap <b>Start chatting</b> — no account needed. Unregistered users enter as a <b>Guest</b> (shown as Guest #xxxx). Registered clients are <b>Friends</b>. <b>CAFs</b> are registered Cute Affection Friends who wear the ♥ CAF badge and support Guests and Friends with companionship time. One person can be both a CAF and a Friend on the same account. CAFs are self-registered — <b>not screened or vetted</b>.</p>' +
@@ -3598,7 +3600,10 @@
     if (!btn) return;
     var action = btn.getAttribute('data-action');
     var handle = btn.getAttribute('data-handle');
-    if (action === 'scroll-menu') {
+    if (action === 'share-app') {
+      e.preventDefault();
+      shareApp(document.querySelector('[data-share-status]'));
+    } else if (action === 'scroll-menu') {
       e.preventDefault();
       var target = document.getElementById('about-menu');
       if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
