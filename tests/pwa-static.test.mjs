@@ -108,7 +108,7 @@ test('homepage headline: one line fits phone width with margin', () => {
   assert.ok(css.includes('flex-wrap:nowrap'));
 });
 
-test('homepage more expand: talk-buddy text hidden on landing, fancy box on expand', () => {
+test('homepage read more expand: talk-buddy text hidden on landing, fancy box on expand', () => {
   for (const src of [read('static/index.html'), read('static/app.js')]) {
     assert.ok(!src.includes('home-roles'));
     assert.ok(!src.includes('Guest, Friend or CAF?'));
@@ -124,6 +124,11 @@ test('homepage more expand: talk-buddy text hidden on landing, fancy box on expa
   assert.ok(css.includes('.home-intro[hidden]{display:none}'));
   assert.ok(css.includes('font-size:13.5px'));
   assert.ok(css.includes('inset 0 0 0 4px'));
+  assert.ok(read('static/index.html').includes('aria-controls="home-intro">read more</button>'));
+  assert.ok(app.includes('aria-controls="chat-home-intro">read more</button>'));
+  assert.ok(app.includes("collapsed ? 'read more' : 'read less'"));
+  assert.ok(css.includes('.home-intro-wrap{max-width:364px;margin:2px auto 4px'));
+  assert.ok(css.includes('font-size:13px;font-weight:400'));
 });
 
 test('back arrow: subpages only, history back, fallback home', () => {
