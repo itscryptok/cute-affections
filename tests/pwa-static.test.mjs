@@ -83,8 +83,13 @@ test('homepage: earn line, reviews carousel, active-chats line', () => {
   assert.equal((html.match(/<article class="review-card">/g) || []).length, 7);
   assert.ok(html.includes('id="online-count"'));
   const app = read('static/app.js');
-  assert.ok(app.includes("' active chat'") && app.includes("' active chats'"));
-  assert.ok(app.includes("' people') + ' online now'"));
+  // Dec 22: nothing displays when nobody else is online; otherwise
+  // exactly "xx online, xx in a chat" on home/gate/waiting/chat.
+  assert.ok(app.includes("total + ' online, ' + inChat + ' in a chat</span>'"));
+  assert.ok(app.includes('el.hidden = true'));
+  assert.ok(!app.includes('No one online right now'));
+  assert.ok(!app.includes('waiting to chat'));
+  assert.ok(read('static/style.css').includes('.online-count[hidden]{display:none}'));
   // Dec 22: browsing heartbeat POST (Guest visible before Start),
   // 5s refresh, indicator also on waiting + chat screens.
   assert.ok(app.includes("post('/api/presence/online'"));
