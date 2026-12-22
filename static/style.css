@@ -806,3 +806,7 @@ body[data-route="/"] .reviews-section{margin-top:22px;padding-top:18px}
 .share-app svg{color:#c9b8ff;flex:none}
 .share-app:hover,.share-app:focus-visible{color:#fff;background:rgba(201,184,255,.14)}
 .share-app-status{display:block;min-height:20px;color:#c9b8ff;font-size:13.5px;margin-top:2px}
+.report-issue-wrap{text-align:center;margin:2px 0 4px}
+.report-issue{display:inline-flex;align-items:center;gap:9px;color:#e6defc;font-size:16px;font-weight:650;padding:10px 14px;border-radius:999px;text-decoration:none}
+.report-issue svg{color:#c9b8ff;flex:none}
+.report-issue:hover,.report-issue:focus-visible{color:#fff;background:rgba(201,184,255,.14)}
