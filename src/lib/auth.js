@@ -19,15 +19,21 @@ export async function setSession(userId, sessionVersion = 0) {
 }
 export async function clearSession() { const c = await cookies(); c.delete('ca_session'); }
 
-// The credential presented with this request (Bearer first, then cookie),
-// verified for signature + expiry but not yet checked against the DB.
+// The credential presented with this request, verified for signature +
+// expiry but not yet checked against the DB. An Authorization header, when
+// present, is authoritative and FAILS CLOSED: a forged/expired Bearer token
+// must never fall through to the ca_session cookie, or a tampered/expired
+// credential silently authenticates as whoever the cookie belongs to
+// (wrong-account actions, expiry/revocation bypass). The cookie is only
+// consulted when no Authorization header was sent at all (same-origin
+// callers that rely on the cookie alone).
 export async function requestCredential() {
   try {
     const h = await headers();
     const auth = h.get('authorization') || '';
-    if (/^Bearer\s+/i.test(auth)) {
-      const cred = verifyToken(auth.replace(/^Bearer\s+/i, '').trim());
-      if (cred) return cred;
+    if (auth.trim()) {
+      if (!/^Bearer\s+/i.test(auth)) return null;
+      return verifyToken(auth.replace(/^Bearer\s+/i, '').trim());
     }
   } catch { /* headers unavailable in this context */ }
   try {
