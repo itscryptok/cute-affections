@@ -1037,20 +1037,79 @@
       });
     });
   }
+
+  /* Slide-to-start (owner Dec 22): small purple arrow handle at far
+     left; drag it to the end to enter chat. No 18+ checkbox — the
+     certification text stays above the slider and sliding to the
+     end is the deliberate attestation. Release early = snap back.
+     Keyboard: focus handle, ArrowRight/Left move, End/Enter finish. */
+  function wireSlideStart(root, onDone) {
+    if (!root) return function () {};
+    var handle = root.querySelector('.slide-handle');
+    var fill = root.querySelector('.slide-fill');
+    var label = root.querySelector('.slide-label');
+    var x = 0, dragging = false, startX = 0, startPos = 0, done = false;
+    function maxX() { return Math.max(0, root.clientWidth - handle.offsetWidth - 8); }
+    function render() {
+      var m = maxX(), p = m ? x / m : 0;
+      handle.style.transform = 'translateX(' + x + 'px)';
+      fill.style.width = (x + handle.offsetWidth + 8) + 'px';
+      if (label && !done) label.style.opacity = String(Math.max(0.25, 1 - p * 0.9));
+    }
+    function reset() {
+      done = false; x = 0;
+      root.classList.remove('is-done'); root.classList.add('is-snapping');
+      if (label) { label.textContent = 'Slide to start chatting'; label.style.opacity = ''; }
+      handle.disabled = false; render();
+      setTimeout(function () { root.classList.remove('is-snapping'); }, 280);
+    }
+    function complete() {
+      if (done) return; done = true; x = maxX(); render();
+      root.classList.add('is-done');
+      if (label) { label.textContent = 'Connecting\u2026'; label.style.opacity = ''; }
+      handle.disabled = true;
+      onDone(reset);
+    }
+    handle.addEventListener('pointerdown', function (ev) {
+      if (done) return;
+      dragging = true; startX = ev.clientX; startPos = x;
+      root.classList.remove('is-snapping');
+      try { handle.setPointerCapture(ev.pointerId); } catch (e) {}
+      ev.preventDefault();
+    });
+    handle.addEventListener('pointermove', function (ev) {
+      if (!dragging || done) return;
+      x = Math.min(maxX(), Math.max(0, startPos + ev.clientX - startX));
+      render();
+      if (x >= maxX() - 2) { dragging = false; complete(); }
+    });
+    function release() {
+      if (!dragging || done) return; dragging = false;
+      if (x >= maxX() * 0.92) complete(); else reset();
+    }
+    handle.addEventListener('pointerup', release);
+    handle.addEventListener('pointercancel', release);
+    handle.addEventListener('keydown', function (ev) {
+      if (done) return;
+      var step = Math.max(24, maxX() / 5);
+      if (ev.key === 'ArrowRight') { x = Math.min(maxX(), x + step); render(); if (x >= maxX() - 2) complete(); ev.preventDefault(); }
+      else if (ev.key === 'ArrowLeft') { x = Math.max(0, x - step); render(); ev.preventDefault(); }
+      else if (ev.key === 'End' || ev.key === 'Enter' || ev.key === ' ') { complete(); ev.preventDefault(); }
+      else if (ev.key === 'Home') { reset(); ev.preventDefault(); }
+    });
+    render();
+    return reset;
+  }
   function viewHome(seq) {
     app.innerHTML = HOME_HTML;
     reloadView = function () { viewHome(seq); };
     wireHomeDesc();
     wireOnlineCount(document.getElementById('online-count'));
     wireReviews();
-    var btn = document.getElementById('start-chat');
-    var adult = document.getElementById('start-adult');
     var err = document.getElementById('start-error');
     var status = document.getElementById('start-status');
-    if (btn) btn.addEventListener('click', function () {
-      if (!adult.checked) { err.textContent = 'Please attest you are 18 or older first.'; return; }
+    wireSlideStart(document.getElementById('start-chat'), function (resetSlide) {
       err.textContent = '';
-      btn.disabled = true; btn.textContent = 'Connecting…';
       status.textContent = 'Connecting…';
       store.set('ca_adult', '1'); try { sessionStorage.setItem('ca_adult', '1'); } catch (e) {}
       post('/api/random', { action: 'start' }, {
@@ -1061,7 +1120,7 @@
       }).then(function () {
         location.hash = '#/chat';
       }).catch(function (e) {
-        btn.disabled = false; btn.textContent = 'Start chatting';
+        resetSlide();
         err.textContent = e.message;
         status.textContent = '';
       });
@@ -2460,18 +2519,14 @@
         '<h1 class="home-headline"><span class="headline-line headline-line--one">Spontaneous chats</span><span class="headline-line headline-line--two">Platonic companions</span></h1>' +
         '<div class="home-intro-wrap"><p class="home-intro home-desc-box" id="chat-home-intro" hidden><span class="home-desc-text">Build talk-buddy companionship, share warm encouraging thoughts, and hear what everyday life is like elsewhere around the world — in conversations intended to stay platonic, without the expectation of a date or romantic involvement.</span> <span class="home-motto-text">You have one life to live \u2014 live it to the fullest through friendly, platonic conversation with other people across the globe.</span></p>' +
         '<button type="button" class="home-more-less" data-home-more aria-expanded="false" aria-controls="chat-home-intro">read more</button></div>' +
-        '<div class="start-card"><label class="consent"><input type="checkbox" id="chat-adult"><span>I am 18+. I am entering as a Guest. Platonic only; admins can read messages for safety. I accept the <a href="#/terms">Terms of Service</a>.</span></label>' +
+        '<div class="start-card"><p class="consent"><span>I am 18+. I am entering as a Guest. Platonic only; admins can read messages for safety. I accept the <a href="#/terms">Terms of Service</a>.</span></p>' +
         '<p class="error status-line" id="chat-gate-error"></p>' +
-        '<button id="chat-gate-start" class="start-btn">Start chatting</button>' +
+        '<div class="slide-start" id="chat-gate-start"><span class="slide-fill" aria-hidden="true"></span><span class="slide-label" aria-hidden="true">Slide to start chatting</span><button type="button" class="slide-handle" aria-label="Slide to start chatting. By sliding to the end you confirm the statement above."><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15M13 5l7 7-7 7"/></svg></button></div>' +
         '<p class="online-count" id="chat-online-count" aria-live="polite"></p></div>' +
         '<p class="home-links"><a href="#/login">Log in</a> \u00b7 <a href="#/signup">Sign up</a> \u00b7 <a href="#/about">About</a> \u00b7 <a href="#/how-it-works">How it works</a></p></div>';
       wireHomeDesc();
       wireOnlineCount(document.getElementById('chat-online-count'));
-      document.getElementById('chat-gate-start').addEventListener('click', function () {
-        if (!document.getElementById('chat-adult').checked) {
-          document.getElementById('chat-gate-error').textContent = 'Please attest you are 18 or older first.';
-          return;
-        }
+      wireSlideStart(document.getElementById('chat-gate-start'), function () {
         store.set('ca_adult', '1'); try { sessionStorage.setItem('ca_adult', '1'); } catch (e) {}
         startRandomChat(seq, root, paymentReturn);
       });
