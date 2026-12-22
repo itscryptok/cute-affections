@@ -324,6 +324,7 @@ model Participant {
   // Batch 7 indexes (message/report/participant + directory/moderation lookups).
   @@index([state, wantsChat, queueSince])
   @@index([state, lastSeenAt])
+  @@index([lastSeenAt]) // presence-online freshness scan (P0)
   @@index([currentChatId])
 }
 model ChatSession {
