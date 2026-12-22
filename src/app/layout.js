@@ -2,13 +2,15 @@ import './globals.css';
 import { currentUser } from '@/lib/auth';
 import { Badge, Logout } from '@/components/ui';
 import { AvailabilityToggle } from '@/components/random-ui';
-// SEO mirror (Batch 7, Dec 18 2026): the public site is the static
-// frontend; these Next pages on the API origin carry the same canonical /
-// OG / JSON-LD pointing at the public origin (NEXT_PUBLIC_SITE_URL, set on
-// the API service; fallback is the current live static origin until a real
-// domain is connected — human loop). Hash routes in the static app are
-// unindexable, so the landing page is the one indexable URL.
-const site = (process.env.NEXT_PUBLIC_SITE_URL || 'https://cute-affections.onrender.com').replace(/\/+$/, '');
+// SEO mirror: the public site is the static frontend on the canonical
+// domain https://cuteyea.com (Dec 21 2026); these Next pages on the API
+// origin carry the same canonical / OG / JSON-LD pointing there. A stale
+// NEXT_PUBLIC_SITE_URL on the old onrender static origin is normalized.
+// Hash routes in the static app are unindexable, so the landing page is
+// the one indexable URL.
+const envSite = (process.env.NEXT_PUBLIC_SITE_URL || '').replace(/\/+$/, '');
+const site = /^https:\/\//.test(envSite) && !/^https:\/\/cute-affections(-web)?\.onrender\.com$/.test(envSite)
+  ? envSite : 'https://cuteyea.com';
 const DESCRIPTION = 'Cuteyea connects you with people elsewhere around the world for spontaneous chats intended for platonic companionship — sharing humor, laughs, thoughtful life events and everyday experiences, without the expectation of a date or romantic involvement. It is not dating, therapy, or counselling.';
 export const metadata = {
   metadataBase: new URL(site),
