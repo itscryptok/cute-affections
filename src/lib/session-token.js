@@ -3,7 +3,7 @@
 // Node (tests/batch5-units.test.mjs). src/lib/auth.js builds the
 // request/cookie/DB behaviour on top of this.
 import crypto from 'crypto';
-import { logError } from './monitoring';
+import { logError } from './monitoring.js';
 
 // Session secret (Batch 5 hardening): SESSION_SECRET from env only in
 // production. A missing secret (or the old hardcoded 'dev-secret') fails
