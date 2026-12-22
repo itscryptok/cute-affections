@@ -7,6 +7,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync, statSync } from 'node:fs';
+import vm from 'node:vm';
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const exists = (p) => existsSync(new URL(`../${p}`, import.meta.url));
 
@@ -18,6 +19,12 @@ test('no inline executable scripts anywhere in static pages (CSP script-src self
       assert.ok(/src=/.test(m[1]) || /application\/ld\+json/.test(m[1]),
         `${f} has inline script: <script${m[1]}>`);
     }
+  }
+});
+
+test('static scripts parse (a syntax error kills every button/link)', () => {
+  for (const f of ['static/app.js', 'static/splash.js', 'static/config.js', 'static/sw.js']) {
+    assert.doesNotThrow(() => new vm.Script(read(f), { filename: f }), f);
   }
 });
 
@@ -109,7 +116,8 @@ test('homepage headline: one line fits phone width with margin', () => {
 });
 
 test('homepage read more expand: chat-buddy text hidden on landing, fancy box on expand', () => {
-  for (const src of [read('static/index.html'), read('static/app.js')]) {
+  for (const raw of [read('static/index.html'), read('static/app.js')]) {
+    const src = raw.replace(/\\'/g, "'"); // app.js escapes apostrophes in strings
     assert.ok(!src.includes('home-roles'));
     assert.ok(!src.includes('Guest, Friend or CAF?'));
     assert.ok(src.includes('home-desc-box'));
