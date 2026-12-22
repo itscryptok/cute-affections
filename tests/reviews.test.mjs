@@ -43,9 +43,9 @@ test('carousel: real first, samples fill to 7, gone at 7 real', () => {
     ['r1','r2','r3','r4','r5','r6','r7']);
 });
 
-test('homepage heading User reviews, sample label only on sample cards, write link', () => {
+test('homepage heading Reviews, sample label only on sample cards, write link', () => {
   const html = read('static/index.html');
-  assert.ok(html.includes('<h2 class="reviews-title">User reviews</h2>'));
+  assert.ok(html.includes('<h2 class="reviews-title">Reviews</h2>'));
   assert.ok(html.includes('href="#/reviews">Write a review</a>'));
   assert.equal((html.match(/badge sample">Sample CAF/g) || []).length, 6);
   const app = read('static/app.js');
