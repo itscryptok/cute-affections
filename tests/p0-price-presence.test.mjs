@@ -68,7 +68,7 @@ test('HSTS present on api, next pages and static headers', () => {
   }
 });
 
-test('homepage: green online/waiting/active-chats line + 7 labeled sample reviews', () => {
+test('homepage: presence line hidden at zero, else xx online, xx in a chat + 7 labeled sample reviews', () => {
   const html = read('static/index.html');
   assert.ok(html.includes('id="online-count"'));
   assert.equal((html.match(/class="review-card"/g) || []).length, 7);
@@ -80,8 +80,9 @@ test('homepage: green online/waiting/active-chats line + 7 labeled sample review
   assert.equal((html.match(/badge sample">Sample CAF/g) || []).length, 6);
   const app = read('static/app.js');
   assert.ok(app.includes('function wireReviews()'));
-  assert.ok(app.includes('activeChats'));
-  assert.ok(app.includes("' active chats'") || app.includes('active chats'));
+  assert.ok(app.includes("total + ' online, ' + inChat + ' in a chat</span>'"));
+  assert.ok(app.includes('el.hidden = true'));
+  assert.ok(!app.includes('No one online right now'));
   assert.ok(app.includes('goManual'));
   assert.ok(read('static/style.css').includes('.reviews-track.is-manual'));
 });
