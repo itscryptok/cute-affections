@@ -142,13 +142,16 @@ test('homepage read more expand: talk-buddy text hidden on landing, fancy box on
   assert.ok(css.includes('.home-desc-head .headline-line--one{font-weight:400'));
   assert.ok(css.includes('.home-desc-head .headline-line--two{'));
   // Owner Dec 22: small free/sign-up note directly below headline,
-  // above read more, on homepage + chat gate (+ Next mirror).
-  for (const src of [read('static/index.html'), read('static/app.js')]) {
-    const note = '<p class="home-free-note">Free to use. Sign up optional.</p>';
-    assert.ok(src.includes(note));
+  // with "read more" on the SAME line, homepage + chat gate (+ Next mirror).
+  for (const [src, introId] of [[read('static/index.html'), 'home-intro'], [read('static/app.js'), 'chat-home-intro']]) {
+    const note = '<p class="home-free-note">Free to use. Sign up optional. <button type="button" class="home-more-less" data-home-more aria-expanded="false" aria-controls="' + introId + '">read more</button></p>';
+    assert.ok(src.includes(note), introId);
     assert.ok(src.indexOf(note) > src.indexOf('Chat with anyone.'));
     assert.ok(src.indexOf(note) < src.indexOf('home-intro-wrap'));
+    // exactly one read-more button per surface
+    assert.equal(src.split('data-home-more').length - 1, src === read('static/app.js') ? 2 : 1);
   }
+  assert.ok(css.includes('.home-free-note .home-more-less{display:inline;min-height:0'));
   assert.ok(read('src/app/page.js').includes('<p className="home-free-note">Free to use. Sign up optional.</p>'));
   assert.ok(css.includes('.home-free-note{margin:5px auto 0;text-align:center;font-size:13px;font-weight:400'));
 });
