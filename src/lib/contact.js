@@ -24,6 +24,7 @@ export const CONTACT_TOPICS = [
   'Payments & subscriptions',
   'CAF question',
   'Technical problem',
+  'Report an issue',
   'Other',
 ];
 
