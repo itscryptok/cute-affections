@@ -108,13 +108,13 @@ test('homepage headline: one line fits phone width with margin', () => {
   assert.ok(css.includes('flex-wrap:nowrap'));
 });
 
-test('homepage read more expand: talk-buddy text hidden on landing, fancy box on expand', () => {
+test('homepage read more expand: chat-buddy text hidden on landing, fancy box on expand', () => {
   for (const src of [read('static/index.html'), read('static/app.js')]) {
     assert.ok(!src.includes('home-roles'));
     assert.ok(!src.includes('Guest, Friend or CAF?'));
     assert.ok(src.includes('home-desc-box'));
-    assert.ok(src.includes('Build talk-buddy companionship'));
-    assert.ok(src.includes('Do you know Some folks are just gifted with the right words for every situation and time. Build talk-buddy companionship'));
+    assert.ok(src.includes('Build chat-buddy companionship'));
+    assert.ok(src.includes('Do you know Some folks are just gifted with the right words for every situation and time. Build chat-buddy companionship'));
   }
   assert.ok(read('static/index.html').includes('id="home-intro" hidden'));
   assert.ok(read('static/app.js').includes('id="chat-home-intro" hidden'));
