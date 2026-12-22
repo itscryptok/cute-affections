@@ -7,7 +7,7 @@ asynchronously: page load pings API health, every call gates behind it and
 transient failures auto-retry up to ~90s behind a calm "Connecting…" state.
 
 - `index.html` — shell + instant landing + SEO/OG meta (Batch 7: absolute
-  canonical/OG/Twitter/JSON-LD on https://cute-affections.onrender.com/)
+  canonical/OG/Twitter/JSON-LD on https://cuteyea.com/)
 - `sitemap.xml` / `robots.txt` — Batch 7; only `/` is indexable (hash
   routes are unindexable — crawlers strip fragments). Swap the origin in
   these + index.html together when a real domain is connected.
