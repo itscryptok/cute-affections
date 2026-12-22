@@ -153,9 +153,9 @@ test('redirect pages: meta refresh + canonical, no inline script', () => {
   }
 });
 
-test('homepage: only space above User reviews tightened', () => {
+test('homepage: only space above User reviews tightened, then +2px', () => {
   const css = read('static/style.css');
-  assert.ok(css.includes('body[data-route="/"] .reviews-section{margin-top:10px;padding-top:6px}'));
+  assert.ok(css.includes('body[data-route="/"] .reviews-section{margin-top:12px;padding-top:6px}'));
   // Broad compact-spacing overrides must not return (owner narrowed scope).
   assert.ok(!css.includes('Homepage compact spacing'));
 });
