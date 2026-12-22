@@ -136,8 +136,9 @@
       if (kind === 'tip') { openTipModal(partner, opts.chatId || null); return; }
       if (opts.subscribed) { openManageSubModal(partner, opts.onDone, opts.onError); return; }
       if (!me) { location.hash = '#/signup'; return; }
-      if (partner.priceCents) openSubscribeModal(partner, opts.onDone, opts.onError);
-      else openAskSubscribeModal(partner, opts.onAsk);
+      // P0: partner shapes carry no amount; the payment sheet fetches it
+      // from the authenticated quote endpoint after this Subscribe tap.
+      openSubscribeModal(partner, opts.onDone, opts.onError, opts.onAsk);
     }
     root.addEventListener('click', function (e) {
       var tipLink = e.target.closest('[data-money-tip]');
@@ -684,11 +685,13 @@
     function render(d) {
       var on = (d && d.online) || {}, wait = (d && d.waiting) || {};
       var total = Number(on.total) || 0, waiting = Number(wait.total) || 0;
+      var activeChats = Number(d && d.activeChats) || 0;
       el.className = 'online-count' + (total ? '' : ' is-quiet');
       el.innerHTML = '<span class="online-dot" aria-hidden="true"></span><span>' +
         (total
           ? total + (total === 1 ? ' person' : ' people') + ' online now' +
-            ' · ' + waiting + ' waiting to chat'
+            ' · ' + waiting + ' waiting to chat' +
+            ' · ' + activeChats + (activeChats === 1 ? ' active chat' : ' active chats')
           : 'No one online right now — An Admin agent checks in regularly to help with anything.') +
         '</span>';
     }
@@ -700,11 +703,93 @@
     var timer = setInterval(tick, 15000);
     onCleanup(function () { stopped = true; clearInterval(timer); });
   }
+  /* Sample reviews carousel (owner Dec 21 2026): slow auto-scroll
+     marquee until the visitor swipes, scrolls or clicks a dot — then
+     manual control only (snap + dots). Sample reviews, not real users. */
+  function wireReviews() {
+    var track = document.getElementById('reviews-track');
+    var dotsWrap = document.getElementById('reviews-dots');
+    if (!track || !dotsWrap || track.dataset.wired) return;
+    track.dataset.wired = '1';
+    var cards = Array.prototype.slice.call(track.querySelectorAll('.review-card'));
+    if (!cards.length) return;
+    var manual = false, raf = 0, dir = 1, last = 0, visible = true, pos = track.scrollLeft;
+    var reduced = false;
+    try { reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
+    var dots = cards.map(function (card, i) {
+      var d = document.createElement('button');
+      d.type = 'button'; d.className = 'reviews-dot' + (i === 0 ? ' is-active' : '');
+      d.setAttribute('aria-label', 'Show sample review ' + (i + 1) + ' of ' + cards.length);
+      d.addEventListener('click', function () {
+        goManual();
+        track.scrollTo({ left: card.offsetLeft - (track.clientWidth - card.clientWidth) / 2, behavior: 'smooth' });
+      });
+      dotsWrap.appendChild(d);
+      return d;
+    });
+    function activeIndex() {
+      var center = track.scrollLeft + track.clientWidth / 2, best = 0, bestDist = Infinity;
+      cards.forEach(function (card, i) {
+        var dist = Math.abs(card.offsetLeft + card.clientWidth / 2 - center);
+        if (dist < bestDist) { bestDist = dist; best = i; }
+      });
+      return best;
+    }
+    var scrollTick = false;
+    track.addEventListener('scroll', function () {
+      if (scrollTick) return; scrollTick = true;
+      requestAnimationFrame(function () {
+        scrollTick = false;
+        var i = activeIndex();
+        dots.forEach(function (d, j) { d.classList.toggle('is-active', j === i); });
+      });
+    }, { passive: true });
+    function goManual() {
+      if (manual) return;
+      manual = true;
+      track.classList.add('is-manual');
+      if (raf) cancelAnimationFrame(raf);
+      raf = 0;
+    }
+    ['pointerdown', 'touchstart', 'wheel'].forEach(function (ev) {
+      track.addEventListener(ev, goManual, { passive: true });
+    });
+    track.addEventListener('keydown', goManual);
+    var observer = null;
+    if ('IntersectionObserver' in window) {
+      observer = new IntersectionObserver(function (entries) {
+        visible = entries[0] && entries[0].isIntersecting;
+      }, { threshold: 0.15 });
+      observer.observe(track);
+    }
+    function step(ts) {
+      if (manual || !document.body.contains(track)) return;
+      raf = requestAnimationFrame(step);
+      if (!visible || document.hidden) { last = ts; return; }
+      if (!last) last = ts;
+      var dt = Math.min(64, ts - last); last = ts;
+      var max = track.scrollWidth - track.clientWidth;
+      if (max <= 0) return;
+      // Keep a float position: sub-pixel scrollLeft increments round
+      // back to the same integer and the drift would never move.
+      pos += dir * 0.028 * dt; // ~28px/s slow drift
+      if (pos >= max) { pos = max; dir = -1; }
+      else if (pos <= 0) { pos = 0; dir = 1; }
+      track.scrollLeft = pos;
+    }
+    if (!reduced) raf = requestAnimationFrame(step);
+    onCleanup(function () {
+      manual = true;
+      if (raf) cancelAnimationFrame(raf);
+      if (observer) observer.disconnect();
+    });
+  }
   function viewHome(seq) {
     app.innerHTML = HOME_HTML;
     reloadView = function () { viewHome(seq); };
     wireHomeDesc();
     wireOnlineCount(document.getElementById('online-count'));
+    wireReviews();
     var btn = document.getElementById('start-chat');
     var adult = document.getElementById('start-adult');
     var err = document.getElementById('start-error');
@@ -1050,6 +1135,9 @@
   }
   function editProfileForm(u, self) {
     var isCaf = u.role === 'CAF';
+    // Own suggested amount lives only on the self record (public user
+    // shapes carry no priceCents since the P0 strip).
+    var ownPriceCents = self ? self.priceCents : null;
     var avatarStatus = (self && self.avatarStatus) || 'NONE';
     var avatarNote = avatarStatus === 'PENDING_REVIEW'
       ? '<p class="muted field-note">Your current photo is visible and awaiting admin review.</p>'
@@ -1080,9 +1168,9 @@
           '<p class="muted field-note">Pick a preferred tier to suggest to friends while chatting, or none — you can always suggest a different tier in chat.</p>' +
           '<div class="price-options">' +
           [1000, 2000, 3000, 4000].map(function (t) {
-            return '<label class="price-option"><input type="radio" name="priceCents" value="' + t + '"' + (u.priceCents === t ? ' checked' : '') + '><span>' + money(t) + '<small>/month</small></span></label>';
+            return '<label class="price-option"><input type="radio" name="priceCents" value="' + t + '"' + (ownPriceCents === t ? ' checked' : '') + '><span>' + money(t) + '<small>/month</small></span></label>';
           }).join('') +
-          '<label class="price-option"><input type="radio" name="priceCents" value=""' + (!u.priceCents ? ' checked' : '') + '><span>None<small>suggest in chat</small></span></label>' +
+          '<label class="price-option"><input type="radio" name="priceCents" value=""' + (!ownPriceCents ? ' checked' : '') + '><span>None<small>suggest in chat</small></span></label>' +
           '</div></fieldset>'
         : '') +
       '<p class="error status-line" data-edit-error role="alert"></p>' +
@@ -1381,9 +1469,7 @@
           '<button class="ghost" data-action="sub-action" data-sub="cancel" data-handle="' + esc(u.handle) + '">Cancel at period end</button>' +
           '<span class="muted"> Access continues to period end; undo in <a href="#/subscriptions">Subscriptions</a>.</span>' +
           '<p class="error status-line" data-sub-error></p></div>';
-        else if (!u.priceCents) subBox = '<div style="margin-top:14px"><button data-action="subscribe-ask" data-handle="' + esc(u.handle) + '" data-name="' + esc(u.displayName) + '">Subscribe</button>' +
-          '<p class="error status-line" data-sub-error></p></div>';
-        else subBox = '<div style="margin-top:14px"><button data-action="subscribe-open" data-handle="' + esc(u.handle) + '" data-name="' + esc(u.displayName) + '" data-price="' + esc(u.priceCents) + '">' +
+        else subBox = '<div style="margin-top:14px"><button data-action="subscribe-open" data-handle="' + esc(u.handle) + '" data-name="' + esc(u.displayName) + '">' +
           'Subscribe</button>' +
           '<p class="error status-line" data-sub-error></p></div>';
       }
@@ -2413,23 +2499,60 @@
      price and confirms before any subscribe POST is sent. */
   var subBackdrop = null;
   function closeSubscribeModal() { if (subBackdrop) { subBackdrop.remove(); subBackdrop = null; } }
-  function openSubscribeModal(partner, onDone, onError) {
+  function openSubscribeModal(partner, onDone, onError, onAsk) {
     closeSubscribeModal();
     var subKey = idemKey();
     var name = partner.displayName || partner.handle;
+    var priceCents = null; // revealed only by the authenticated quote below
     subBackdrop = document.createElement('div');
     subBackdrop.className = 'modal-backdrop';
     subBackdrop.innerHTML = '<div class="modal card" role="dialog" aria-modal="true" aria-label="Confirm subscription">' +
        '<h3 style="margin-top:0">Subscribe to ' + esc(name) + ' <span class="muted">@' + esc(partner.handle) + '</span></h3><div data-sub-body>' +
-      '<p style="font-size:22px"><b>' + money(partner.priceCents) + '/month</b></p>' +
-      '<p class="muted">Suggested by ' + esc(name) + ' (CAF). Recipient: <b>@' + esc(partner.handle) + '</b> (registered CAF). Unlocks their private diary DM and <b>priority matching to this CAF next time you log on</b>. Cancel anytime — access continues to the end of the paid period. Payment is completed securely on Whop checkout (20% platform cut); if Whop checkout is unavailable, this is recorded as a clearly labelled mock with no real charge.</p>' +
+      '<p class="muted">Loading subscription details…</p>' +
       '<p class="error status-line" data-sub-modal-error></p>' +
-      '<div class="row"><button data-sub-confirm>Confirm — subscribe ' + money(partner.priceCents) + '/month</button>' +
-      '<button type="button" class="ghost" data-sub-cancel>Not now</button></div></div></div>';
+      '<div class="row"><button type="button" class="ghost" data-sub-cancel>Not now</button></div></div></div>';
     document.body.appendChild(subBackdrop);
+    var backdrop = subBackdrop;
+    function bodyEl() { return backdrop.querySelector('[data-sub-body]'); }
+    function showError(msg) {
+      var el = backdrop.querySelector('[data-sub-modal-error]');
+      if (el) el.textContent = msg;
+    }
+    // Payment-sheet quote: authenticated, after the Subscribe tap — the
+    // first moment this CAF's amount is shown to this user.
+    api('/api/subscribe?handle=' + encodeURIComponent(partner.handle)).then(function (q) {
+      if (!backdrop.isConnected) return;
+      if (q && q.caf && q.caf.displayName) name = q.caf.displayName;
+      priceCents = q && q.priceCents ? Number(q.priceCents) : null;
+      if (!priceCents) {
+        bodyEl().innerHTML =
+          '<p class="muted">This CAF has not suggested a subscription amount yet. ' +
+          'Ask them to suggest one in chat — accepting gives you priority matching to them next time you log on. ' +
+          'Payment is completed on Whop checkout; if Whop is unavailable it records as a clearly labelled mock with no real charge.</p>' +
+          '<p class="error status-line" data-sub-modal-error></p>' +
+          '<div class="row">' + (onAsk ? '<button data-ask-send>Ask @' + esc(partner.handle) + ' to suggest</button>' : '<a class="button" href="#/chat">Chat free — ask them to suggest</a>') +
+          '<button type="button" class="ghost" data-sub-cancel>Not now</button></div>';
+        return;
+      }
+      bodyEl().innerHTML =
+        '<p style="font-size:22px"><b>' + money(priceCents) + '/month</b></p>' +
+        '<p class="muted">Suggested by ' + esc(name) + ' (CAF). Recipient: <b>@' + esc(partner.handle) + '</b> (registered CAF). Unlocks their private diary DM and <b>priority matching to this CAF next time you log on</b>. Cancel anytime — access continues to the end of the paid period. Payment is completed securely on Whop checkout (20% platform cut); if Whop checkout is unavailable, this is recorded as a clearly labelled mock with no real charge.</p>' +
+        '<p class="error status-line" data-sub-modal-error></p>' +
+        '<div class="row"><button data-sub-confirm>Confirm — subscribe ' + money(priceCents) + '/month</button>' +
+        '<button type="button" class="ghost" data-sub-cancel>Not now</button></div>';
+    }).catch(function (err) {
+      if (!backdrop.isConnected) return;
+      if (err && err.status === 401) { closeSubscribeModal(); location.hash = '#/login'; return; }
+      bodyEl().innerHTML =
+        '<p class="error status-line" data-sub-modal-error></p>' +
+        '<div class="row"><button type="button" class="ghost" data-sub-cancel>Close</button></div>';
+      showError(err.message || 'Could not load subscription details.');
+      if (onError) onError(err.message);
+    });
     subBackdrop.addEventListener('click', function (e) {
       if (e.target === subBackdrop || e.target.closest('[data-sub-cancel]')) { closeSubscribeModal(); return; }
-      if (!e.target.closest('[data-sub-confirm]')) return;
+      if (e.target.closest('[data-ask-send]')) { closeSubscribeModal(); if (onAsk) onAsk(); return; }
+      if (!e.target.closest('[data-sub-confirm]') || !priceCents) return;
       var btn = subBackdrop.querySelector('[data-sub-confirm]');
       var errEl = subBackdrop.querySelector('[data-sub-modal-error]');
       btn.disabled = true; btn.textContent = 'Subscribing…'; errEl.textContent = '';
@@ -2438,13 +2561,12 @@
         closeSubscribeModal();
         if (onDone) onDone(d);
       }).catch(function (err) {
-        btn.disabled = false; btn.textContent = 'Confirm — subscribe ' + money(partner.priceCents) + '/month';
+        btn.disabled = false; btn.textContent = 'Confirm — subscribe ' + money(priceCents) + '/month';
         errEl.textContent = err.message;
         if (onError) onError(err.message);
       });
     });
   }
-
 
   /* Manage subscription sheet (second tap on Subscribed icon): cancel at
      period end / undo — existing paths preserved. */
@@ -2999,8 +3121,13 @@
     } else if (action === 'subscribe-ask') {
       openAskSubscribeModal({ handle: handle, displayName: btn.getAttribute('data-name') }, function () { location.hash = '#/chat'; });
     } else if (action === 'subscribe-open') {
-      openSubscribeModal({ handle: handle, displayName: btn.getAttribute('data-name'), priceCents: Number(btn.getAttribute('data-price')) },
-        function () { if (reloadView) reloadView(); });
+      openSubscribeModal({ handle: handle, displayName: btn.getAttribute('data-name') },
+        function () { if (reloadView) reloadView(); },
+        function (msg) {
+          var slot = btn.closest('.card') && btn.closest('.card').querySelector('[data-sub-error]');
+          if (slot) slot.textContent = msg;
+        },
+        function () { location.hash = '#/chat'; });
     } else if (action === 'sub-action') {
       btn.disabled = true;
       post('/api/subscribe', { handle: handle, action: btn.getAttribute('data-sub') })
