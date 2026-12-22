@@ -4,7 +4,7 @@ import { db } from '@/lib/db';
 import { ensureParticipant } from '@/lib/random';
 import { createTip } from '@/lib/whop';
 import { notify } from '@/lib/notify';
-import { isCaf, recordLedger, grantTipPriority } from '@/lib/payments';
+import { isCaf, recordLedger, grantTipPriority, ensurePayerAnonColumns } from '@/lib/payments';
 import { triggerLazyOnboarding } from '@/lib/earnings';
 import { clientIp, checkLimits, LIMITS } from '@/lib/rate-limit';
 
@@ -18,6 +18,8 @@ import { clientIp, checkLimits, LIMITS } from '@/lib/rate-limit';
 // back-compat with older clients and ignored.
 export async function POST(req) {
   const { participant, user, anon, anonToken } = await ensureParticipant();
+  await ensurePayerAnonColumns().catch(()=>{});
+  const payerAnonId = user ? null : (anon?.id || participant.anonId || null);
   if (anon?.status === 'BANNED') return NextResponse.json({ error: 'This session is banned.' }, { status: 403 });
   const limited = checkLimits([
     { ...LIMITS.tipActor, key: user ? `user:${user.id}` : `participant:${participant.id}`,
@@ -55,7 +57,7 @@ export async function POST(req) {
   const tip = await db.tip.create({ data: {
     id: tipId,
     idempotencyKey: idem, currency: 'USD', chatId: typeof chatId === 'string' ? chatId.slice(0, 64) : (participant.currentChatId || null),
-    payerParticipantId: participant.id, payerUserId: user?.id || null, payerLabel: participant.displayName,
+    payerParticipantId: participant.id, payerAnonId, payerUserId: user?.id || null, payerLabel: participant.displayName,
     recipientUserId: recipient.id, recipientHandle: recipient.handle,
     recipientSubaccountId: t.recipientSubaccountId, amountCents: t.amountCents,
     platformCutCents: t.platformCutCents, netCents: t.netCents, whopTipId: t.tipId,
@@ -71,12 +73,12 @@ export async function POST(req) {
       anonToken: anonToken || null, tipId: tip.id, whopTipId: t.tipId, checkoutUrl: t.checkoutUrl,
       recipientHandle: recipient.handle, recipientSubaccountId: t.recipientSubaccountId,
       amountCents: t.amountCents, platformCutCents: t.platformCutCents, netCents: t.netCents,
-      priority: false,
-      message: 'Continue to Whop checkout to pay this tip. It counts once Whop confirms payment.' });
+      priority: false, guest: !user,
+      message: (!user?'Guest checkout on Whop — no account needed, and no diary, priority or subscription is unlocked. ':'')+'Continue to Whop checkout to pay this tip. It counts once Whop confirms payment.' });
   }
   await triggerLazyOnboarding(recipient, 'first-tip');
   await recordLedger({ type: 'TIP', sourceId: tip.id,
-    payerUserId: user?.id || null, payerHandle: user?.handle || null, payerLabel: participant.displayName,
+    payerUserId: user?.id || null, payerAnonId, payerHandle: user?.handle || null, payerLabel: participant.displayName,
     recipientUserId: recipient.id, recipientHandle: recipient.handle,
     recipientSubaccountId: t.recipientSubaccountId, amountCents: t.amountCents,
     platformCutCents: t.platformCutCents, netCents: t.netCents, status: 'PAID', mock: true,
@@ -91,7 +93,7 @@ export async function POST(req) {
     anonToken: anonToken || null, tipId: tip.id, whopTipId: t.tipId, checkoutUrl: null,
     recipientHandle: recipient.handle, recipientSubaccountId: t.recipientSubaccountId,
     amountCents: t.amountCents, platformCutCents: t.platformCutCents, netCents: t.netCents,
-    priority: !!credit, priorityCreditId: credit?.id || null,
+    priority: !!credit, guest: !user, priorityCreditId: credit?.id || null,
     message: t.whopBlocked
       ? 'Whop checkout is unavailable right now, so this tip was recorded as mock — no real charge or payout.'
       : 'Tip recorded (mock checkout — no real charge or payout).' });
