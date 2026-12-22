@@ -710,21 +710,30 @@
      second visitor sees the first person online (Dec 22 bug). */
   function wireOnlineCount(el) {
     if (!el) return;
-    el.className = 'online-count is-quiet';
-    el.innerHTML = '<span class="online-dot" aria-hidden="true"></span><span>Checking who\u2019s online\u2026</span>';
+    // Nothing displays until someone else is online (owner Dec 22).
+    el.className = 'online-count';
+    el.hidden = true;
+    el.innerHTML = '';
     var stopped = false;
     function render(d) {
-      var on = (d && d.online) || {}, wait = (d && d.waiting) || {};
-      var total = Number(on.total) || 0, waiting = Number(wait.total) || 0;
-      var activeChats = Number(d && d.activeChats) || 0;
-      el.className = 'online-count' + (total ? '' : ' is-quiet');
+      var on = (d && d.online) || {};
+      var total = Number(on.total) || 0;
+      if (!total) {
+        el.hidden = true;
+        el.innerHTML = '';
+        return;
+      }
+      var inChat = Number(d && d.inChat);
+      if (!isFinite(inChat)) {
+        // Older API fallback: people in chats ≈ 2 per active chat,
+        // capped at the self-excluded online total.
+        inChat = Math.min(total, (Number(d && d.activeChats) || 0) * 2);
+      }
+      inChat = Math.max(0, Math.min(total, inChat));
+      el.className = 'online-count';
+      el.hidden = false;
       el.innerHTML = '<span class="online-dot" aria-hidden="true"></span><span>' +
-        (total
-          ? total + (total === 1 ? ' person' : ' people') + ' online now' +
-            ' · ' + waiting + ' waiting to chat' +
-            ' · ' + activeChats + (activeChats === 1 ? ' active chat' : ' active chats')
-          : 'No one online right now — An Admin agent checks in regularly to help with anything.') +
-        '</span>';
+        total + ' online, ' + inChat + ' in a chat</span>';
     }
     function tick() {
       if (stopped) return;
