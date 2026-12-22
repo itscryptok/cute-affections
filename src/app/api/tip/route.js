@@ -50,9 +50,10 @@ export async function POST(req) {
   if (!amt || amt < 100 || amt > 50000) return NextResponse.json({ error: 'Tip must be between $1 and $500.' }, { status: 400 });
 
   const tipId = crypto.randomUUID();
+  const inChat = !!(chatId || participant.currentChatId);
   const t = await createTip({
-    payerLabel: participant.displayName, payerUserId: user?.id || null,
     recipient, amountCents: amt, referenceId: tipId,
+    returnPath: inChat ? '#/chat?payment=tip' : `#/u/${recipient.handle}`,
     idempotencyKey: idem ? `cuteyea-tip-${idem}` : `cuteyea-tip-${tipId}`,
   });
   const live = !t.mock && !!t.checkoutUrl;
@@ -100,8 +101,8 @@ export async function POST(req) {
   const credit = user ? await grantTipPriority({ payer: user, caf: recipient, tipId: tip.id }).catch(() => null) : null;
   await notify(recipient.id, { type:'TIP_RECEIVED',
     title:`You received a $${(t.amountCents/100).toFixed(2)} tip`,
-    body:`From ${participant.displayName} — you receive $${(t.netCents/100).toFixed(2)} after the platform cut (mock checkout — no real charge or payout).`,
-    actorHandle: user?.handle || null, link:'#/subscriptions' });
+    body:`You receive $${(t.netCents/100).toFixed(2)} after the platform cut (mock checkout — no real charge or payout).`,
+    actorHandle: null, link:'#/subscriptions' });
   return NextResponse.json({ ok: true, mock: true, status: 'PAID',
     whopBlocked: !!t.whopBlocked, reason: t.reason || null,
     anonToken: anonToken || null, tipId: tip.id, whopTipId: t.tipId, checkoutUrl: null,
