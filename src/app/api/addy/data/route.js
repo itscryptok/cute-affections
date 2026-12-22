@@ -27,7 +27,7 @@ export async function GET(req) {
     Number(new URL(req.url).searchParams.get('activityMinutes')) || 20));
 
   const [users, reports, randomReports, flaggedDms, flaggedRandom, flaggedPosts,
-    anons, participants, ledger, subs, auditLog] = await Promise.all([
+    anons, participants, ledger, subs, tips, auditLog] = await Promise.all([
     db.user.findMany({ orderBy: { createdAt: 'desc' }, take: 1000 }),
     db.report.findMany({ orderBy: { createdAt: 'desc' }, take: 200, include: { reporter: true, reported: true } }),
     db.randomReport.findMany({ orderBy: { createdAt: 'desc' }, take: 200 }),
@@ -41,6 +41,7 @@ export async function GET(req) {
     db.participant.findMany({ take: 1000 }),
     db.paymentLedger.findMany({ orderBy: { createdAt: 'desc' }, take: 1000 }).catch(() => []),
     db.subscription.findMany({ include: { client: true, caf: true }, orderBy: { createdAt: 'desc' }, take: 500 }),
+    db.tip.findMany({ orderBy: { createdAt: 'desc' }, take: 200 }).catch(() => []),
     db.adminAuditLog.findMany({ orderBy: { createdAt: 'desc' }, take: 50 }),
   ]);
   const activity = await listActivity(activityMinutes).catch(() => ({ sinceMinutes: activityMinutes, events: [], people: [] }));
@@ -129,7 +130,7 @@ export async function GET(req) {
     }
     fn(ledgerByUser.get(userId));
   };
-  for (const l of ledger) {
+  for (const l of ledger.filter((x) => ['PAID', 'ACTIVE'].includes(x.status))) {
     bumpLedger(l.recipientUserId, (s) => {
       s.payments += 1;
       if (l.type === 'TIP') s.tipsReceivedCents += l.netCents; else s.subsReceivedCents += l.netCents;
@@ -157,7 +158,29 @@ export async function GET(req) {
   for (const u of userRows) kinds[u.kind] = (kinds[u.kind] || 0) + 1;
   const humanCafs = userRows.filter((u) => u.kind === 'human' && u.role === 'CAF' && u.status !== 'DELETED').length;
 
+  const ledgerTipIds = new Set(ledger.filter((l) => l.type === 'TIP').map((l) => l.sourceId));
+  const payments = [
+    ...ledger.map((l) => ({
+      id: l.id, kind: 'ledger', type: l.type, status: l.status, mock: l.mock !== false,
+      amountCents: l.amountCents, platformCutCents: l.platformCutCents, netCents: l.netCents,
+      payerLabel: guestLabel(l.payerLabel) || l.payerHandle || 'Guest',
+      recipientHandle: l.recipientHandle, whopRef: l.whopRef, createdAt: l.createdAt,
+      refundable: ['PAID', 'ACTIVE'].includes(l.status),
+      refundNote: l.status === 'REFUNDED' ? 'Refunded to payer'
+        : l.mock === false && !/^pay_/.test(String(l.whopRef || '')) ? 'Settled, no pay_ id stored — refund in Whop dashboard' : null,
+    })),
+    ...tips.filter((t) => !ledgerTipIds.has(t.id)).map((t) => ({
+      id: t.id, kind: 'tip', type: 'TIP', status: t.status, mock: false,
+      amountCents: t.amountCents, platformCutCents: t.platformCutCents, netCents: t.netCents,
+      payerLabel: guestLabel(t.payerLabel), recipientHandle: t.recipientHandle,
+      whopRef: t.whopTipId, createdAt: t.createdAt, refundable: false,
+      refundNote: t.status === 'PENDING_PAYMENT'
+        ? 'Pending Whop settlement — refund available once payment is confirmed' : `Tip ${t.status.toLowerCase()} — nothing to refund`,
+    })),
+  ].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+
   return NextResponse.json({
+    payments,
     overview: {
       openFlagged: flagged.filter((f) => f.status === 'OPEN').length,
       totalFlagged: flagged.length,
