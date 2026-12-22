@@ -194,6 +194,18 @@ test('homepage/chat gate: slide-to-start, no 18+ checkbox, certification text ke
   assert.ok(app.includes("store.set('ca_adult', '1')")); // sliding = attestation
   assert.ok(css.includes('.slide-handle{position:absolute;left:4px'));
   assert.ok(css.includes('touch-action:none'));
+  // Firefox/older-phone hang (owner Dec 22): pointer + touch/mouse
+  // fallback, bounded Connecting (no 90s wake hang), CORS allows the
+  // x-chat-client header every API call sends.
+  assert.ok(app.includes('window.PointerEvent'));
+  assert.ok(app.includes("'touchstart'") && app.includes("'touchmove'") && app.includes("'mousedown'"));
+  assert.ok(app.includes('lostpointercapture'));
+  assert.ok(app.includes('function fetchWithTimeout'));
+  assert.ok(app.includes('timeout: 12000, wakeMs: 20000'));
+  assert.ok(app.includes('Still connecting'));
+  const mw = read('src/middleware.js');
+  assert.ok(mw.includes('x-anon-token,x-chat-client,x-request-id'));
+  assert.ok(mw.includes('x-request-id,x-anon-token')); // exposed for client read
 });
 
 test('homepage: Share this app below Reviews box, native share + copy fallback', () => {
