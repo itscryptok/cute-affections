@@ -64,27 +64,25 @@ function TipModal({ partner, onClose }) {
   const [done, setDone] = useState(null);
   async function submit(e) {
     e.preventDefault(); setErr('');
-    const f = new FormData(e.target);
     try {
-      const d = await post('/api/tip', { handle: partner.handle, amountCents: amount, payerName: f.get('payerName'), cardLast4: f.get('cardLast4') });
+      const d = await post('/api/tip', { handle: partner.handle, amountCents: amount });
+      if (d.checkoutUrl) { window.location.href = d.checkoutUrl; return; }
       setDone(d);
     } catch (x) { setErr(x.message); }
   }
   return <div className="modal-backdrop" onClick={onClose}><div className="modal card" onClick={e => e.stopPropagation()}>
     <h3 style={{ marginTop: 0 }}>Tip my time — @{partner.handle}</h3>
-    {done ? <><p className="ok">Tip sent (mock checkout). {money(done.amountCents)} to @{done.recipientHandle} via their Whop subaccount; platform cut {money(done.platformCutCents)}, they receive {money(done.netCents)}.</p>
+    {done ? <><p className="ok">{done.message || 'Tip recorded (mock checkout — no real charge or payout).'} {money(done.amountCents)} to @{done.recipientHandle} via their Whop subaccount; platform cut {money(done.platformCutCents)}, they receive {money(done.netCents)}.</p>
       <button onClick={onClose}>Done</button></>
     : <form onSubmit={submit} className="form">
       <div className="row">{[300, 500, 1000, 2000].map(a =>
         <button type="button" key={a} className={amount === a ? '' : 'ghost'} onClick={() => setAmount(a)}>{money(a)}</button>)}</div>
       <label>Custom amount (USD)<input type="number" min="1" max="500" step="1" value={amount / 100}
         onChange={e => setAmount(Math.round(Number(e.target.value) * 100))} /></label>
-      <label>Name on payment method<input name="payerName" required /></label>
-      <label>Card last 4 digits (mock checkout — no real card is charged or stored)<input name="cardLast4" required pattern="\d{4}" maxLength={4} inputMode="numeric" /></label>
       {err && <p className="error">{err}</p>}
       <div className="row"><button>Pay tip {money(amount)}</button>
       <button type="button" className="ghost" onClick={onClose}>Cancel</button></div>
-      <p className="muted">Paid to @{partner.handle}&rsquo;s Whop subaccount, minus the platform cut.</p>
+      <p className="muted">Continue to Whop checkout to pay @{partner.handle}&rsquo;s Whop subaccount, minus the 20% platform cut. Card details are entered on Whop, never here; if Whop is unavailable the tip records as a clearly labelled mock.</p>
     </form>}
   </div></div>;
 }
