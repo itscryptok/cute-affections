@@ -29,6 +29,9 @@ export function countPresence(participants, now = Date.now(), self = null) {
   // least one fresh participant (Host chats included). Self-exclusion
   // still counts your chat via your partner.
   const activeChatIds = new Set();
+  // People (not sessions) currently in a chat, self/host excluded like
+  // online.total, for the "xx online, xx in a chat" line (Dec 22).
+  let inChat = 0;
   for (const p of participants || []) {
     if (self && ((self.userId && p.userId === self.userId) ||
                  (self.anonId && p.anonId === self.anonId))) continue;
@@ -43,11 +46,14 @@ export function countPresence(participants, now = Date.now(), self = null) {
     else bucket = 'friend';
     online[bucket] += 1;
     if (bucket !== 'host') online.total += 1;
-    if (p.currentChatId) activeChatIds.add(p.currentChatId);
+    if (p.currentChatId) {
+      activeChatIds.add(p.currentChatId);
+      if (bucket !== 'host') inChat += 1;
+    }
     if (p.state === 'WAITING' && p.wantsChat) {
       waiting[bucket] += 1;
       if (bucket !== 'host') waiting.total += 1;
     }
   }
-  return { online, waiting, activeChats: activeChatIds.size, freshSeconds: ONLINE_FRESH_MS / 1000 };
+  return { online, waiting, activeChats: activeChatIds.size, inChat, freshSeconds: ONLINE_FRESH_MS / 1000 };
 }
