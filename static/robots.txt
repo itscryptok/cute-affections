@@ -3,9 +3,9 @@
 # crawlable page; hash routes (#/cafs, #/admin, ...) are never separate
 # URLs for crawlers. Nothing here needs disallowing: there are no
 # server-rendered private pages on this origin (the API is a different
-# origin and serves JSON only). When a real domain is connected, update
-# the Sitemap line below together with sitemap.xml and index.html.
+# origin and serves JSON only). Canonical domain is cuteyea.com (Dec 21 2026); keep the Sitemap
+# line below in sync with sitemap.xml and index.html.
 User-agent: *
 Allow: /
 
-Sitemap: https://cute-affections.onrender.com/sitemap.xml
+Sitemap: https://cuteyea.com/sitemap.xml
