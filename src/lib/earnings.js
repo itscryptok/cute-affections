@@ -74,12 +74,17 @@ export async function listWithdrawals(userId) {
 }
 
 export async function earningsFor(user) {
-  const [rows, withdrawals] = await Promise.all([
+  const [rows, withdrawals, pendingTips] = await Promise.all([
     db.paymentLedger.findMany({ where: { recipientUserId: user.id }, orderBy: { createdAt: 'desc' }, take: 500 }).catch(() => []),
     listWithdrawals(user.id).catch(() => []),
+    db.tip.findMany({ where: { recipientUserId: user.id, status: 'PENDING_PAYMENT' }, take: 100 }).catch(() => []),
   ]);
   const state = payoutState(user);
-  return { state, summary: summarizeEarnings(rows, withdrawals, state), withdrawals };
+  const summary = summarizeEarnings(rows, withdrawals, state);
+  // Tips at Whop checkout, not settled yet: shown so Withdraw can say why $0.
+  summary.pendingPaymentCents = pendingTips.reduce((a, t) => a + (t.netCents || 0), 0);
+  summary.pendingPaymentCount = pendingTips.length;
+  return { state, summary, withdrawals };
 }
 
 // First tip/subscription received (or Withdraw tap) flips the CAF into
