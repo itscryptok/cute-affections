@@ -223,9 +223,9 @@
         (o.placeholders.hidden ? 'hidden since ' + fmt(o.placeholders.hiddenAt)
           : 'visible until ' + o.placeholders.threshold + ' real signups, now ' + o.placeholders.realSignups) + ')' : '') + '</p>' +
       '<div class="tabs" role="tablist">' +
-      ['flagged', 'activity', 'users', 'guests', 'settings'].map(function (t) {
+      ['flagged', 'reviews', 'activity', 'users', 'guests', 'settings'].map(function (t) {
         return '<button type="button" data-tab="' + t + '" class="' + (tab === t ? 'on' : '') + '">' +
-          ({ flagged: 'Flagged conversations', activity: 'Activity log', users: 'Registered users', guests: 'Guests', settings: 'Settings' })[t] +
+          ({ flagged: 'Flagged conversations', reviews: 'Reviews' + (o.pendingReviews ? ' (' + o.pendingReviews + ' pending)' : ''), activity: 'Activity log', users: 'Registered users', guests: 'Guests', settings: 'Settings' })[t] +
           '</button>';
       }).join('') +
       '<button type="button" class="ghost" id="refresh-btn">Refresh</button></div>' +
@@ -236,10 +236,47 @@
     });
     document.getElementById('refresh-btn').addEventListener('click', loadDashboard);
     if (tab === 'flagged') renderFlagged();
+    else if (tab === 'reviews') renderReviews();
     else if (tab === 'activity') renderActivity();
     else if (tab === 'users') renderUsers();
     else if (tab === 'guests') renderGuests();
     else renderSettings();
+  }
+
+
+  /* ---- reviews moderation (Dec 21 2026): pending first ---- */
+  function renderReviews() {
+    var body = document.getElementById('tab-body');
+    var reviews = data.reviews || [];
+    body.innerHTML = '<div class="card"><h3>Reviews</h3>' +
+      '<p class="muted">Site and CAF reviews publish only after approval. ' +
+      'Check platonic rules and contact details before approving.</p>' +
+      (reviews.length ? reviews.map(function (r) {
+        return '<div class="flag-item">' +
+          '<div class="row"><span class="badge' + (r.status === 'PENDING' ? ' open' : '') + '">' + esc(r.status) + '</span>' +
+          '<span class="badge">' + (r.kind === 'CAF' ? 'CAF review @' + esc(r.cafHandle || '') : 'Site review') + '</span>' +
+          '<span class="badge">' + esc(r.rating) + '★</span>' +
+          '<span class="muted">' + esc(fmt(r.createdAt)) + '</span></div>' +
+          '<p style="margin:8px 0 2px"><b>' + esc(r.authorName) + '</b>' +
+          (r.flagReason ? ' <span class="badge banned">Flag: ' + esc(r.flagReason) + '</span>' : '') + '</p>' +
+          '<p class="preview">“' + esc(r.body) + '”</p>' +
+          (r.adminNote ? '<p class="muted">Note: ' + esc(r.adminNote) + '</p>' : '') +
+          '<div class="row">' +
+          (r.status !== 'APPROVED' ? '<button type="button" class="small" data-review-action="review-approve" data-id="' + esc(r.id) + '">Approve &amp; publish</button>' : '') +
+          (r.status !== 'REJECTED' ? '<button type="button" class="small danger" data-review-action="review-reject" data-id="' + esc(r.id) + '">Reject</button>' : '') +
+          '</div></div>';
+      }).join('') : '<p class="muted">No reviews submitted yet.</p>') +
+      '</div>';
+    body.querySelectorAll('[data-review-action]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var action = b.getAttribute('data-review-action');
+        if (action === 'review-reject' && !confirm('Reject this review? It will not be published.')) return;
+        b.disabled = true;
+        post('/api/addy/action', { action: action, id: b.getAttribute('data-id') })
+          .then(loadDashboard)
+          .catch(function (e) { alert(e.message); b.disabled = false; });
+      });
+    });
   }
 
   /* ---- flagged ---- */
