@@ -11,7 +11,7 @@
 // messages from `other` after lastReadAt (Guests have no
 // username/thread and never count). Opening the diary thread marks read.
 import { db } from './db';
-import { logError } from './monitoring';
+import { logError } from './monitoring.js';
 
 export { NOTIFICATION_TYPES } from './notification-types';
 import { NOTIFICATION_TYPES } from './notification-types';
