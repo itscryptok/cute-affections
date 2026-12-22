@@ -46,7 +46,7 @@ export async function POST(req){
     const r = await issueAuthToken(user, PURPOSE.VERIFY);
     emailVerificationSent = !!(r.sent && r.delivered);
   } catch (err) { logError('signup.verify-email', err, { detail: 'verification email failed' }); }
-  // Sample CAFs auto-hide when this signup is the 20th real account.
+  // Sample CAFs auto-hide when total accounts reach 50.
   await placeholderState(db).catch(() => null);
   await setSession(user.id, user.sessionVersion || 0);
   return NextResponse.json({user:selfUser(user), token:makeToken(user.id, user.sessionVersion || 0), emailVerificationSent});
