@@ -8,16 +8,16 @@ export const dynamic = 'force-dynamic';
 // Mirrors src/app/cafs/page.js filtering. Accepts the API param names
 // (search, timezone, language) and the page's (q, tz, lang), plus
 // `online=1` for currently-online CAFs only (presence seen <90s ago).
-// Availability / price-tier filters were removed from the UI Dec 20 2026;
-// legacy max/maxCents/avail params are still accepted for old links.
+// Availability / price-tier filters were removed from the UI Dec 20 2026.
+// Legacy max/maxCents price params are IGNORED (not just unlinked): a
+// price filter would let anyone binary-search a CAF's suggested amount,
+// which is only revealed in the authenticated payment sheet (P0).
 export async function GET(req) {
   const sp = new URL(req.url).searchParams;
   const q = (sp.get('search') || sp.get('q') || '').toLowerCase();
   const tz = sp.get('timezone') || sp.get('tz') || '';
   const lang = (sp.get('language') || sp.get('lang') || '').toLowerCase();
   const style = (sp.get('style') || '').toLowerCase();
-  const max = Number(sp.get('max') || 0);
-  const maxCents = Number(sp.get('maxCents') || 0);
   const avail = sp.get('availability') || sp.get('avail') || '';
   const onlineOnly = ['1', 'true', 'yes'].includes((sp.get('online') || '').toLowerCase());
   // Sample CAF placeholders auto-hide once real signups reach 20.
@@ -39,7 +39,6 @@ export async function GET(req) {
     (!q || `${c.displayName} ${c.handle} ${c.bio} ${c.styleTags}`.toLowerCase().includes(q)) &&
     (!tz || c.timezone === tz) && (!lang || c.languages.toLowerCase().includes(lang)) &&
     (!style || c.styleTags.toLowerCase().includes(style)) &&
-    (!max || c.priceCents <= max * 100) && (!maxCents || c.priceCents <= maxCents) &&
     (!avail || c.availability === avail) && (!onlineOnly || c.online));
   cafs = sortOnlineFirst(cafs); // online CAFs always on top by default
   const me = await currentUser().catch(() => null);
