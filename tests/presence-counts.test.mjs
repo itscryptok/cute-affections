@@ -56,4 +56,10 @@ test('activeChats counts distinct live chats, self chat via partner', () => {
   assert.equal(countPresence([a, b, c, host, idle], now).activeChats, 2);
   assert.equal(countPresence([a, b], now, { userId: 'a' }).activeChats, 1);
   assert.equal(countPresence([idle], now).activeChats, 0);
+  // inChat = people in a chat (self/host excluded), for
+  // "xx online, xx in a chat"; nobody else online => 0/0 (line hidden).
+  assert.equal(countPresence([a, b, c, host, idle], now).inChat, 3);
+  assert.equal(countPresence([a, b], now, { userId: 'a' }).inChat, 1);
+  assert.equal(countPresence([idle], now, { userId: 'i' }).inChat, 0);
+  assert.equal(countPresence([idle], now, { userId: 'i' }).online.total, 0);
 });
