@@ -2074,8 +2074,15 @@
           '<p class="muted">No payout form at signup. Your Whop subaccount setup starts only when you first earn or tap Withdraw — identity and bank/PayPal/card details are entered on Whop, never in cuteyea. ' +
           (estate.mock ? '<b>Mock mode:</b> balances display only, no real money moves yet, so available now is $0.00.' : '') + '</p>' +
           '<p>Payout status: <b>' + esc(estate.payoutReady ? 'Ready' : (estate.onboardingStarted ? 'Setup pending' : 'Not started')) + '</b></p>' +
-          '<span class="row"><button data-action="earnings-withdraw">Withdraw</button>' +
+          '<span class="row"><button data-action="earnings-withdraw"' +
+          ((es.netWithdrawableCents || 0) > 0 ? '' : ' disabled aria-disabled="true" title="Nothing to withdraw yet"') +
+          '>Withdraw</button>' +
           '<button class="ghost" data-action="earnings-setup">Set up payouts</button></span>' +
+          ((es.netWithdrawableCents || 0) > 0 ? ''
+            : '<p class="muted">Withdraw is unavailable at $0.00 — ' +
+              ((es.pendingPaymentCents || 0) > 0
+                ? money(es.pendingPaymentCents) + ' net is pending Whop settlement and becomes withdrawable once Whop confirms payment.'
+                : 'earnings appear here after a tip or subscription settles.') + '</p>') +
           '<p class="status-line" data-earnings-status aria-live="polite"></p>' +
           ((earn.withdrawals || []).length ? '<h3>Withdrawal requests</h3>' + earn.withdrawals.map(function (w) {
             return '<div>' + money(w.amountCents) + ' · ' + esc(w.status) + (w.mock ? ' · mock' : '') + ' · ' + esc(fmtDate(w.createdAt)) + '</div>';
