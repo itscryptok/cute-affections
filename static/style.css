@@ -681,17 +681,17 @@ button.danger:hover{background:#fee2e2}
 
 /* Homepage intro read more/less (owner Dec 22 correction):
    description fully hidden on landing, only small regular
-   "read more" close under headline; expanded = smaller text in
+   "read more" close under headline; expanded = larger text in
    fancy double-line lilac border box. */
 .home-intro-wrap{max-width:364px;margin:2px auto 4px;text-align:center}
 .home-intro{color:#e6defc;margin:0;text-align:center}
 .home-intro .home-motto-text{color:#fff;font-weight:700}
 .home-intro[hidden]{display:none}
 .home-desc-box{margin:12px auto 6px;padding:14px 16px;text-align:center;
-  font-size:13.5px;line-height:1.55;border-radius:14px;
+  font-size:15.5px;line-height:1.55;border-radius:14px;
   border:1px solid rgba(201,184,255,.65);background:rgba(167,139,250,.07);
   box-shadow:inset 0 0 0 3px rgba(11,21,51,.92),inset 0 0 0 4px rgba(167,139,250,.4),0 6px 24px rgba(0,0,0,.25)}
-.home-desc-head{display:block;margin:0 0 8px;font-size:16px;line-height:1.3;font-weight:400}
+.home-desc-head{display:block;margin:0 0 8px;font-size:18px;line-height:1.3;font-weight:400}
 .home-desc-head .headline-line--one{font-weight:400;color:#fff}
 .home-desc-head .headline-line--two{font-family:Georgia,'Times New Roman',serif;font-style:italic;font-weight:400;background:linear-gradient(92deg,#e9e2ff 0%,#c9b8ff 55%,#a78bfa 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:#d9ccff}
 .home-more-less{background:none;border:0;min-height:32px;padding:0 14px 6px;margin:0 auto;
