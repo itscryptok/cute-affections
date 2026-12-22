@@ -3,6 +3,7 @@ import { db } from '@/lib/db';
 import { addySession } from '@/lib/addy';
 import { listActivity } from '@/lib/activity';
 import { listReviewsForAdmin } from '@/lib/reviews';
+import { listContactMessagesForAdmin } from '@/lib/contact';
 
 export const dynamic = 'force-dynamic';
 const guestLabel = (label) => String(label || '').replace(/^Stranger\b/, 'Guest');
@@ -44,6 +45,7 @@ export async function GET(req) {
   ]);
   const activity = await listActivity(activityMinutes).catch(() => ({ sinceMinutes: activityMinutes, events: [], people: [] }));
   const reviews = await listReviewsForAdmin(200).catch(() => []);
+  const contactMessages = await listContactMessagesForAdmin(200).catch(() => []);
 
   const userById = new Map(users.map((u) => [u.id, u]));
   const participantById = new Map(participants.map((p) => [p.id, p]));
@@ -174,8 +176,11 @@ export async function GET(req) {
       } : null,
       activeSubscriptions: activeSubs.length,
       pendingReviews: reviews.filter((r) => r.status === 'PENDING').length,
+      contactMessages: contactMessages.length,
+      newContactMessages: contactMessages.filter((m) => m.status === 'NEW').length,
     },
     reviews,
+    contactMessages,
     flagged,
     users: userRows,
     guests: anons.map((a) => ({
