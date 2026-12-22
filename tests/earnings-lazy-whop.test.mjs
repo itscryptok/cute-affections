@@ -72,3 +72,44 @@ test('webhook signature: valid passes, unsigned/stale/tampered rejected', () => 
   assert.equal(verifyWhopWebhook({ ...base, rawBody: body + ' ', signature: `v1,${sig}` }).ok, false);
   assert.equal(verifyWhopWebhook({ ...base, signature: `v1,${sig}`, secret: '' }).ok, false);
 });
+
+test('subscription checkout payload carries product details (renewal requirement)', () => {
+  const sub = checkoutPayload({ subaccountId: 'biz_x', kind: 'subscription', amountCents: 1000,
+    platformCutCents: 200, metadata: {}, title: 'Cuteyea subscription — @qa', description: 'Monthly.', productId: 'prod_x' });
+  assert.equal(sub.variant.title, 'Cuteyea subscription — @qa');
+  assert.equal(sub.variant.description, 'Monthly.');
+  assert.equal(sub.variant.product_id, 'prod_x');
+  assert.equal(sub.variant.renewal_price, 10);
+  assert.equal(sub.variant.application_fee_amount, 2);
+});
+
+test('mock ledger rows are not earnings once Whop is configured', () => {
+  const rows = [
+    { type: 'TIP', status: 'PAID', mock: true, amountCents: 500, platformCutCents: 100, netCents: 400 },
+    { type: 'SUBSCRIPTION', status: 'ACTIVE', mock: false, amountCents: 1000, platformCutCents: 200, netCents: 800 },
+  ];
+  const live = summarizeEarnings(rows, [], { mock: false, payoutReady: true });
+  assert.equal(live.grossCents, 1000);
+  assert.equal(live.netWithdrawableCents, 800);
+  assert.equal(live.availableCents, 800);
+  const demo = summarizeEarnings(rows, [], { mock: true, payoutReady: false });
+  assert.equal(demo.grossCents, 1500);
+  assert.equal(demo.availableCents, 0);
+});
+
+test('Whop-blocked production checkout grants nothing (source guard)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
+  const tip = read('src/app/api/tip/route.js');
+  assert.ok(tip.includes("blocked ? 'FAILED'"));
+  assert.ok(tip.includes("{ status: 502 }"));
+  const sub = read('src/app/api/subscribe/route.js');
+  assert.ok(sub.includes("blocked ? 'FAILED'"));
+  assert.ok(sub.includes('dmUnlocked: !!wasActive'));
+  const rnd = read('src/app/api/random/route.js');
+  assert.ok(rnd.includes("status: 'FAILED'"));
+  assert.ok(rnd.includes('if (!blocked) await db.randomMessage.update'));
+  const app = read('static/app.js');
+  assert.ok(!app.includes('labelled mock'));
+  assert.ok(!app.includes('Payments are mock right now'));
+});
