@@ -686,3 +686,30 @@ button.danger:hover{background:#fee2e2}
 .home-headline .headline-line{display:block}
 .home-headline .headline-line--one{font-weight:850;letter-spacing:-.025em;color:#fff;text-shadow:0 2px 18px rgba(0,0,0,.25)}
 .home-headline .headline-line--two{font-family:Georgia,'Times New Roman',serif;font-style:italic;font-weight:700;letter-spacing:.005em;margin-top:2px;background:linear-gradient(92deg,#e9e2ff 0%,#c9b8ff 55%,#a78bfa 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:#d9ccff}
+
+/* Sample reviews carousel (owner Dec 21 2026): taller breathing space
+   below the start card; horizontal swipe cards + dots. White cards
+   always carry explicit dark text. */
+.reviews-section{width:100%;margin-top:38px;padding:30px 0 14px;min-height:360px;text-align:center}
+.reviews-title{color:#fff;font-size:24px;margin:0 0 6px}
+.reviews-note{color:#c9b8ff;font-size:13.5px;line-height:1.45;margin:0 auto 18px;max-width:380px}
+.reviews-track{display:flex;gap:14px;overflow-x:auto;padding:6px 18px 16px;
+  scroll-snap-type:none;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.reviews-track::-webkit-scrollbar{display:none}
+.reviews-track.is-manual{scroll-snap-type:x mandatory}
+.review-card{flex:0 0 82%;max-width:340px;scroll-snap-align:center;text-align:left;
+  background:#fff;color:#141b3d;border-radius:22px;padding:22px 20px 18px;
+  box-shadow:0 14px 34px rgba(0,0,0,.28);display:flex;flex-direction:column;gap:16px}
+.review-quote{margin:0;font-size:17.5px;line-height:1.6;color:#141b3d;flex:1}
+.review-who{margin:0;display:flex;align-items:center;gap:10px;color:#141b3d}
+.review-who b{color:#0b1533;margin-right:8px}
+.review-avatar{flex:none;width:42px;height:42px;border-radius:50%;display:inline-flex;
+  align-items:center;justify-content:center;font-weight:800;color:#0b1533;
+  background:linear-gradient(135deg,#c9b8ff,#a68fe8)}
+.reviews-dots{display:flex;justify-content:center;gap:8px;margin-top:4px}
+.reviews-dot{width:34px;height:34px;min-height:34px;padding:0;border-radius:50%;
+  background:transparent;display:inline-flex;align-items:center;justify-content:center}
+.reviews-dot::before{content:"";width:9px;height:9px;border-radius:50%;background:rgba(201,184,255,.45)}
+.reviews-dot:hover{background:rgba(201,184,255,.15)}
+.reviews-dot.is-active::before{background:#fff;width:11px;height:11px}
+@media (prefers-reduced-motion:reduce){.reviews-track{scroll-behavior:auto}}
