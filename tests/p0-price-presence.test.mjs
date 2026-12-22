@@ -77,3 +77,11 @@ test('homepage: green online/waiting/active-chats line + 7 labeled sample review
   assert.ok(app.includes('goManual'));
   assert.ok(read('static/style.css').includes('.reviews-track.is-manual'));
 });
+
+test('homepage earn-as-CAF line with icon and underlined how-it-works link, no amounts', () => {
+  const html = read('static/index.html');
+  assert.ok(html.includes('You can earn as a CAF. <a href="#/how-it-works">See how it works</a>'));
+  assert.ok(html.includes('earn-caf-icon'));
+  const css = read('static/style.css');
+  assert.ok(/\.earn-caf a\{[^}]*text-decoration:underline/.test(css));
+});
