@@ -5,12 +5,13 @@
    traffic is network-only, never cached. New workers skipWaiting
    immediately, purge old caches, claim clients; the page reloads
    once on controllerchange — no reinstall, no manual Update tap. */
-var VERSION = 'cuteyea-shell-v52';
+var VERSION = 'cuteyea-shell-v53';
 var SHELL = [
   './',
   'index.html',
   'style.css',
   'app.js',
+  'splash.js',
   'config.js',
   'manifest.webmanifest',
   'logo.png',
@@ -20,7 +21,7 @@ var SHELL = [
   'icon-maskable-512.png',
   'apple-touch-icon.png'
 ];
-var CORE = /(^|\/)(index\.html|app\.js|style\.css|config\.js|manifest\.webmanifest|sw\.js)$/;
+var CORE = /(^|\/)(index\.html|app\.js|splash\.js|style\.css|config\.js|manifest\.webmanifest|sw\.js)$/;
 
 self.addEventListener('install', function (event) {
   event.waitUntil(

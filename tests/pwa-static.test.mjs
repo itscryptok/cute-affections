@@ -1,0 +1,99 @@
+// Phone-path static/PWA guards (Dec 22 2026): splash 3s + external
+// splash.js (live CSP script-src 'self' blocks inline scripts — the old
+// inline splash script never ran, so the splash repeated every reload),
+// manifest/icons, SW version/precache, viewport, canonical/OG, earn line,
+// reviews carousel markup, active-chats line, redirect pages.
+// Run: node --test tests/pwa-static.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, existsSync, statSync } from 'node:fs';
+const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
+const exists = (p) => existsSync(new URL(`../${p}`, import.meta.url));
+
+test('no inline executable scripts anywhere in static pages (CSP script-src self)', () => {
+  for (const f of ['static/index.html', 'static/contact/index.html',
+    'static/about/index.html', 'static/how-it-works/index.html', 'static/addy/index.html']) {
+    const html = read(f);
+    for (const m of html.matchAll(/<script([^>]*)>/g)) {
+      assert.ok(/src=/.test(m[1]) || /application\/ld\+json/.test(m[1]),
+        `${f} has inline script: <script${m[1]}>`);
+    }
+  }
+});
+
+test('splash: 3s CSS timeline, external splash.js wired + once-per-session', () => {
+  const html = read('static/index.html');
+  assert.ok(html.includes('animation:splash-hide .01s linear 3s forwards'));
+  assert.ok(html.includes('animation:splash-fill 3s linear forwards'));
+  assert.ok(html.includes('<script src="splash.js"></script>'));
+  const splash = read('static/splash.js');
+  assert.ok(splash.includes("sessionStorage.getItem('cuteyea-splash')"));
+  assert.ok(splash.includes("route !== '/'")); // deep links skip splash
+  assert.ok(splash.includes('/api/health')); // API wakes behind splash
+  assert.ok(splash.includes('setTimeout(finish, 3100)'));
+});
+
+test('mobile viewport + canonical/OG/Twitter on cuteyea.com', () => {
+  const html = read('static/index.html');
+  assert.ok(html.includes('<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">'));
+  assert.ok(html.includes('<link rel="canonical" href="https://cuteyea.com/">'));
+  assert.ok(html.includes('<meta property="og:url" content="https://cuteyea.com/">'));
+  assert.ok(html.includes('<meta property="og:image" content="https://cuteyea.com/logo-full.jpg">'));
+  assert.ok(html.includes('name="twitter:card" content="summary_large_image"'));
+  assert.ok(html.includes('rel="apple-touch-icon"'));
+  assert.ok(html.includes('rel="manifest" href="manifest.webmanifest"'));
+});
+
+test('manifest: standalone, icons + screenshot files exist', () => {
+  const m = JSON.parse(read('static/manifest.webmanifest'));
+  assert.equal(m.display, 'standalone');
+  assert.equal(m.start_url, './#/');
+  assert.equal(m.scope, './');
+  assert.ok(m.name && m.short_name && m.theme_color && m.background_color);
+  const sizes = m.icons.map((i) => `${i.sizes}:${i.purpose}`);
+  assert.ok(sizes.includes('192x192:any') && sizes.includes('512x512:any')
+    && sizes.includes('512x512:maskable'), sizes.join(','));
+  for (const icon of m.icons) assert.ok(exists(`static/${icon.src}`), icon.src);
+  for (const shot of m.screenshots || []) assert.ok(exists(`static/${shot.src}`), shot.src);
+  assert.ok(exists('static/apple-touch-icon.png'));
+  assert.ok(exists('static/favicon.ico') && statSync(new URL('../static/favicon.ico', import.meta.url)).size > 0);
+});
+
+test('service worker: versioned, precaches shell incl. splash.js, API never cached', () => {
+  const sw = read('static/sw.js');
+  assert.match(sw, /var VERSION = 'cuteyea-shell-v\d+';/);
+  for (const asset of ['index.html', 'style.css', 'app.js', 'splash.js', 'config.js',
+    'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png',
+    'apple-touch-icon.png']) {
+    assert.ok(sw.includes(`'${asset}'`), `precache missing ${asset}`);
+    assert.ok(exists(`static/${asset}`), `precached file missing ${asset}`);
+  }
+  assert.ok(sw.includes('skipWaiting') && sw.includes('clients.claim'));
+  assert.ok(sw.includes('isApiRequest'));
+  const app = read('static/app.js');
+  assert.ok(app.includes("navigator.serviceWorker.register('sw.js'"));
+});
+
+test('homepage: earn line, reviews carousel, active-chats line', () => {
+  const html = read('static/index.html');
+  assert.ok(html.includes('You can earn as a CAF.'));
+  assert.ok(html.includes('href="#/how-it-works">See how it works</a>'));
+  assert.ok(html.includes('<h2 class="reviews-title">User reviews</h2>'));
+  assert.ok(html.includes('id="reviews-track"') && html.includes('id="reviews-dots"'));
+  assert.equal((html.match(/<article class="review-card">/g) || []).length, 7);
+  assert.ok(html.includes('id="online-count"'));
+  const app = read('static/app.js');
+  assert.ok(app.includes("' active chat'") && app.includes("' active chats'"));
+  assert.ok(app.includes("' people') + ' online now'"));
+  assert.ok(app.includes("api('/api/presence/online'"));
+});
+
+test('redirect pages: meta refresh + canonical, no inline script', () => {
+  for (const [f, route] of [['static/contact/index.html', '/#/contact'],
+    ['static/about/index.html', '/#/about'],
+    ['static/how-it-works/index.html', '/#/how-it-works']]) {
+    const html = read(f);
+    assert.ok(html.includes(`content="0; url=${route}"`), f);
+    assert.ok(html.includes(`href="https://cuteyea.com/${route.slice(3)}"`), f);
+  }
+});

@@ -411,3 +411,19 @@ message after the deadline cannot revive the chat. Tests:
   publicly or written to logs (mailer `redactLog`, email scrubber in
   `src/lib/monitoring.js`). Success message shown in-page.
 - Tests: `tests/contact.test.mjs`. SW bumped to cuteyea-shell-v52.
+
+## Phone-path static/PWA fix (Dec 22 2026)
+Live CSP is `script-src 'self'`, which silently blocked the inline
+splash script in `static/index.html` (splash repeated on every reload /
+deep link, once-per-session flag never set, API wake fetch never fired;
+CSS still hid it at 3s) and the inline `location.replace` on the
+/contact, /about, /how-it-works redirect pages (meta refresh carried
+them). Splash logic moved verbatim to external `static/splash.js`
+(parser-blocking, same position), redirect inline scripts removed,
+`static/favicon.ico` added (was 404), manifest served as
+`application/manifest+json` via a Render header rule for
+`/manifest.webmanifest` (mirrored in `static/_headers`). SW bumped to
+cuteyea-shell-v53, precache + network-first core include splash.js.
+Guard: `tests/pwa-static.test.mjs` (no inline executable scripts in
+static pages, splash 3s, manifest/icons, SW precache, viewport,
+canonical/OG, earn line, reviews carousel, active-chats line).
