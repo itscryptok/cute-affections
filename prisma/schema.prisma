@@ -202,6 +202,15 @@ model Follow {
   @@index([followingId])
 }
 
+model Favorite {
+  id        String   @id @default(cuid())
+  userId    String
+  cafId     String
+  createdAt DateTime @default(now())
+  @@unique([userId, cafId])
+  @@index([userId, createdAt])
+}
+
 model Subscription {
   id                 String    @id @default(cuid())
   clientId           String
