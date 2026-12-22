@@ -53,7 +53,7 @@ export function FollowButton({handle,following}){
 export function SubscribeBox({handle,priceCents,active,loggedIn}){
   const router=useRouter(); const [err,setErr]=useState(''); const [busy,setBusy]=useState(false);
   async function act(action){ setBusy(true); setErr('');
-    try{ await post('/api/subscribe',{handle,action}); router.refresh(); }
+    try{ const d=await post('/api/subscribe',{handle,action}); if(d.checkoutUrl){window.location.href=d.checkoutUrl;return;} router.refresh(); }
     catch(x){ setErr(x.message);} setBusy(false); }
   if(!loggedIn) return <a className="button" href="/login">Subscribe</a>;
   return <div>{err && <p className="error">{err}</p>}
@@ -61,7 +61,7 @@ export function SubscribeBox({handle,priceCents,active,loggedIn}){
       <a className="button" href={`/messages/${handle}`}>Open diary DM</a>{' '}
       <button className="ghost" disabled={busy} onClick={()=>act('cancel')}>Cancel at period end</button>
       <span className="muted"> Access continues to period end; undo in <a href="/subscriptions">Subscriptions</a>.</span></>
-    : confirming ? <><p><b>{money(priceCents)}/month</b> — unlock private diary DM (mock checkout, no real card charged yet). Cancel anytime.</p>
+    : confirming ? <><p><b>{money(priceCents)}/month</b> — unlock private diary DM once Whop checkout confirms payment (or a clearly labelled mock if Whop is unavailable). Cancel anytime.</p>
       <button disabled={busy} onClick={()=>act('subscribe')}>Confirm — subscribe {money(priceCents)}/month</button>{' '}
       <button className="ghost" disabled={busy} onClick={()=>setConfirming(false)}>Not now</button></>
     : <button disabled={busy} onClick={()=>setConfirming(true)}>Subscribe</button>}
