@@ -4,7 +4,7 @@ import { db } from '@/lib/db';
 import { ONLINE_FRESH_MS } from '@/lib/presence-online';
 import { countPresence } from '@/lib/presence-counts';
 import { requestCredential } from '@/lib/auth';
-import { existingAnon, ensureParticipant } from '@/lib/random';
+import { existingAnon, ensureParticipant, expireIdleChats } from '@/lib/random';
 export const dynamic = 'force-dynamic';
 // GET /api/presence/online — live counts of OTHER people (no identities):
 // { online:{total,caf,friend,guest,host}, waiting:{...}, activeChats, freshSeconds,
@@ -41,8 +41,17 @@ function ensurePresenceIndex() {
   return indexReady;
 }
 
+let lastIdleExpireAt = 0;
 async function loadSnapshot() {
   await ensurePresenceIndex();
+  // Expire idle chats before counting (throttled): previously only a
+  // /api/random poll ended a 2-min idle chat, so the homepage counted
+  // its members "in a chat" while the waiting screen (after Start
+  // triggered expiry) showed 0 — same session, different numbers.
+  if (Date.now() - lastIdleExpireAt > 10000) {
+    lastIdleExpireAt = Date.now();
+    await expireIdleChats().catch(() => null);
+  }
   const cutoff = new Date(Date.now() - ONLINE_FRESH_MS);
   const participants = await db.participant.findMany({
     where: { lastSeenAt: { gt: cutoff } },
