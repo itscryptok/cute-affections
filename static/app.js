@@ -2230,7 +2230,7 @@
               ? msgs.map(function (m) {
                   if (m.kind === 'OFFER') {
                     return '<div class="offer-card"><b>' + esc(m.body) + '</b>' +
-                      '<p class="muted">Accepting subscribes you at ' + money(m.offerPriceCents) + '/month (mock checkout — no real card charged yet), unlocks the private diary DM and priority pairing. Cancel anytime.</p>' +
+                      '<p class="muted">Accepting subscribes you at ' + money(m.offerPriceCents) + '/month via Whop checkout (or a clearly labelled mock if Whop is unavailable — no real charge then), unlocks the private diary DM and priority pairing once payment confirms. Cancel anytime.</p>' +
                       (m.offerStatus === 'PENDING' && !m.mine
                         ? '<div class="row"><button data-chat-action="accept-offer" data-offer="' + esc(m.id) + '">Accept — ' + money(m.offerPriceCents) + '/month</button>' +
                           '<button class="ghost" data-chat-action="decline-offer" data-offer="' + esc(m.id) + '">Not now</button></div>'
@@ -2335,6 +2335,7 @@
       } else if (action === 'accept-offer' || action === 'decline-offer') {
         var offerId = btn.getAttribute('data-offer');
         post('/api/random', { action: action, offerId: offerId }).then(function (d) {
+          if (d && d.payment && d.payment.checkoutUrl) { window.location.href = d.payment.checkoutUrl; return; }
           setNotice(action === 'accept-offer' ? 'Subscribed ✓ Diary DM unlocked — manage or cancel anytime in Subscriptions.' : 'No problem — chat stays free.');
           if (d && d.status) applyState(d);
         }).catch(function (err) {
@@ -2421,7 +2422,7 @@
     subBackdrop.innerHTML = '<div class="modal card" role="dialog" aria-modal="true" aria-label="Confirm subscription">' +
        '<h3 style="margin-top:0">Subscribe to ' + esc(name) + ' <span class="muted">@' + esc(partner.handle) + '</span></h3><div data-sub-body>' +
       '<p style="font-size:22px"><b>' + money(partner.priceCents) + '/month</b></p>' +
-      '<p class="muted">Suggested by ' + esc(name) + ' (CAF). Recipient: <b>@' + esc(partner.handle) + '</b> (registered CAF). Unlocks their private diary DM and <b>priority matching to this CAF next time you log on</b>. Cancel anytime — access continues to the end of the paid period. Mock checkout — no real card is charged yet.</p>' +
+      '<p class="muted">Suggested by ' + esc(name) + ' (CAF). Recipient: <b>@' + esc(partner.handle) + '</b> (registered CAF). Unlocks their private diary DM and <b>priority matching to this CAF next time you log on</b>. Cancel anytime — access continues to the end of the paid period. Payment is completed securely on Whop checkout (20% platform cut); if Whop checkout is unavailable, this is recorded as a clearly labelled mock with no real charge.</p>' +
       '<p class="error status-line" data-sub-modal-error></p>' +
       '<div class="row"><button data-sub-confirm>Confirm — subscribe ' + money(partner.priceCents) + '/month</button>' +
       '<button type="button" class="ghost" data-sub-cancel>Not now</button></div></div></div>';
@@ -2433,6 +2434,7 @@
       var errEl = subBackdrop.querySelector('[data-sub-modal-error]');
       btn.disabled = true; btn.textContent = 'Subscribing…'; errEl.textContent = '';
       post('/api/subscribe', { handle: partner.handle, action: 'subscribe', idempotencyKey: subKey }).then(function (d) {
+        if (d && d.checkoutUrl) { window.location.href = d.checkoutUrl; return; }
         closeSubscribeModal();
         if (onDone) onDone(d);
       }).catch(function (err) {
@@ -2480,7 +2482,7 @@
       '<h3 style="margin-top:0">Subscribe to @' + esc(partner.handle) + '</h3>' +
       '<p class="muted">This CAF has not suggested a subscription amount yet. ' +
       'Ask them to suggest one in chat — accepting gives you priority matching to them next time you log on. ' +
-      'Mock checkout: no real card is charged yet.</p>' +
+      'Payment is completed on Whop checkout; if Whop is unavailable it records as a clearly labelled mock with no real charge.</p>' +
       '<div class="row">' + (onAsk ? '<button data-ask-send>Ask @' + esc(partner.handle) + ' to suggest</button>' : '<a class="button" href="#/chat">Chat free — ask them to suggest</a>') +
       '<button type="button" class="ghost" data-sub-cancel>Not now</button></div></div>';
     document.body.appendChild(subBackdrop);
@@ -2508,13 +2510,11 @@
         return '<button type="button" class="' + (a === amount ? '' : 'ghost') + '" data-tip-amount="' + a + '" aria-pressed="' + (a === amount) + '">' + money(a) + '</button>';
       }).join('') + '</div>' +
       '<label>Custom amount (USD)<input type="number" name="custom" min="1" max="500" step="1" value="5"></label>' +
-      '<label>Name on payment method<input name="payerName" required></label>' +
-      '<label>Card last 4 digits (mock checkout — no real card is charged or stored)' +
-      '<input name="cardLast4" required pattern="\\d{4}" maxlength="4" inputmode="numeric"></label>' +
+      '' +
       '<p class="error status-line" data-tip-error></p>' +
       '<div class="row"><button data-tip-pay>Pay tip ' + money(amount) + '</button>' +
       '<button type="button" class="ghost" data-tip-cancel>Cancel</button></div>' +
-      '<p class="muted">Mock checkout — no real card is charged and no real payout is made yet. When payments go live via Whop, the platform cut comes out before @' + esc(partner.handle) + ' is paid.</p></form></div></div>';
+      '<p class="muted">You will continue to Whop checkout to pay — card details are entered on Whop, never in cuteyea. The 20% platform cut comes out before @' + esc(partner.handle) + ' is paid. If Whop checkout is unavailable, the tip records as a clearly labelled mock with no real charge or payout.</p></form></div></div>';
     document.body.appendChild(tipBackdrop);
     var form = tipBackdrop.querySelector('[data-tip-form]');
     var payBtn = tipBackdrop.querySelector('[data-tip-pay]');
@@ -2543,11 +2543,11 @@
       errEl.textContent = ''; payBtn.disabled = true;
       post('/api/tip', {
         handle: partner.handle, amountCents: amount, chatId: chatId || null,
-        idempotencyKey: tipKey,
-        payerName: f.get('payerName'), cardLast4: f.get('cardLast4')
+        idempotencyKey: tipKey
       }).then(function (d) {
+        if (d && d.checkoutUrl) { window.location.href = d.checkoutUrl; return; }
         tipBackdrop.querySelector('[data-tip-body]').innerHTML =
-          '<p class="ok">Tip recorded (mock checkout — no real charge or payout). ' + money(d.amountCents) + ' to @' + esc(d.recipientHandle) +
+          '<p class="ok">' + esc(d.message || 'Tip recorded (mock checkout — no real charge or payout).') + ' ' + money(d.amountCents) + ' to @' + esc(d.recipientHandle) +
           '; platform cut ' + money(d.platformCutCents) +
           ', they receive ' + money(d.netCents) + '.' + (d.priority ? ' Priority matching to @' + esc(d.recipientHandle) + ' is saved for your next login.' : '') + '</p><button data-tip-cancel>Done</button>';
       }).catch(function (err) { payBtn.disabled = false; errEl.textContent = err.message; });
@@ -2885,7 +2885,7 @@
       '<div class="card"><h3 style="margin-top:0">Diary, subscribe &amp; tip</h3>' +
       '<p>Chat is free. A subscription unlocks a private diary DM with that CAF plus priority matching; a tip earns priority matching. <b>Amounts are never thrown in your face:</b> you only see a CAF\'s amount after you click <b>Subscribe</b> on their profile page, or tap the subscribe/tip icon below their username in chat (first tap shows the tooltip, tap again to open payment). Only a registered CAF shows those icons — never a Guest, ordinary Friend, Sample CAF, or yourself.</p>' +
       '<p><b>What a CAF subscription gives you:</b> a private diary DM with that CAF, priority matching to them first next time you log on (when they are available), and surprise check-ins &amp; jokes in your diary DM (on by default, turn off anytime). Cancel anytime — access continues to the end of the paid period and cancelling can be undone before then.</p>' +
-      '<p>CAF access is always free. A CAF may optionally set a preferred suggested amount, or suggest one while chatting for the Friend to accept or decline. Every tip/subscription is tracked to the recipient CAF account in their earnings ledger: gross amount, <b>20% platform cut</b>, and net to the CAF. No payout form at CAF signup — Whop subaccount setup starts only when a CAF first earns or taps Withdraw, and identity/bank/PayPal/card details are entered on Whop, never in cuteyea. Payments are currently mock: no real card is charged and no payout is made yet.</p></div>' +
+      '<p>CAF access is always free. A CAF may optionally set a preferred suggested amount, or suggest one while chatting for the Friend to accept or decline. Every tip/subscription is tracked to the recipient CAF account in their earnings ledger: gross amount, <b>20% platform cut</b>, and net to the CAF. No payout form at CAF signup — Whop subaccount setup starts only when a CAF first earns or taps Withdraw, and identity/bank/PayPal/card details are entered on Whop, never in cuteyea. Payments run through Whop checkout when it is available (20% platform cut; card details are entered on Whop, never in cuteyea). When Whop checkout is unavailable, amounts record as a clearly labelled mock — no real card is charged and no payout is made.</p></div>' +
       '<div class="card"><p style="margin:0">New here? <a href="#/about"><b>About cuteyea</b></a> · <a href="#/cafs"><b>Meet the CAFs</b></a> · <a href="#/chat"><b>Start chatting</b></a></p></div>',
     rules: "<h1>Rules \u2014 Connect without cheating</h1><div class=\"card\">" +
       "<p><b>Platonic friendship only.</b> No romance, flirting, dating, sexual content, photos for attraction, meetings, or contact outside Cute Affections.</p>" +
@@ -2901,7 +2901,7 @@
       "<p>You have only one life to live, and you deserve to live it happily.</p>" +
       "</div>",
     terms: "<h1>Terms of Service</h1><div class=\"card\">" +
-      "<p class=\"muted\">Last updated 20 December 2026. These Terms of Service describe how cuteyea (Cute Affections) actually works today. Payments are currently <b>mock</b> \u2014 see below. The operator&rsquo;s legal name and address, a support contact, and the governing law are still being finalized and will be published here before real payments begin; until then, treat this page as the current operating terms, not a finished legal contract.</p>" +
+      "<p class=\"muted\">Last updated 20 December 2026. These Terms of Service describe how cuteyea (Cute Affections) actually works today. Payments are currently <b>mock</b> \u2014 see below. The operator&rsquo;s legal name and address, a support contact, and the governing law are still being finalized and will be published here; until then, treat this page as the current operating terms, not a finished legal contract.</p>" +
       "<h3>What cuteyea is</h3>" +
       "<p>cuteyea is a platonic companionship marketplace for adults (18+) who are married or committed and intend to stay faithful. Unregistered users are <b>Guests</b>. Registered clients are <b>Friends</b>. <b>CAFs</b> are registered Cute Affection Friends, and one person may be both a CAF and a Friend on the same account. Companionship here is friendship only \u2014 no romance, flirting, dating, sexual content, meetings, or moving contact outside cuteyea. It is not therapy, counselling or medical care. In crisis, call/text <b>988</b> (US) or your local emergency number.</p>" +
       "<h3>Accounts</h3>" +
@@ -2910,17 +2910,17 @@
       "<p><b>Admins can read all messages</b> \u2014 diary DMs, random chats and posts \u2014 for safety and moderation. Messages are stored on our server and are not end-to-end encrypted, and are not private from the platform. Phone numbers (digits, spaced or spelled out), emails, social handles, links and mentions of other platforms are blocked: blocked text is deleted, never delivered and never stored as a message, and the attempt is logged (context, reason and time) for admins. Content may also be flagged for admin review, and posts may be hidden or removed by admins. If your words suggest you may harm yourself, we show you a 988/emergency support card; the message itself is still delivered unless the contact filter deletes it.</p>" +
       "<h3>Subscriptions and tips \u2014 currently mock payments</h3>" +
       "<p>A CAF may suggest a subscription of $10, $20, $30 or $40 per month while chatting, or set a preferred suggested amount on their profile; the friend accepts or declines. An accepted subscription unlocks the private diary DM with that CAF and priority pairing next time the Friend logs on. A tip earns a priority credit for that CAF, used only when that priority match actually happens. Only registered CAFs can receive tips or subscriptions; nobody may tip or subscribe to themselves. Each payment is tracked in a recipient ledger with payer, recipient CAF account, amount, platform cut, net and status.</p>" +
-      "<p><b>Right now, checkout is mock:</b> subscribing or tipping records the amount, the platform cut and a monthly period, but <b>no real card is charged, nothing renews for real money, and no CAF is paid out</b>. We do not store card or bank details, and you should never enter a full card number in cuteyea (the tip form asks only for a name and last 4 digits to simulate checkout, and does not store them). Real payments, if and when they start, are planned through Whop subaccounts, and the refund policy, payout terms and operator details will be published before any real charge.</p>" +
+      "<p><b>Checkout runs on Whop when it is available:</b> you pay on Whop&rsquo;s hosted checkout, the charge lands on the CAF&rsquo;s Whop subaccount with a 20% platform application fee, subscriptions renew monthly until cancelled, and the CAF withdraws through Whop after identity/payout setup there. A subscription or tip only counts once Whop confirms payment. <b>When Whop checkout is unavailable, subscribing or tipping records as a clearly labelled mock</b> — no real card is charged, nothing renews for real money, and no CAF is paid out. We do not store card or bank details, and you should never enter a full card number in cuteyea.</p>" +
       "<p><b>Cancelling:</b> cancel anytime from the CAF&rsquo;s profile or in <a href=\"#/subscriptions\">Subscriptions</a>. Access and priority pairing continue until the end of the current period, cancelling can be undone before then, and access locks when the period ends. Deleting your account cancels subscriptions immediately instead (see below). See <a href=\"#/refund\">Refunds &amp; cancellation</a>.</p>" +
       "<h3>Check-ins, posts and your content</h3>" +
       "<p>CAFs may send surprise check-ins and jokes to their subscribers, now or scheduled. Receiving them is <b>on by default</b>; turn it off anytime in Subscriptions or on your profile and no new ones will be sent, including already-scheduled ones. What you post or send is visible to its recipients and to admins. You are responsible for what you write; do not post contact details or anything unlawful.</p>" +
       "<h3>Downloading your data and deleting your account</h3>" +
       "<p>On your own profile, under <b>Your data</b>, you can download a JSON copy of your data, or delete your account by typing your handle and re-entering your password. Deletion is <b>immediate and irreversible</b> \u2014 there is no grace period. Your profile, posts, photo, notifications and sign-in tokens are deleted, subscriptions are cancelled at once, and all sessions are signed out. Messages in shared threads remain visible to the other person labelled <b>Deleted user</b>, so their history is not broken. Your handle is reserved so nobody can re-register it and impersonate you; your email address is freed. Admin accounts cannot be deleted from the app. The <a href=\"#/privacy\">Privacy Policy</a> page explains exactly what is deleted and what is kept in anonymized form.</p>" +
       "<h3>Changes and availability</h3>" +
-      "<p>cuteyea is still being built: features, prices shown in mock checkout, and these terms may change, and the service may be unavailable at times (for example while the server wakes up). If these terms change in a way that matters \u2014 above all, before real payments begin \u2014 the updated page will say so with a new date.</p>" +
+      "<p>cuteyea is still being built: features, prices, and these terms may change, and the service may be unavailable at times (for example while the server wakes up). If these terms change in a way that matters \u2014 above all, before real payments begin \u2014 the updated page will say so with a new date.</p>" +
       "</div>",
     privacy: "<h1>Privacy Policy</h1><div class=\"card\">" +
-      "<p class=\"muted\">Last updated 18 December 2026. This page describes what cuteyea (Cute Affections) actually stores and who can see it today. Payments are currently <b>mock</b>. The operator&rsquo;s legal name and address and a support/privacy contact are still being finalized and will be published here before real payments begin.</p>" +
+      "<p class=\"muted\">Last updated 18 December 2026. This page describes what cuteyea (Cute Affections) actually stores and who can see it today. Payments run through Whop checkout when it is available; when it is unavailable they record as a clearly labelled <b>mock</b> with no real charge. The operator&rsquo;s legal name and address and a support/privacy contact are still being finalized and will be published here.</p>" +
       "<h3>What we store</h3>" +
       "<p>To operate the service we store, on our server database: your account (email, handle, display name, password as a one-way hash, role, 18+ attestation, email-verification state); your profile (bio, timezone, languages, style tags, availability, reply windows, CAF capacity and suggested amount, profile photo if you upload one); your posts and likes; follows and blocks; diary DMs and random-chat messages, including subscription offer cards; subscription and tip records (amounts, platform cut, status, period dates); notifications; surprise check-ins you send or receive and your opt-in choice; reports you file and reports about you; and admin moderation records (flags, hide/remove decisions, audit log).</p>" +
       "<p>We also store safety and security records: contact-filter attempts (context, reason and time \u2014 <b>the blocked text itself is deleted and not stored</b>), crisis-language flags, hashed email-verification/password-reset tokens, session information, rate-limit counters keyed by hashed identifiers, and for Guest random chat a Guest label with hashed token/IP identifiers. Your browser stores your sign-in token and anonymous-chat token locally so you stay signed in.</p>" +
@@ -2928,10 +2928,10 @@
       "<p><b>Admins can read all messages</b> \u2014 diary DMs, random chats and posts \u2014 for safety and moderation. Diary DMs are private from other members (only you, the other person, and admins), but they are <b>not end-to-end encrypted and not private from the platform</b>. Your public profile, CAF directory listing and posts are visible to Guests and registered users. Profile photos show immediately and are flagged for admin review; photo metadata (EXIF) is stripped when you upload.</p>" +
       "<p>Your data is processed by the hosting and database providers that run cuteyea. Email verification and password-reset messages are sent through our email provider from the cuteyea.com sending domain. If real payments start through Whop, Whop would process payment and CAF identity/payout details \u2014 that is not live today.</p>" +
       "<h3>Payments \u2014 mock, no card data</h3>" +
-      "<p>Subscriptions and tips are currently <b>mock</b>: amounts and platform cuts are recorded, but no real card is charged and no payout is made. We do not store card or bank details. The tip form&rsquo;s name and last-4-digits fields only simulate checkout and are not stored. Never enter a full card number in cuteyea.</p>" +
+      "<p>Subscriptions and tips are paid through Whop checkout when it is available: Whop processes the card payment on the CAF&rsquo;s Whop subaccount, the 20% platform cut is taken as an application fee, and the CAF withdraws through Whop. When Whop checkout is unavailable, amounts record as a clearly labelled mock — no real card is charged and no payout is made. We do not store card or bank details. Never enter a full card number in cuteyea.</p>" +
       "<h3>How long we keep it</h3>" +
       "<p>Your data is kept while your account is active. When you delete your account (below), your profile, posts, photo, notifications, follows, blocks, check-in composer records and sign-in tokens are deleted, and what must remain for the other person&rsquo;s thread history, safety records and financial records \u2014 shared messages, subscription/tip records, reports and the admin audit entry \u2014 is kept in <b>anonymized form as &ldquo;Deleted user&rdquo;</b>, without your name, handle, email or photo. Your handle is reserved so it cannot be re-registered; your email address is freed.</p>" +
-      "<p>Honest limit: a fixed retention schedule for anonymized records, server logs and backups has not been set yet. It is an open decision that will be published here before real payments begin. Until then, the rule above \u2014 kept while the account is active, deleted or anonymized on account deletion \u2014 is what actually happens.</p>" +
+      "<p>Honest limit: a fixed retention schedule for anonymized records, server logs and backups has not been set yet. It is an open decision that will be published here. Until then, the rule above \u2014 kept while the account is active, deleted or anonymized on account deletion \u2014 is what actually happens.</p>" +
       "<h3>Your choices: export and deletion</h3>" +
       "<p>On your own profile, under <b>Your data</b>: <b>Download my data (JSON)</b> gives you a copy of your profile, posts, diary messages sent and received, random-chat messages, subscriptions, tips, notifications, reports you filed and check-ins. It includes the other side of threads you took part in (labelled by the handle/display name shown to you) and never includes password hashes, token values, Whop ids, admin notes, or reports filed about you.</p>" +
       "<p><b>Delete account</b> asks you to type your handle and re-enter your password, then deletes immediately and irreversibly \u2014 there is no grace period, subscriptions are cancelled at once, and all sessions are signed out. Download your data first if you want a copy. Admin accounts cannot be deleted from the app.</p>" +
@@ -2939,11 +2939,11 @@
       "</div>",
     refund: "<h1>Refunds &amp; cancellation</h1><div class=\"card\">" +
       "<p class=\"muted\">Last updated 18 December 2026.</p>" +
-      "<p><b>Refund policy is being finalized \u2014 and no real payments exist yet.</b> Subscriptions and tips in cuteyea are currently <b>mock checkout</b>: amounts are recorded, but no real card is charged, nothing renews for real money, and no CAF receives a payout. Because no real money moves, there is currently nothing to refund.</p>" +
+      "<p><b>Refund policy is being finalized \u2014 and no real payments exist yet.</b> Subscriptions and tips in cuteyea are paid through Whop checkout when it is available, and recorded as a clearly labelled <b>mock checkout</b> when it is not (mock amounts move no real money, so there is nothing to refund on a mock record).</p>" +
       "<h3>Cancelling (works today)</h3>" +
       "<p>Cancel anytime from the CAF&rsquo;s profile or in <a href=\"#/subscriptions\">Subscriptions</a>. Cancelling keeps diary DM access and priority pairing until the end of the current period, can be undone before then in Subscriptions, and access locks when the period ends. Deleting your account cancels subscriptions immediately, with no access to period end \u2014 deletion is immediate and irreversible.</p>" +
       "<h3>Before real payments begin</h3>" +
-      "<p>A final refund policy will be published on this page before any real charge is possible. Still to be decided and published: whether refunds are pro-rated or for full periods only, exceptions (for example a CAF who never replies, or an account banned for breaking the Rules), how chargebacks are handled, tip refunds, refund timing and method, and the operator&rsquo;s legal name, address and support contact for refund requests. Do not rely on mock subscription amounts as a promise of future pricing or refunds.</p>" +
+      "<p>A final refund policy will be published on this page; until then, contact support about a Whop charge you believe was made in error. Still to be decided and published: whether refunds are pro-rated or for full periods only, exceptions (for example a CAF who never replies, or an account banned for breaking the Rules), how chargebacks are handled, tip refunds, refund timing and method, and the operator&rsquo;s legal name, address and support contact for refund requests. Do not rely on mock subscription amounts as a promise of future pricing or refunds.</p>" +
       "</div>"
   };
 
@@ -3015,6 +3015,7 @@
       var slot = document.querySelector('[data-earnings-status]');
       post('/api/earnings', { action: action === 'earnings-withdraw' ? 'withdraw' : 'setup-payouts' })
         .then(function (d) {
+          if (d && d.onboardingUrl) { window.location.href = d.onboardingUrl; return; }
           if (slot) slot.textContent = d.message || (action === 'earnings-withdraw' ? 'Withdrawal request recorded.' : 'Payout setup started.');
           setTimeout(function () { if (reloadView) reloadView(); }, 1200);
         })
