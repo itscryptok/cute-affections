@@ -4,6 +4,7 @@ import { addySession, ADDY_ADMIN } from '@/lib/addy';
 import { audit } from '@/lib/audit';
 import { deleteAccount } from '@/lib/account-data';
 import { moderateReview } from '@/lib/reviews';
+import { adminRefundPayment } from '@/lib/payments';
 
 export const dynamic = 'force-dynamic';
 
@@ -100,6 +101,22 @@ export async function POST(req) {
         note: cleanNote,
       });
     return NextResponse.json({ ok: true, status });
+  }
+
+  /* ---- payment refund/release (Dec 22 2026) ---- */
+  if (action === 'payment-refund') {
+    if (String(confirm || '') !== 'REFUND') {
+      return NextResponse.json({ error: 'Type REFUND to confirm this refund to the payer.' }, { status: 400 });
+    }
+    const r = await adminRefundPayment({ ledgerId: id, tipId: kind === 'tip' ? id : null });
+    if (!r.ok) return NextResponse.json({ error: r.error }, { status: r.status || 400 });
+    await audit(me, 'PAYMENT_REFUND', 'PAYMENT', r.ledgerId, {
+      targetHandle: r.recipientHandle || null,
+      detail: r.duplicate ? 'Refund already recorded (duplicate request, no second refund)'
+        : `Refunded $${((r.amountCents||0)/100).toFixed(2)} ${r.type} to payer via ${r.mock ? 'mock' : 'Whop'}; CAF net $${((r.netCents||0)/100).toFixed(2)} and platform cut $${((r.platformCutCents||0)/100).toFixed(2)} reversed in ledger/earnings`,
+      note: cleanNote,
+    });
+    return NextResponse.json(r);
   }
 
   /* ---- guest ban/unban ---- */
