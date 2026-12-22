@@ -72,7 +72,7 @@ test('homepage: presence line hidden at zero, else xx online, xx in a chat + 7 l
   const html = read('static/index.html');
   assert.ok(html.includes('id="online-count"'));
   assert.equal((html.match(/class="review-card"/g) || []).length, 7);
-  assert.ok(html.includes('User reviews'));
+  assert.ok(html.includes('<h2 class="reviews-title">Reviews</h2>'));
   assert.ok(html.includes('sample reviews fill'));
   for (const n of ['Tola', 'Maya', 'June', 'Ruth', 'Grace', 'Sam', 'Priya']) {
     assert.ok(html.includes(`<b>${n}</b>`), n);
