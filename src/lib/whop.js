@@ -209,7 +209,11 @@ export async function requestWithdrawal({ user, amountCents }) {
 // Inline-variant checkout payload (pure, unit-tested). Amounts are major
 // units (dollars) per Whop docs; application_fee_amount is the 20% cut
 // and must be positive and less than the total.
-export function checkoutPayload({ subaccountId, kind, amountCents, platformCutCents, metadata, title, description, productId }) {
+export function checkoutReturnUrl(returnPath) {
+  const allowed = /^#\/(chat\?payment=(tip|subscription)|subscriptions|u\/[A-Za-z0-9_.-]+)$/;
+  return `${publicSiteUrl()}/${allowed.test(String(returnPath||'')) ? returnPath : '#/subscriptions'}`;
+}
+export function checkoutPayload({ subaccountId, kind, amountCents, platformCutCents, metadata, title, description, productId, returnPath }) {
   const dollars = (c) => Math.round(Number(c) || 0) / 100;
   // Renewal dynamic plans REQUIRE product details (production 400
   // "In order to create a renewal plan, you must pass in product
@@ -236,7 +240,7 @@ export function checkoutPayload({ subaccountId, kind, amountCents, platformCutCe
   return {
     account_id: subaccountId,
     mode: 'payment',
-    redirect_url: `${publicSiteUrl()}/#/subscriptions`,
+    redirect_url: checkoutReturnUrl(returnPath),
     metadata,
     variant,
   };
@@ -262,7 +266,7 @@ async function ensureSubscriptionProduct(recipient, subaccountId) {
   } catch { return null; }
 }
 
-async function createCheckout({ recipient, kind, amountCents, metadata, idempotencyKey }) {
+async function createCheckout({ recipient, kind, amountCents, metadata, idempotencyKey, returnPath }) {
   const platformCutCents = platformCutCentsFor(amountCents);
   const netCents = amountCents - platformCutCents;
   const setup = await ensureLazySubaccount(recipient, kind === 'tip' ? 'first-tip' : 'first-subscription');
@@ -285,6 +289,7 @@ async function createCheckout({ recipient, kind, amountCents, metadata, idempote
         description: kind === 'subscription'
           ? 'Monthly platonic companionship subscription on cuteyea.com — diary DM and priority pairing while active. Cancel anytime.'
           : 'One-time tip for a registered Cute Affection Friend on cuteyea.com.',
+        returnPath,
         metadata: { ...metadata, amount_cents: String(amountCents), platform_cut_cents: String(platformCutCents) },
       }),
       idempotencyKey,
@@ -304,7 +309,7 @@ async function createCheckout({ recipient, kind, amountCents, metadata, idempote
   }
 }
 
-export async function createSubscription({ client, caf, priceCents: offered, referenceId, idempotencyKey }) {
+export async function createSubscription({ client, caf, priceCents: offered, referenceId, idempotencyKey, returnPath }) {
   const priceCents = offered ?? caf.priceCents;
   const platformCutCents = platformCutCentsFor(priceCents);
   if (whopMode() === 'mock') {
@@ -315,12 +320,11 @@ export async function createSubscription({ client, caf, priceCents: offered, ref
     };
   }
   const r = await createCheckout({
-    recipient: caf, kind: 'subscription', amountCents: priceCents, idempotencyKey,
+    recipient: caf, kind: 'subscription', amountCents: priceCents, idempotencyKey, returnPath,
     metadata: {
       cuteyea_kind: 'subscription',
       cuteyea_subscription_id: String(referenceId || ''),
       recipient_user_id: String(caf.id), recipient_handle: String(caf.handle || ''),
-      payer_user_id: String(client.id), payer_handle: String(client.handle || ''),
     },
   });
   return {
@@ -347,7 +351,7 @@ export async function cancelSubscription(sub) {
   }
 }
 
-export async function createTip({ payerLabel, payerUserId, recipient, amountCents, referenceId, idempotencyKey }) {
+export async function createTip({ recipient, amountCents, referenceId, idempotencyKey, returnPath }) {
   const platformCutCents = platformCutCentsFor(amountCents);
   const netCents = amountCents - platformCutCents;
   if (whopMode() === 'mock') {
@@ -358,12 +362,13 @@ export async function createTip({ payerLabel, payerUserId, recipient, amountCent
     };
   }
   const r = await createCheckout({
-    recipient, kind: 'tip', amountCents, idempotencyKey,
+    recipient, kind: 'tip', amountCents, idempotencyKey, returnPath,
+    // Privacy: no payer label/id/handle in Whop metadata — the CAF's
+    // Whop dashboard must never reveal who tipped, only amount/time.
     metadata: {
       cuteyea_kind: 'tip',
       cuteyea_tip_id: String(referenceId || ''),
       recipient_user_id: String(recipient.id), recipient_handle: String(recipient.handle || ''),
-      payer_user_id: String(payerUserId || ''), payer_label: String(payerLabel || '').slice(0, 80),
     },
   });
   return {
