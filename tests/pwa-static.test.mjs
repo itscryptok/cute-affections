@@ -108,6 +108,24 @@ test('homepage headline: one line fits phone width with margin', () => {
   assert.ok(css.includes('flex-wrap:nowrap'));
 });
 
+test('homepage more expand: talk-buddy text hidden on landing, fancy box on expand', () => {
+  for (const src of [read('static/index.html'), read('static/app.js')]) {
+    assert.ok(!src.includes('home-roles'));
+    assert.ok(!src.includes('Guest, Friend or CAF?'));
+    assert.ok(src.includes('home-desc-box'));
+    assert.ok(src.includes('Build talk-buddy companionship'));
+  }
+  assert.ok(read('static/index.html').includes('id="home-intro" hidden'));
+  assert.ok(read('static/app.js').includes('id="chat-home-intro" hidden'));
+  const app = read('static/app.js');
+  assert.ok(app.includes('intro.hidden = !intro.hidden'));
+  const css = read('static/style.css');
+  assert.ok(css.includes('.home-desc-box{'));
+  assert.ok(css.includes('.home-intro[hidden]{display:none}'));
+  assert.ok(css.includes('font-size:13.5px'));
+  assert.ok(css.includes('inset 0 0 0 4px'));
+});
+
 test('back arrow: subpages only, history back, fallback home', () => {
   const html = read('static/index.html');
   assert.ok(html.includes('id="back-btn"') && html.includes('aria-label="Go back"') && html.includes('hidden'));
