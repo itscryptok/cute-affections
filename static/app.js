@@ -537,6 +537,7 @@
     });
   }
   function renderNav() {
+    if (typeof syncBackCurrent === 'function') syncBackCurrent();
     renderVerifyBanner();
     var el = document.getElementById('nav-auth');
     var tab = document.getElementById('tab-profile');
@@ -3544,6 +3545,40 @@
     '/reviews': 'User reviews | cuteyea',
     '/contact': 'Contact us | cuteyea'
   };
+  /* Back arrow (owner Dec 22): every subpage, never homepage/main
+     tabs (Chat home, CAF, Feed, Subs, own Profile / Log in tab).
+     History back when we navigated in-app, else fallback home. */
+  var navStack = [];
+  function isMainTab(path, seg) {
+    if (path === '/' || path === '/cafs' || path === '/feed' || path === '/subscriptions') return true;
+    if (!me && path === '/login') return true;
+    if (me && seg[0] === 'u' && seg[1] === me.handle) return true;
+    return false;
+  }
+  function syncBack(path, seg) {
+    var hash = location.hash || '#/';
+    if (navStack[navStack.length - 1] !== hash) {
+      if (navStack[navStack.length - 2] === hash) navStack.pop();
+      else navStack.push(hash);
+    }
+    var btn = document.getElementById('back-btn');
+    if (btn) btn.hidden = isMainTab(path, seg);
+  }
+  function syncBackCurrent() {
+    var raw = location.hash.replace(/^#/, '') || '/';
+    var path = raw.split('?')[0];
+    if (path.length > 1) path = path.replace(/\/+$/, '');
+    var btn = document.getElementById('back-btn');
+    if (btn && navStack) btn.hidden = isMainTab(path, path.split('/').filter(Boolean).map(decodeURIComponent));
+  }
+  (function wireBack() {
+    var btn = document.getElementById('back-btn');
+    if (!btn) return;
+    btn.addEventListener('click', function () {
+      if (navStack.length > 1) history.back();
+      else location.hash = '#/';
+    });
+  })();
   function route() {
     runCleanups();
     closeTipModal(); closeSubscribeModal(); closeSuggestModal();
@@ -3557,6 +3592,7 @@
     document.title = TITLES[path] || (seg[0] === 'u' && seg[1] ? '@' + seg[1] + ' | cuteyea' : 'Cute Affections');
     document.body.setAttribute('data-route', path);
     if (path !== '/about') lastNonAboutHash = location.hash || '#/';
+    syncBack(path, seg);
     syncBurger();
     var tabFor = (path === '/' || path === '/chat') ? 'chat'
       : path === '/cafs' ? 'cafs'
