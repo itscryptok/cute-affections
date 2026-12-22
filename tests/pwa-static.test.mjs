@@ -155,7 +155,7 @@ test('redirect pages: meta refresh + canonical, no inline script', () => {
 
 test('homepage: only space above Reviews tightened, then +2px', () => {
   const css = read('static/style.css');
-  assert.ok(css.includes('body[data-route="/"] .reviews-section{margin-top:12px;padding-top:6px}'));
+  assert.ok(css.includes('body[data-route="/"] .reviews-section{margin-top:12px;padding-top:18px}'));
   // Broad compact-spacing overrides must not return (owner narrowed scope).
   assert.ok(!css.includes('Homepage compact spacing'));
 });
@@ -163,4 +163,33 @@ test('homepage: only space above Reviews tightened, then +2px', () => {
 test('header: topbar content down 1pt, safe-area preserved', () => {
   const css = read('static/style.css');
   assert.ok(css.includes('.topbar{padding-top:calc(10px + 1pt + env(safe-area-inset-top,0px))}'));
+});
+
+test('homepage: Reviews down in one light-purple box, dark contrast text', () => {
+  const css = read('static/style.css');
+  const html = read('static/index.html');
+  assert.ok(css.includes('.reviews-section{background:linear-gradient(180deg,#efeaff,#e2d7ff)'));
+  assert.ok(css.includes('.reviews-title{color:#0b1533}'));
+  assert.ok(css.includes('.reviews-note{color:#3a3760}'));
+  assert.ok(css.includes('.reviews-write a{color:#452a96}'));
+  assert.ok(css.includes('.reviews-section .home-links a{color:#452a96}'));
+  // home links live inside the reviews box, not below it
+  const section = html.slice(html.indexOf('class="reviews-section"'), html.indexOf('</section>', html.indexOf('class="reviews-section"')));
+  assert.ok(section.includes('class="home-links"'));
+});
+
+test('homepage/chat gate: slide-to-start, no 18+ checkbox, certification text kept', () => {
+  const html = read('static/index.html');
+  const app = read('static/app.js');
+  const css = read('static/style.css');
+  for (const src of [html, app]) {
+    assert.ok(src.includes('slide-start') && src.includes('slide-handle'));
+    assert.ok(src.includes('Slide to start chatting'));
+    assert.ok(src.includes('I am 18+. I am entering as a Guest. Platonic only'));
+    assert.ok(!src.includes('start-adult') && !src.includes('chat-adult'));
+  }
+  assert.ok(app.includes('function wireSlideStart'));
+  assert.ok(app.includes("store.set('ca_adult', '1')")); // sliding = attestation
+  assert.ok(css.includes('.slide-handle{position:absolute;left:4px'));
+  assert.ok(css.includes('touch-action:none'));
 });
