@@ -4,7 +4,7 @@
 // bios / timezones / languages, platonic). Sample CAFs are honestly
 // labeled in the UI, excluded from matching/online/subscribe/tip, login
 // disabled, and protected from demo/QA cleanup by the placeholder flag.
-// Auto-hide at 20 real signups is enforced server-side in
+// Auto-hide at 50 total accounts is enforced server-side in
 // src/lib/placeholder.js. Runs once via temporary Render start command,
 // then reverted to `npm start`. Shared emus-db — never a new DB.
 import { PrismaClient } from '@prisma/client';
