@@ -217,7 +217,7 @@
     var html = '<h1>Admin dashboard</h1>' +
       '<p class="muted">Flagged conversations, registered users and guest sessions. Admins can read messages for safety (disclosed to users).</p>' +
       '<div class="stats">' +
-      '<div class="stat"><b>' + o.openFlagged + '</b><span>open flagged</span></div>' +
+      '<div class="stat"><b>' + o.openFlagged + '</b><span>open flagged / reported users</span></div>' +
       '<div class="stat"><b>' + o.users + '</b><span>registered users</span></div>' +
       '<div class="stat"><b>' + o.cafs + '</b><span>CAFs (' + o.humanCafs + ' human)</span></div>' +
       '<div class="stat"><b>' + o.friends + '</b><span>Friends</span></div>' +
@@ -232,7 +232,7 @@
       '<div class="tabs" role="tablist">' +
       ['flagged', 'payments', 'reviews', 'contact', 'issues', 'activity', 'users', 'guests', 'settings'].map(function (t) {
         return '<button type="button" data-tab="' + t + '" class="' + (tab === t ? 'on' : '') + '">' +
-          ({ flagged: 'Flagged conversations', payments: 'Payments & refunds', reviews: 'Reviews' + (o.pendingReviews ? ' (' + o.pendingReviews + ' pending)' : ''), contact: 'Contact messages' + (o.newContactMessages ? ' (' + o.newContactMessages + ' new)' : ''), issues: 'Reported issues' + ((data.contactMessages || []).filter(function (m) { return m.topic === 'Report an issue' && m.status === 'NEW'; }).length ? ' (' + (data.contactMessages || []).filter(function (m) { return m.topic === 'Report an issue' && m.status === 'NEW'; }).length + ' new)' : ''), activity: 'Activity log', users: 'Registered users', guests: 'Guests', settings: 'Settings' })[t] +
+          ({ flagged: 'Flagged / reported users', payments: 'Payments & refunds', reviews: 'Reviews' + (o.pendingReviews ? ' (' + o.pendingReviews + ' pending)' : ''), contact: 'Contact messages' + (o.newContactMessages ? ' (' + o.newContactMessages + ' new)' : ''), issues: 'Reported issues' + ((data.contactMessages || []).filter(function (m) { return m.topic === 'Report an issue' && m.status === 'NEW'; }).length ? ' (' + (data.contactMessages || []).filter(function (m) { return m.topic === 'Report an issue' && m.status === 'NEW'; }).length + ' new)' : ''), activity: 'Activity log', users: 'Registered users', guests: 'Guests', settings: 'Settings' })[t] +
           '</button>';
       }).join('') +
       '<button type="button" class="ghost" id="refresh-btn">Refresh</button></div>' +
@@ -331,12 +331,12 @@
   function renderContact(issuesOnly) {
     var body = document.getElementById('tab-body');
     var msgs = (data.contactMessages || []).filter(function (m) {
-      return !issuesOnly || m.topic === 'Report an issue';
+      return issuesOnly ? m.topic === 'Report an issue' : m.topic !== 'Report an issue';
     });
     body.innerHTML = '<div class="card"><h3>' + (issuesOnly ? 'Reported issues' : 'Contact messages') + '</h3>' +
       '<p class="muted">' + (issuesOnly
-        ? 'Issues reported through Report an issue (#/report-issue), newest first. '
-        : 'Messages sent through the public contact form (#/contact), newest first. ') +
+        ? 'App issues reported through Report an issue (#/report-issue), newest first. Separate from Flagged / reported users, which is user/content moderation. '
+        : 'Messages sent through the public contact form (#/contact), newest first. Reported app issues live in their own tab. ') +
       'Reply by email to the sender. Sender details are admin-only — never shown publicly.</p>' +
       (msgs.length ? msgs.map(function (m) {
         return '<div class="flag-item">' +
@@ -362,7 +362,9 @@
       }
       return true;
     });
-    body.innerHTML = '<div class="card"><div class="searchbar">' +
+    body.innerHTML = '<div class="card"><h3>Flagged / reported users</h3>' +
+      '<p class="muted">User and content moderation: reported users, flagged conversations and posts. App problems from Report an issue are in the separate Reported issues tab.</p>' +
+      '<div class="searchbar">' +
       '<input id="flag-q" type="search" placeholder="Search flagged…" value="' + esc(flagFilter.q) + '">' +
       '<select id="flag-status">' +
       ['OPEN', 'RESOLVED', 'DISMISSED', 'ALL'].map(function (s) {
