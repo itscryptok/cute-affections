@@ -64,6 +64,18 @@ async function loadSnapshot() {
     : [];
   const byId = new Map(users.map(u => [u.id, u]));
   for (const p of participants) p.user = p.userId ? (byId.get(p.userId) || null) : null;
+  // In-chat counts only matched ACTIVE pairs: a CHATTING participant
+  // whose ChatSession already ended (stale state) must not count.
+  const chatIds = [...new Set(participants.filter(p => p.state === 'CHATTING' && p.currentChatId).map(p => p.currentChatId))];
+  if (chatIds.length) {
+    const active = await db.chatSession.findMany({
+      where: { id: { in: chatIds }, status: 'ACTIVE' }, select: { id: true },
+    }).catch(() => []);
+    const activeIds = new Set(active.map(c => c.id));
+    for (const p of participants) {
+      if (p.currentChatId && !activeIds.has(p.currentChatId)) p.currentChatId = null;
+    }
+  }
   return participants;
 }
 
