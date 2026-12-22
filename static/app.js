@@ -1031,27 +1031,29 @@
   }
   /* ---------- contact form (#/contact, Dec 22 2026) ---------- */
   var CONTACT_TOPICS = ['General question', 'Account help', 'Safety concern',
-    'Payments & subscriptions', 'CAF question', 'Technical problem', 'Other'];
-  function viewContact(seq) {
-    reloadView = function () { viewContact(seq); };
+    'Payments & subscriptions', 'CAF question', 'Technical problem', 'Report an issue', 'Other'];
+  function viewContact(seq, issueMode) {
+    reloadView = function () { viewContact(seq, issueMode); };
     app.innerHTML =
-      '<div class="screen-head"><h1>Contact us</h1>' +
-      '<p>Questions, account help or a safety concern? Write to the cuteyea team here and we will reply to your email address.</p></div>' +
+      '<div class="screen-head"><h1>' + (issueMode ? 'Report an issue' : 'Contact us') + '</h1>' +
+      '<p>' + (issueMode
+        ? 'Tell the cuteyea team what went wrong. Your report goes to the admin, and we will reply to your email address if we need more detail.'
+        : 'Questions, account help or a safety concern? Write to the cuteyea team here and we will reply to your email address.') + '</p></div>' +
       '<form class="card form" id="contact-form" novalidate>' +
       '<label>Your name<input name="name" maxlength="80" required autocomplete="name" value="' +
         esc(me ? me.displayName : '') + '" placeholder="Your name"></label>' +
       '<label>Your email<input name="email" type="email" maxlength="254" required autocomplete="email" value="' +
         esc(me && me.email ? me.email : '') + '" placeholder="you@example.com"></label>' +
       '<label>Topic<select name="topic" required><option value="">Choose a topic</option>' +
-        CONTACT_TOPICS.map(function (t) { return '<option value="' + esc(t) + '">' + esc(t) + '</option>'; }).join('') +
+        CONTACT_TOPICS.map(function (t) { return '<option value="' + esc(t) + '"' + (issueMode && t === 'Report an issue' ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('') +
       '</select></label>' +
       '<label>Message<textarea name="message" rows="6" maxlength="2000" required ' +
-        'placeholder="How can we help?"></textarea></label>' +
+        'placeholder="' + (issueMode ? 'What happened? Tell us the page and what you tapped, if you can.' : 'How can we help?') + '"></textarea></label>' +
       '<p class="muted">Please keep phone numbers, links and other platforms out of your message — your email above is how we reply. In crisis call/text <b>988</b> (US) or your local emergency number; this form is not monitored for emergencies.</p>' +
       '<label class="contact-honeypot" aria-hidden="true">Company<input name="company" tabindex="-1" autocomplete="off"></label>' +
       '<p class="error status-line" data-contact-error role="alert"></p>' +
       '<p class="ok status-line" data-contact-ok aria-live="polite"></p>' +
-      '<button type="submit">Send message</button></form>';
+      '<button type="submit">' + (issueMode ? 'Send report' : 'Send message') + '</button></form>';
     var form = document.getElementById('contact-form');
     form.addEventListener('submit', function (e) {
       e.preventDefault();
@@ -1080,13 +1082,13 @@
       errEl.textContent = ''; okEl.textContent = '';
       btn.disabled = true; btn.textContent = 'Sending…';
       post('/api/contact', payload).then(function (d) {
-        app.innerHTML = '<div class="card contact-success"><h1>Message sent</h1>' +
+        app.innerHTML = '<div class="card contact-success"><h1>' + (issueMode ? 'Issue reported' : 'Message sent') + '</h1>' +
           '<p class="ok">' + esc(d.message || 'Thank you — your message has been sent. We will reply to the email address you gave.') + '</p>' +
-          '<p><a href="#/">Back home</a> · <a href="#/contact" data-contact-again>Send another message</a></p></div>';
+          '<p><a href="#/">Back home</a> · <a href="' + (issueMode ? '#/report-issue' : '#/contact') + '" data-contact-again>' + (issueMode ? 'Report another issue' : 'Send another message') + '</a></p></div>';
         var again = app.querySelector('[data-contact-again]');
-        if (again) again.addEventListener('click', function (ev) { ev.preventDefault(); viewContact(seq); });
+        if (again) again.addEventListener('click', function (ev) { ev.preventDefault(); viewContact(seq, issueMode); });
       }).catch(function (err) {
-        btn.disabled = false; btn.textContent = 'Send message';
+        btn.disabled = false; btn.textContent = issueMode ? 'Send report' : 'Send message';
         fail(err.message, err.data && err.data.field);
       });
     });
@@ -3516,7 +3518,7 @@
       '<a href="#/subscriptions">My subscriptions</a><a href="#/notifications">Notifications</a>' +
       '<a href="#" data-install-app>Add as an app to your phone</a>' +
       '<a href="#/checkins">Surprise check-ins &amp; jokes</a><a href="#/rules">Rules</a><a href="#/terms">Terms of Service</a>' +
-      '<a href="#/privacy">Privacy Policy</a><a href="#/refund">Refunds &amp; cancellation</a><a href="#/contact">Contact us</a></nav></div>',
+      '<a href="#/privacy">Privacy Policy</a><a href="#/refund">Refunds &amp; cancellation</a><a href="#/contact">Contact us</a><a href="#/report-issue">Report an issue</a></nav></div>',
     'how-it-works': '<div class="screen-head about-head"><h1>How it works</h1><p>Build talk-buddy companionship, share warm encouraging thoughts, and hear what everyday life is like elsewhere around the world — in conversations intended to stay platonic, without the expectation of a date or romantic involvement.</p><p class="about-motto">You have one life to live — live it to the fullest through friendly, platonic conversation with other people across the globe.</p></div>' +
       '<div class="card"><h3 style="margin-top:0">Starting a chat</h3>' +
       '<p>Tap <b>Start chatting</b> — no account needed. Unregistered users enter as a <b>Guest</b> (shown as Guest #xxxx). Registered clients are <b>Friends</b>. <b>CAFs</b> are registered Cute Affection Friends who wear the ♥ CAF badge and support Guests and Friends with companionship time. One person can be both a CAF and a Friend on the same account. CAFs are self-registered — <b>not screened or vetted</b>.</p>' +
@@ -3746,7 +3748,8 @@
     '/privacy': 'Privacy Policy | cuteyea',
     '/refund': 'Refunds | cuteyea',
     '/reviews': 'Reviews | cuteyea',
-    '/contact': 'Contact us | cuteyea'
+    '/contact': 'Contact us | cuteyea',
+    '/report-issue': 'Report an issue | cuteyea'
   };
   /* Back arrow (owner Dec 22): every subpage, never homepage/main
      tabs (Chat home, CAF, Feed, Subs, own Profile / Log in tab).
@@ -3829,6 +3832,7 @@
     else if (path === '/checkins') viewCheckins(seq);
     else if (path === '/reviews') viewReviews(seq);
     else if (path === '/contact') viewContact(seq);
+    else if (path === '/report-issue') viewContact(seq, true);
     else if (path === '/admin') viewAdmin(seq);
     else if (PAGES[seg[0]] && seg.length === 1) {
       app.innerHTML = PAGES[seg[0]] +
@@ -3853,6 +3857,7 @@
   if ((location.pathname === '/about' || location.pathname === '/about/') && !location.hash) history.replaceState(null, '', '/#/about');
   if ((location.pathname === '/how-it-works' || location.pathname === '/how-it-works/') && !location.hash) history.replaceState(null, '', '/#/how-it-works');
   if ((location.pathname === '/contact' || location.pathname === '/contact/') && !location.hash) history.replaceState(null, '', '/#/contact');
+  if ((location.pathname === '/report-issue' || location.pathname === '/report-issue/') && !location.hash) history.replaceState(null, '', '/#/report-issue');
   window.addEventListener('hashchange', route);
 
   /* ---------- burger toggle: show/hide How it works ---------- */
