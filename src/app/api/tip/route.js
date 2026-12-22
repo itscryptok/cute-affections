@@ -12,8 +12,10 @@ import { clientIp, checkLimits, LIMITS } from '@/lib/rate-limit';
 // checkout on the recipient CAF's lazy subaccount (20% application fee)
 // and returns checkoutUrl — the tip stays PENDING_PAYMENT, with no
 // ledger/priority/notify, until the signed payment.succeeded webhook
-// confirms it. Mock (no env, or Whop blocks): recorded as a clearly
-// labelled mock, no real charge or payout. Card details are never
+// confirms it. Mock mode (no env): recorded as a clearly labelled mock,
+// no real charge or payout. Whop configured but BLOCKED: FAILED + 502,
+// no ledger/priority/notify — a blocked production checkout grants
+// nothing. Card details are never
 // collected or stored in cuteyea; payerName/cardLast4 are accepted for
 // back-compat with older clients and ignored.
 export async function POST(req) {
@@ -54,14 +56,17 @@ export async function POST(req) {
     idempotencyKey: idem ? `cuteyea-tip-${idem}` : `cuteyea-tip-${tipId}`,
   });
   const live = !t.mock && !!t.checkoutUrl;
+  const blocked = !!t.whopBlocked;
   const tip = await db.tip.create({ data: {
     id: tipId,
-    idempotencyKey: idem, currency: 'USD', chatId: typeof chatId === 'string' ? chatId.slice(0, 64) : (participant.currentChatId || null),
+    // A blocked attempt must not burn the idempotency key: retrying
+    // with the same key after Whop recovers has to be able to succeed.
+    idempotencyKey: blocked ? null : idem, currency: 'USD', chatId: typeof chatId === 'string' ? chatId.slice(0, 64) : (participant.currentChatId || null),
     payerParticipantId: participant.id, payerAnonId, payerUserId: user?.id || null, payerLabel: participant.displayName,
     recipientUserId: recipient.id, recipientHandle: recipient.handle,
     recipientSubaccountId: t.recipientSubaccountId, amountCents: t.amountCents,
     platformCutCents: t.platformCutCents, netCents: t.netCents, whopTipId: t.tipId,
-    status: live ? 'PENDING_PAYMENT' : 'PAID',
+    status: live ? 'PENDING_PAYMENT' : blocked ? 'FAILED' : 'PAID',
   } });
   if (t.recipientSubaccountId) {
     await db.user.update({ where: { id: recipient.id }, data: { whopSubaccountId: t.recipientSubaccountId } }).catch(() => {});
@@ -75,6 +80,15 @@ export async function POST(req) {
       amountCents: t.amountCents, platformCutCents: t.platformCutCents, netCents: t.netCents,
       priority: false, guest: !user,
       message: (!user?'Guest checkout on Whop — no account needed, and no diary, priority or subscription is unlocked. ':'')+'Continue to Whop checkout to pay this tip. It counts once Whop confirms payment.' });
+  }
+  if (blocked) {
+    return NextResponse.json({ ok: false,
+      error: 'Whop checkout is unavailable right now — no charge was made and this tip did not go through. Please try again shortly.',
+      mock: true, whopBlocked: true, reason: t.reason || null, status: 'FAILED',
+      anonToken: anonToken || null, tipId: tip.id, checkoutUrl: null,
+      recipientHandle: recipient.handle, recipientSubaccountId: t.recipientSubaccountId,
+      amountCents: t.amountCents, platformCutCents: t.platformCutCents, netCents: t.netCents,
+      priority: false, guest: !user }, { status: 502 });
   }
   await triggerLazyOnboarding(recipient, 'first-tip');
   await recordLedger({ type: 'TIP', sourceId: tip.id,
