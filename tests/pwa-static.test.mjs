@@ -139,7 +139,7 @@ test('homepage read more expand: talk-buddy text hidden on landing, fancy box on
     assert.ok(src.indexOf('home-desc-head') > src.indexOf('home-desc-box'));
   }
   assert.ok(css.includes('.home-desc-head{display:block'));
-  assert.ok(css.includes('.home-desc-head{display:block;margin:0 0 8px;font-size:18px'));
+  assert.ok(css.includes('.home-desc-head{display:block;margin:0 0 8px;font-size:clamp(13px,4.2vw,16.5px);line-height:1.3;font-weight:400;white-space:nowrap'));
   assert.ok(css.includes('.home-desc-head .headline-line--one{font-weight:400'));
   assert.ok(css.includes('.home-desc-head .headline-line--two{'));
   // Owner Dec 22: small free/sign-up note directly below headline,
