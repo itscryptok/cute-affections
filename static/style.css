@@ -338,6 +338,9 @@ th{color:var(--navy);background:var(--lav2)}
 /* clean breathable landing + menu */
 .menu-btn{color:#fff;text-decoration:none;background:transparent;border:0;font:inherit;font-size:22px;cursor:pointer;min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;border-radius:12px;padding:0}
 .menu-btn:hover{background:rgba(201,184,255,.18)}
+.back-btn{flex:none;color:#fff;background:transparent;border:0;font:inherit;font-size:24px;line-height:1;cursor:pointer;min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;border-radius:12px;padding:0;margin-left:-8px}
+.back-btn:hover{background:rgba(201,184,255,.18)}
+.back-btn[hidden]{display:none}
 .about-top{height:0}
 .about-head{padding-right:104px}
 .about-motto{font-weight:700;font-size:1.08em;line-height:1.45;margin-top:12px}
