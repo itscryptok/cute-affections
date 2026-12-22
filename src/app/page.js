@@ -20,7 +20,7 @@ export default async function Home(){
     </div><img src="/cover.jpg" alt="A quiet morning diary and coffee moment"/></section>
     <h2>How pairing works</h2>
     <div className="grid">
-      <div className="card"><b>Priority first</b><p>An active subscription pairs you with that CAF first next login; a tip earns priority credit for that CAF.</p></div>
+      <div className="card"><b>Priority first</b><p>An active subscription pairs you with that CAF first next login; a registered user’s tip earns priority credit for that CAF.</p></div>
       <div className="card"><b>Guest meets a username</b><p>Guests are paired with an available CAF first, then a logged-in Friend.</p></div>
       <div className="card"><b>Everyone busy?</b><p>Two Guests may be paired, or you wait in the queue. Tap <b>New chat</b> anytime.</p></div>
     </div>
