@@ -169,7 +169,7 @@ export async function GET(req) {
       kinds,
       placeholders: phState ? {
         count: phState.placeholderCount, hidden: phState.hidden,
-        hiddenAt: phState.hiddenAt, realSignups: phState.realCount,
+        hiddenAt: phState.hiddenAt, realSignups: phState.realCount, totalAccounts: phState.totalCount,
         threshold: phState.threshold,
       } : null,
       activeSubscriptions: activeSubs.length,
