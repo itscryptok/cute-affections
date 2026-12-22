@@ -222,7 +222,7 @@ export async function buildAccountExport(user) {
     subscriptionsAsFriend: subsAsClient.map((s) => subShape(s, 'caf')),
     subscriptionsAsCaf: subsAsCaf.map((s) => subShape(s, 'client')),
     tipsSent: tipsSent.map((t) => tipShape(t, { recipientHandle: t.recipientHandle })),
-    tipsReceived: tipsReceived.map((t) => tipShape(t, { payerLabel: String(t.payerLabel || '').replace(/^Stranger\b/, 'Guest') })),
+    tipsReceived: tipsReceived.map((t) => tipShape(t, {})), // payer identity never shown to CAF
     notifications: notifications.map((n) => ({
       id: n.id, type: n.type, title: n.title, body: n.body,
       actorHandle: n.actorHandle, link: n.link,
