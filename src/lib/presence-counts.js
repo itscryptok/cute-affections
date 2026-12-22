@@ -46,7 +46,11 @@ export function countPresence(participants, now = Date.now(), self = null) {
     else bucket = 'friend';
     online[bucket] += 1;
     if (bucket !== 'host') online.total += 1;
-    if (p.currentChatId) {
+    // In a chat means actually chatting: a stale currentChatId left on a
+    // WAITING/OFFLINE participant (chat ended, partner left, idle end)
+    // must not count — that made home show "1 in a chat" while the
+    // waiting screen showed 0 for the same session (Dec 22).
+    if (p.currentChatId && p.state === 'CHATTING') {
       activeChatIds.add(p.currentChatId);
       if (bucket !== 'host') inChat += 1;
     }
