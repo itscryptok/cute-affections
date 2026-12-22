@@ -4,6 +4,7 @@ import { currentUser, publicUser } from '@/lib/auth';
 import { isOnlineNow } from '@/lib/presence-online';
 import { placeholderState, visibleInDirectory } from '@/lib/placeholder';
 import { sortOnlineFirst } from '@/lib/presence-counts';
+import { favoriteCafIds } from '@/lib/favorites';
 export const dynamic = 'force-dynamic';
 // Mirrors src/app/cafs/page.js filtering. Accepts the API param names
 // (search, timezone, language) and the page's (q, tz, lang), plus
@@ -42,8 +43,9 @@ export async function GET(req) {
     (!avail || c.availability === avail) && (!onlineOnly || c.online));
   cafs = sortOnlineFirst(cafs); // online CAFs always on top by default
   const me = await currentUser().catch(() => null);
+  const favIds = await favoriteCafIds(me?.id);
   return NextResponse.json({
-    cafs: cafs.map(c => ({ ...publicUser(c), online: !!c.online, subscriberCount: c.subsAsCaf.length })),
+    cafs: cafs.map(c => ({ ...publicUser(c), online: !!c.online, isFavorite: favIds.has(c.id), subscriberCount: c.subsAsCaf.length })),
     zones,
     me: publicUser(me),
   });
