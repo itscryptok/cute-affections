@@ -153,7 +153,7 @@ test('homepage read more expand: talk-buddy text hidden on landing, fancy box on
   }
   assert.ok(css.includes('.home-free-note .home-more-less{display:inline;min-height:0;padding:0 2px;margin:0;vertical-align:baseline;font-size:13px;line-height:1.3}'));
   assert.ok(read('src/app/page.js').includes('<p className="home-free-note">Free to use. Sign up optional.</p>'));
-  assert.ok(css.includes('.home-free-note{margin:5px auto 0;text-align:center;font-size:13px;font-weight:400'));
+  assert.ok(css.includes('.home-free-note{margin:5px auto 6px;text-align:center;font-size:13px;font-weight:400'));
 });
 
 test('back arrow: subpages only, history back, fallback home', () => {
