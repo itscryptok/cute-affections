@@ -17,7 +17,7 @@
   var topActions = document.getElementById('top-actions');
   var data = null;
   var activityMinutes = 20;
-  var tab = ['flagged','reviews','contact','activity','users','guests','settings'].indexOf(location.hash.replace('#','')) >= 0
+  var tab = ['flagged','payments','reviews','contact','activity','users','guests','settings'].indexOf(location.hash.replace('#','')) >= 0
     ? location.hash.replace('#','') : 'flagged';
   var flagFilter = { status: 'OPEN', q: '' };
   var userFilter = { q: '', kind: 'all', role: 'all' };
@@ -230,9 +230,9 @@
         (o.placeholders.hidden ? 'hidden since ' + fmt(o.placeholders.hiddenAt)
           : 'visible until ' + o.placeholders.threshold + ' total accounts, now ' + (o.placeholders.totalAccounts != null ? o.placeholders.totalAccounts : o.placeholders.realSignups)) + ')' : '') + '</p>' +
       '<div class="tabs" role="tablist">' +
-      ['flagged', 'reviews', 'contact', 'activity', 'users', 'guests', 'settings'].map(function (t) {
+      ['flagged', 'payments', 'reviews', 'contact', 'activity', 'users', 'guests', 'settings'].map(function (t) {
         return '<button type="button" data-tab="' + t + '" class="' + (tab === t ? 'on' : '') + '">' +
-          ({ flagged: 'Flagged conversations', reviews: 'Reviews' + (o.pendingReviews ? ' (' + o.pendingReviews + ' pending)' : ''), contact: 'Contact messages' + (o.newContactMessages ? ' (' + o.newContactMessages + ' new)' : ''), activity: 'Activity log', users: 'Registered users', guests: 'Guests', settings: 'Settings' })[t] +
+          ({ flagged: 'Flagged conversations', payments: 'Payments & refunds', reviews: 'Reviews' + (o.pendingReviews ? ' (' + o.pendingReviews + ' pending)' : ''), contact: 'Contact messages' + (o.newContactMessages ? ' (' + o.newContactMessages + ' new)' : ''), activity: 'Activity log', users: 'Registered users', guests: 'Guests', settings: 'Settings' })[t] +
           '</button>';
       }).join('') +
       '<button type="button" class="ghost" id="refresh-btn">Refresh</button></div>' +
@@ -243,6 +243,7 @@
     });
     document.getElementById('refresh-btn').addEventListener('click', loadDashboard);
     if (tab === 'flagged') renderFlagged();
+    else if (tab === 'payments') renderPayments();
     else if (tab === 'reviews') renderReviews();
     else if (tab === 'contact') renderContact();
     else if (tab === 'activity') renderActivity();
@@ -251,6 +252,44 @@
     else renderSettings();
   }
 
+
+  /* ---- payments & refunds (Dec 22 2026) ---- */
+  function renderPayments() {
+    var body = document.getElementById('tab-body');
+    var rows = data.payments || [];
+    body.innerHTML = '<div class="card"><h3>Payments &amp; refunds</h3>' +
+      '<p class="muted">Refund/release returns the full amount to the payer through Whop and reverses the CAF net + 20% platform cut in earnings. ' +
+      'Pending payments cannot be refunded until Whop settles them. Payer details here are admin-only — CAFs never see who paid.</p>' +
+      (rows.length ? rows.map(function (r) {
+        return '<div class="flag-item"><div class="row">' +
+          '<span class="badge' + (r.status === 'REFUNDED' ? ' banned' : r.refundable ? ' open' : '') + '">' + esc(r.status) + '</span>' +
+          '<span class="badge">' + esc(r.type) + (r.mock ? ' · mock' : '') + '</span>' +
+          '<b>' + money(r.amountCents) + '</b><span class="muted">cut ' + money(r.platformCutCents) +
+          ' · CAF net ' + money(r.netCents) + '</span>' +
+          '<span class="muted">' + esc(fmt(r.createdAt)) + '</span></div>' +
+          '<p style="margin:6px 0">From ' + esc(r.payerLabel || 'Guest') + ' to @' + esc(r.recipientHandle || '') + '</p>' +
+          (r.refundNote ? '<p class="muted">' + esc(r.refundNote) + '</p>' : '') +
+          '<div class="row">' + (r.refundable
+            ? '<button type="button" class="small danger" data-refund-id="' + esc(r.id) + '" data-refund-kind="' + esc(r.kind) +
+              '" data-refund-amount="' + money(r.amountCents) + '" data-refund-to="' + esc(r.recipientHandle || '') +
+              '">Refund ' + money(r.amountCents) + ' to payer</button>'
+            : '<button type="button" class="small ghost" disabled>Refund unavailable</button>') +
+          '</div></div>';
+      }).join('') : '<p class="muted">No payments yet.</p>') + '</div>';
+    body.querySelectorAll('[data-refund-id]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var typed = prompt('Refund ' + b.getAttribute('data-refund-amount') +
+          ' to the payer? This reverses the CAF (@' + b.getAttribute('data-refund-to') +
+          ') net and the platform cut. Type REFUND to confirm:');
+        if (typed === null) return;
+        b.disabled = true;
+        post('/api/addy/action', { action: 'payment-refund', id: b.getAttribute('data-refund-id'),
+          kind: b.getAttribute('data-refund-kind'), confirm: typed })
+          .then(loadDashboard)
+          .catch(function (e) { alert(e.message); b.disabled = false; });
+      });
+    });
+  }
 
   /* ---- reviews moderation (Dec 21 2026): pending first ---- */
   function renderReviews() {
