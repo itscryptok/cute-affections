@@ -739,3 +739,5 @@ button.danger:hover{background:#fee2e2}
 .rating-star:has(input:checked) span[aria-hidden],
 .rating-star:has(input:checked) ~ .rating-star span[aria-hidden]{color:#f59e0b}
 .rating-star:has(input:focus-visible){outline:3px solid var(--purple);outline-offset:2px;border-radius:8px}
+
+.fav-icon{font-size:20px;line-height:1;color:#7c5cd6;background:none;border:none;cursor:pointer;padding:2px 4px;vertical-align:middle}.fav-icon.is-fav{color:#f5a623}
