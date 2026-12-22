@@ -58,7 +58,7 @@ async function settleTip(meta, data, webhookId) {
   });
   if (claimed.count !== 1) return 'duplicate';
   await recordLedger({ type: 'TIP', sourceId: tip.id,
-    payerUserId: tip.payerUserId, payerHandle: null, payerLabel: tip.payerLabel,
+    payerUserId: tip.payerUserId, payerAnonId: tip.payerAnonId||null, payerHandle: null, payerLabel: tip.payerLabel,
     recipientUserId: tip.recipientUserId, recipientHandle: tip.recipientHandle,
     recipientSubaccountId: tip.recipientSubaccountId, amountCents: tip.amountCents,
     platformCutCents: tip.platformCutCents, netCents: tip.netCents, status: 'PAID', mock: false,
