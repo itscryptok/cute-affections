@@ -15,7 +15,7 @@
 // fail because mail is down. It resolves to
 // { delivered, provider: 'resend'|'smtp'|'none', error? }.
 import nodemailer from 'nodemailer';
-import { logError } from './monitoring';
+import { logError } from './monitoring.js';
 
 const fromAddress = () =>
   process.env.MAIL_FROM || process.env.EMAIL_FROM || process.env.SMTP_FROM || '';
