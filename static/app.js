@@ -740,6 +740,8 @@
       if (!intro) return;
       btn.addEventListener('click', function () {
         var collapsed = intro.classList.toggle('is-collapsed');
+        var roles = btn.parentElement && btn.parentElement.querySelector('.home-roles');
+        if (roles) roles.hidden = collapsed;
         btn.textContent = collapsed ? 'more' : 'less';
         btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
       });
@@ -2458,6 +2460,7 @@
         '<img class="home-logo" src="logo-wide.png" alt="cuteyea logo"><p class="home-brand">cuteyea</p>' +
         '<h1 class="home-headline"><span class="headline-line headline-line--one">Spontaneous chats</span><span class="headline-line headline-line--two">Platonic companions</span></h1>' +
         '<div class="home-intro-wrap"><p class="home-intro is-collapsed" id="chat-home-intro"><span class="home-desc-text">Build talk-buddy companionship, share warm encouraging thoughts, and hear what everyday life is like elsewhere around the world — in conversations intended to stay platonic, without the expectation of a date or romantic involvement.</span> <span class="home-motto-text">You have one life to live \u2014 live it to the fullest through friendly, platonic conversation with other people across the globe.</span></p>' +
+        '<div class="home-roles" hidden><p class="home-roles-title">Guest, Friend or CAF?</p><p><b>Guest</b> — no account needed. Jump straight into a spontaneous random chat. You can tip a CAF, but subscribing needs an account.</p><p><b>Friend</b> — registered, here to <i>receive</i> companionship. Get a profile, favourite CAFs, follow their posts, and subscribe for private diary chats and priority matching.</p><p><b>CAF &#9829;</b> — a registered Cute Affection Friend who <i>gives</i> time. Listed in the CAF directory, earns tips and subscriptions, and gives subscribers priority and diary chats.</p><p class="home-roles-note">Same sign-up either way — you choose your intent, and you can be both a Friend and a CAF.</p></div>' +
         '<button type="button" class="home-more-less" data-home-more aria-expanded="false" aria-controls="chat-home-intro">more</button></div>' +
         '<div class="start-card"><label class="consent"><input type="checkbox" id="chat-adult"><span>I am 18+. I am entering as a Guest. Platonic only; admins can read messages for safety. I accept the <a href="#/terms">Terms of Service</a>.</span></label>' +
         '<p class="error status-line" id="chat-gate-error"></p>' +
