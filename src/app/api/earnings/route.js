@@ -3,8 +3,9 @@ import { currentUser } from '@/lib/auth';
 import { earningsFor, createWithdrawal, triggerLazyOnboarding } from '@/lib/earnings';
 export const dynamic = 'force-dynamic';
 // CAF earnings dashboard data + lazy payout setup / withdrawal request.
-// Mock until owner Whop payout verification + API credentials: balances
-// display, available-now is $0, withdrawals stay pending setup.
+// Live when WHOP_API_KEY is set and Whop accepts: setup/withdraw return
+// a Whop-hosted payouts-portal onboardingUrl. Mock (no env or Whop
+// blocks): balances display only, withdrawals stay pending setup.
 export async function GET() {
   const me = await currentUser().catch(() => null);
   if (!me) return NextResponse.json({ error: 'Log in first.' }, { status: 401 });
@@ -23,6 +24,7 @@ export async function POST(req) {
     return NextResponse.json({
       ok: true, mock: data.state.mock, payoutSetupRequired: !data.state.payoutReady,
       onboardingUrl: state?.onboardingUrl || null,
+      whopBlocked: !!state?.whopBlocked, reason: state?.reason || null,
       message: state?.message || 'Payout setup opens through Whop — bank, PayPal or card details are entered on Whop, never in cuteyea.',
       ...data,
     });
