@@ -3,6 +3,7 @@ import { db } from '@/lib/db';
 import { addySession, ADDY_ADMIN } from '@/lib/addy';
 import { audit } from '@/lib/audit';
 import { deleteAccount } from '@/lib/account-data';
+import { moderateReview } from '@/lib/reviews';
 
 export const dynamic = 'force-dynamic';
 
@@ -85,6 +86,20 @@ export async function POST(req) {
       detail: `Cleared flag (${row.flagReason || 'flagged'})`, note: cleanNote,
     });
     return NextResponse.json({ ok: true });
+  }
+
+  /* ---- review moderation (Dec 21 2026) ---- */
+  if (action === 'review-approve' || action === 'review-reject') {
+    const status = action === 'review-approve' ? 'APPROVED' : 'REJECTED';
+    const review = await moderateReview(id, status, me.handle, cleanNote).catch(() => null);
+    if (!review) return NextResponse.json({ error: 'Review not found.' }, { status: 404 });
+    await audit(me, status === 'APPROVED' ? 'REVIEW_APPROVE' : 'REVIEW_REJECT',
+      'REVIEW', review.id, {
+        targetHandle: review.cafHandle || null,
+        detail: `${review.kind} review by ${review.authorName} (${review.rating} stars) -> ${status}`,
+        note: cleanNote,
+      });
+    return NextResponse.json({ ok: true, status });
   }
 
   /* ---- guest ban/unban ---- */
