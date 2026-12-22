@@ -6,6 +6,7 @@
 # 'unsafe-inline'); avatars are data: URLs (img-src data:); the API is a
 # separate origin (connect-src). No inline scripts exist in index.html.
 /*
+  Strict-Transport-Security: max-age=31536000
   Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://cute-affections-api.onrender.com http://localhost:3000 http://localhost:8080; font-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
