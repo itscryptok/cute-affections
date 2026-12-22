@@ -87,3 +87,26 @@ test('rate-limit keys are hashed, never raw identifiers', () => {
   assert.ok(!h.includes('someone'));
   assert.equal(h.length, 32);
 });
+
+test('requestCredential fails closed: invalid Bearer never falls through to cookie', async () => {
+  // Live QA Dec 22 2026: forged/expired Bearer + valid ca_session cookie
+  // authenticated as the cookie user. Authorization, when present, is
+  // authoritative; the cookie is only for requests with no such header.
+  const { readFileSync } = await import('node:fs');
+  const auth = readFileSync(new URL('../src/lib/auth.js', import.meta.url), 'utf8');
+  const fn = auth.slice(auth.indexOf('export async function requestCredential'),
+    auth.indexOf('export async function currentUser'));
+  assert.ok(fn.includes('if (auth.trim())'));
+  assert.ok(fn.includes('return verifyToken('));
+  assert.ok(!fn.includes('if (cred) return cred;')); // old fallthrough shape
+  assert.ok(fn.includes("c.get('ca_session')")); // cookie-only callers still work
+  // Tamper matrix: id swap (other user), version, expiry, jti, signature.
+  const tok = makeToken('user-a', 0);
+  const p = tok.split('.');
+  const tamper = (i, v) => { const c = [...p]; c[i] = String(v); return c.join('.'); };
+  assert.equal(verifyToken(tamper(0, 'user-b')), null);
+  assert.equal(verifyToken(tamper(1, 1)), null);
+  assert.equal(verifyToken(tamper(2, 1000000000)), null);
+  assert.equal(verifyToken(tamper(3, '0'.repeat(24))), null);
+  assert.equal(verifyToken(tamper(4, '0'.repeat(64))), null);
+});
