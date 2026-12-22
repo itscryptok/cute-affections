@@ -726,7 +726,7 @@ button.danger:hover{background:#fee2e2}
 /* Earn-as-CAF line (owner Dec 21 2026): below start card, above reviews.
    No amounts shown to Guests/Friends. */
 .earn-caf{display:flex;align-items:center;justify-content:center;gap:8px;
-  margin:20px 0 0;color:#fff;font-size:16.5px;font-weight:650;text-align:center}
+  margin:14px 0 0;color:#fff;font-size:13.5px;font-weight:600;text-align:center}
 .earn-caf-icon{flex:none;color:#c9b8ff}
 .earn-caf a{color:#fff;text-decoration:underline;text-underline-offset:3px;
   text-decoration-thickness:2px;padding:6px 2px}
