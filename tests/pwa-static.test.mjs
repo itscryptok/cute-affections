@@ -193,3 +193,18 @@ test('homepage/chat gate: slide-to-start, no 18+ checkbox, certification text ke
   assert.ok(css.includes('.slide-handle{position:absolute;left:4px'));
   assert.ok(css.includes('touch-action:none'));
 });
+
+test('homepage: Share this app below Reviews box, native share + copy fallback', () => {
+  const html = read('static/index.html');
+  const app = read('static/app.js');
+  const css = read('static/style.css');
+  const boxEnd = html.indexOf('</section>', html.indexOf('class="reviews-section"'));
+  const shareAt = html.indexOf('id="share-app"');
+  assert.ok(shareAt > boxEnd, 'share button sits below the light-purple Reviews box');
+  assert.ok(html.includes('<span>Share this app</span>'));
+  assert.ok(app.includes('function wireShareApp'));
+  assert.ok(app.includes('navigator.share(data)'));
+  assert.ok(app.includes('navigator.clipboard.writeText(url)'));
+  assert.ok(app.includes('Link copied'));
+  assert.ok(css.includes('.share-app{display:inline-flex'));
+});
