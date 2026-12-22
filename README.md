@@ -15,12 +15,12 @@ Tola, Grace, Sam, Priya, Noah, Elena, David) fill the directory until real
 CAFs join. `User.placeholder=true` protects them from demo/QA cleanup
 (delete/ban/role-change blocked in /addy + deleteAccount); they are excluded
 from matching, online, subscribe and tip, and login is disabled. They
-auto-hide permanently from directory/feed/search/profile once **real
-signed-up accounts reach 20** (total incl. placeholders = 30), counted
-server-side excluding placeholder/QA/demo/host/admin in
+auto-hide permanently from directory/feed/search/profile once **total
+accounts reach 50** (real human signups + placeholders; QA/demo/host/admin
+excluded so test accounts cannot trigger it early), counted server-side in
 `src/lib/placeholder.js` (checked on directory/feed/profile/signup//addy;
 `placeholderHiddenAt` stamped once, never cleared). /addy overview shows
-placeholder count, real-signup count and hidden state. Created/converted by
+placeholder count, total-account progress toward 50 and hidden state. Created/converted by
 `prisma/apply-placeholder-schema.mjs` (idempotent).
 
 ## Run locally
