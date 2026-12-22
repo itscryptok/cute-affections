@@ -908,6 +908,29 @@
       if (observer) observer.disconnect();
     });
   }
+  /* Share this app (owner Dec 22 2026): below the Reviews box.
+     Native share sheet where available; otherwise copy the link
+     (clipboard API, then a prompt fallback) and say so. */
+  function wireShareApp() {
+    var btn = document.getElementById('share-app');
+    if (!btn || btn.dataset.wired) return;
+    btn.dataset.wired = '1';
+    var status = document.getElementById('share-app-status');
+    btn.addEventListener('click', function () {
+      var url = 'https://cuteyea.com/';
+      var data = { title: 'cuteyea', text: 'Spontaneous chats. Platonic companions. Join me on cuteyea:', url: url };
+      if (navigator.share) {
+        navigator.share(data).catch(function () { /* user closed the sheet */ });
+        return;
+      }
+      function copied() { if (status) status.textContent = 'Link copied — paste it anywhere to share.'; }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(copied).catch(function () { window.prompt('Copy this link to share cuteyea:', url); });
+      } else {
+        window.prompt('Copy this link to share cuteyea:', url);
+      }
+    });
+  }
   /* Site reviews page (owner Dec 21 2026): submit a review of cuteyea;
      it publishes only after admin approval. Approved reviews list below
      and feed the homepage carousel (real first, samples fill to 7). */
@@ -1106,6 +1129,7 @@
     wireHomeDesc();
     wireOnlineCount(document.getElementById('online-count'));
     wireReviews();
+    wireShareApp();
     var err = document.getElementById('start-error');
     var status = document.getElementById('start-status');
     wireSlideStart(document.getElementById('start-chat'), function (resetSlide) {
