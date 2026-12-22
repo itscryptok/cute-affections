@@ -171,6 +171,8 @@ test('homepage: Reviews down in one light-purple box, dark contrast text', () =>
   assert.ok(css.includes('.reviews-section{background:linear-gradient(180deg,#efeaff,#e2d7ff)'));
   assert.ok(css.includes('.reviews-title{color:#0b1533}'));
   assert.ok(css.includes('.reviews-note{color:#3a3760}'));
+  // text under Reviews header +1pt (owner Dec 22 2026)
+  assert.ok(css.includes('.reviews-note{color:#c9b8ff;font-size:calc(13.5px + 1pt)'));
   assert.ok(css.includes('.reviews-write a{color:#452a96}'));
   assert.ok(css.includes('.reviews-section .home-links a{color:#452a96}'));
   // home links live inside the reviews box, not below it
