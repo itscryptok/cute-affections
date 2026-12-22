@@ -564,3 +564,30 @@ model PayoutRequest {
   updatedAt   DateTime @updatedAt
   @@index([userId, createdAt])
 }
+
+// Reviews (Dec 21 2026): site + CAF reviews, PENDING until admin
+// approval in /addy. Created lazily by src/lib/reviews.js (idempotent
+// DDL, shared emus-db). dedupeKey enforces one live review per identity
+// (site) / per identity per CAF.
+model Review {
+  id           String    @id @default(cuid())
+  kind         String    // SITE | CAF
+  cafId        String?
+  cafHandle    String?
+  authorUserId String?
+  authorAnonId String?
+  authorName   String
+  rating       Int
+  body         String
+  status       String    @default("PENDING") // PENDING | APPROVED | REJECTED
+  chatId       String?
+  dedupeKey    String    @unique
+  flagReason   String?
+  adminNote    String?
+  moderatedBy  String?
+  moderatedAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  @@index([kind, status, createdAt])
+  @@index([cafId, status, createdAt])
+}
