@@ -26,7 +26,7 @@ export function mailerProvider() {
   return 'none';
 }
 
-async function sendViaResend({ to, subject, text, html }) {
+async function sendViaResend({ to, subject, text, html, replyTo }) {
   const from = fromAddress() || 'cuteyea <onboarding@resend.dev>';
   if (!fromAddress()) {
     console.warn('[mailer] MAIL_FROM not set; using Resend onboarding sender (delivers only to the Resend account owner). Set MAIL_FROM to an address on a verified sending domain.');
@@ -37,7 +37,9 @@ async function sendViaResend({ to, subject, text, html }) {
       Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ from, to: [to], subject, text, html }),
+    body: JSON.stringify({ from, to: [to], subject, text, html,
+      ...(replyTo ? { reply_to: replyTo } : {}) }),
+    signal: AbortSignal.timeout(15000),
   });
   if (!res.ok) {
     const body = await res.text().catch(() => '');
@@ -46,7 +48,7 @@ async function sendViaResend({ to, subject, text, html }) {
 }
 
 let smtpTransport = null;
-async function sendViaSmtp({ to, subject, text, html }) {
+async function sendViaSmtp({ to, subject, text, html, replyTo }) {
   if (!smtpTransport) {
     const port = Number(process.env.SMTP_PORT || 587);
     smtpTransport = nodemailer.createTransport({
@@ -60,21 +62,26 @@ async function sendViaSmtp({ to, subject, text, html }) {
   }
   await smtpTransport.sendMail({
     from: fromAddress() || process.env.SMTP_USER || 'cuteyea@localhost',
-    to, subject, text, html,
+    to, subject, text, html, ...(replyTo ? { replyTo } : {}),
   });
 }
 
-export async function sendMail({ to, subject, text, html }) {
+export async function sendMail({ to, subject, text, html, replyTo, redactLog }) {
   const provider = mailerProvider();
   if (provider === 'none') {
     // Server log only — this is the pre-provider test path. Do not add
-    // the link to any API response.
-    console.log(`[mailer:unconfigured] No RESEND_API_KEY / SMTP_HOST set; email not sent.\nTo: ${to}\nSubject: ${subject}\n${text}`);
+    // the link to any API response. redactLog (contact form): sender
+    // details/message must never reach the log, so log nothing of it.
+    if (redactLog) {
+      console.log('[mailer:unconfigured] No RESEND_API_KEY / SMTP_HOST set; email not sent (content redacted).');
+    } else {
+      console.log(`[mailer:unconfigured] No RESEND_API_KEY / SMTP_HOST set; email not sent.\nTo: ${to}\nSubject: ${subject}\n${text}`);
+    }
     return { delivered: false, provider };
   }
   try {
-    if (provider === 'resend') await sendViaResend({ to, subject, text, html });
-    else await sendViaSmtp({ to, subject, text, html });
+    if (provider === 'resend') await sendViaResend({ to, subject, text, html, replyTo });
+    else await sendViaSmtp({ to, subject, text, html, replyTo });
     return { delivered: true, provider };
   } catch (err) {
     logError('mailer', err, { detail: `provider ${provider} send failed` });
