@@ -15,10 +15,13 @@
 //
 // Gating: real calls happen only when WHOP_API_KEY is set in the server
 // env (Render). WHOP_ENV=production|live -> api.whop.com, anything else
-// (incl. unset) -> sandbox-api.whop.com. If env is absent OR Whop
-// rejects/blocks a call, callers get a clearly labelled mock result
-// (mock:true, plus whopBlocked+reason when Whop blocked) — never a
-// silent fake "paid". Keys/secrets are read from env only, never logged.
+// (incl. unset) -> sandbox-api.whop.com. If env is absent, callers get a
+// clearly labelled mock result (mock:true) for demo mode. If Whop is
+// configured but rejects/blocks a call, callers get mock:true PLUS
+// whopBlocked+reason — and must grant NOTHING (no paid/active state, no
+// ledger earnings, no priority/DM unlock): a blocked production checkout
+// is a failed checkout, never a free subscription. Keys/secrets are
+// read from env only, never logged.
 import crypto from 'crypto';
 
 export const PLATFORM_CUT_PERCENT = 20;
@@ -206,15 +209,26 @@ export async function requestWithdrawal({ user, amountCents }) {
 // Inline-variant checkout payload (pure, unit-tested). Amounts are major
 // units (dollars) per Whop docs; application_fee_amount is the 20% cut
 // and must be positive and less than the total.
-export function checkoutPayload({ subaccountId, kind, amountCents, platformCutCents, metadata }) {
+export function checkoutPayload({ subaccountId, kind, amountCents, platformCutCents, metadata, title, description, productId }) {
   const dollars = (c) => Math.round(Number(c) || 0) / 100;
+  // Renewal dynamic plans REQUIRE product details (production 400
+  // "In order to create a renewal plan, you must pass in product
+  // details", verified Dec 22 2026): title/description on the variant
+  // plus product_id from ensureSubscriptionProduct when available.
+  const details = {
+    ...(title ? { title: String(title).slice(0, 80) } : {}),
+    ...(description ? { description: String(description).slice(0, 1000) } : {}),
+    ...(productId ? { product_id: productId } : {}),
+  };
   const variant = kind === 'subscription'
     ? {
+        ...details,
         billing_type: 'renewal', billing_period: 30, currency: 'usd',
         initial_price: 0, renewal_price: dollars(amountCents),
         application_fee_amount: dollars(platformCutCents),
       }
     : {
+        ...details,
         billing_type: 'one_time', currency: 'usd',
         initial_price: dollars(amountCents),
         application_fee_amount: dollars(platformCutCents),
@@ -226,6 +240,26 @@ export function checkoutPayload({ subaccountId, kind, amountCents, platformCutCe
     metadata,
     variant,
   };
+}
+
+// One Whop product per CAF for their subscription (external_identifier
+// upserts, so repeat attempts reuse it). Best-effort: if product
+// creation is rejected, checkout still attempts with variant
+// title/description as the product details.
+async function ensureSubscriptionProduct(recipient, subaccountId) {
+  try {
+    const product = await whopFetch('/products', {
+      body: {
+        account_id: subaccountId,
+        title: `Cuteyea subscription — @${recipient.handle || 'caf'}`.slice(0, 80),
+        external_identifier: `cuteyea-sub-${recipient.id}`,
+        description: 'Monthly platonic companionship subscription on cuteyea.com — diary DM and priority pairing while active. Cancel anytime.',
+      },
+      idempotencyKey: `cuteyea-product-${recipient.id}`,
+    });
+    const id = product?.id || product?.product?.id || null;
+    return /^prod_/.test(String(id || '')) ? id : null;
+  } catch { return null; }
 }
 
 async function createCheckout({ recipient, kind, amountCents, metadata, idempotencyKey }) {
@@ -240,9 +274,17 @@ async function createCheckout({ recipient, kind, amountCents, metadata, idempote
     };
   }
   try {
+    const productId = kind === 'subscription'
+      ? await ensureSubscriptionProduct(recipient, setup.subaccountId) : null;
     const checkout = await whopFetch('/checkout_configurations', {
       body: checkoutPayload({
-        subaccountId: setup.subaccountId, kind, amountCents, platformCutCents,
+        subaccountId: setup.subaccountId, kind, amountCents, platformCutCents, productId,
+        title: kind === 'subscription'
+          ? `Cuteyea subscription — @${recipient.handle || 'caf'}`
+          : `Tip for @${recipient.handle || 'caf'} on Cuteyea`,
+        description: kind === 'subscription'
+          ? 'Monthly platonic companionship subscription on cuteyea.com — diary DM and priority pairing while active. Cancel anytime.'
+          : 'One-time tip for a registered Cute Affection Friend on cuteyea.com.',
         metadata: { ...metadata, amount_cents: String(amountCents), platform_cut_cents: String(platformCutCents) },
       }),
       idempotencyKey,
