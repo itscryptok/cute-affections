@@ -730,8 +730,8 @@
     });
   }
   /* Homepage intro (owner Dec 22 correction): talk-buddy description
-     + one-life line fully hidden on landing — only "more" shows.
-     Tap expands full text in smaller fancy border box; "less" hides. */
+     + one-life line fully hidden on landing — only "read more" shows.
+     Tap expands full text in smaller fancy border box; "read less" hides. */
   function wireHomeDesc() {
     document.querySelectorAll('[data-home-more]').forEach(function (btn) {
       if (btn.dataset.wired) return;
@@ -741,7 +741,7 @@
       btn.addEventListener('click', function () {
         intro.hidden = !intro.hidden;
         var collapsed = intro.hidden;
-        btn.textContent = collapsed ? 'more' : 'less';
+        btn.textContent = collapsed ? 'read more' : 'read less';
         btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
       });
     });
@@ -2459,7 +2459,7 @@
         '<img class="home-logo" src="logo-wide.png" alt="cuteyea logo"><p class="home-brand">cuteyea</p>' +
         '<h1 class="home-headline"><span class="headline-line headline-line--one">Spontaneous chats</span><span class="headline-line headline-line--two">Platonic companions</span></h1>' +
         '<div class="home-intro-wrap"><p class="home-intro home-desc-box" id="chat-home-intro" hidden><span class="home-desc-text">Build talk-buddy companionship, share warm encouraging thoughts, and hear what everyday life is like elsewhere around the world — in conversations intended to stay platonic, without the expectation of a date or romantic involvement.</span> <span class="home-motto-text">You have one life to live \u2014 live it to the fullest through friendly, platonic conversation with other people across the globe.</span></p>' +
-        '<button type="button" class="home-more-less" data-home-more aria-expanded="false" aria-controls="chat-home-intro">more</button></div>' +
+        '<button type="button" class="home-more-less" data-home-more aria-expanded="false" aria-controls="chat-home-intro">read more</button></div>' +
         '<div class="start-card"><label class="consent"><input type="checkbox" id="chat-adult"><span>I am 18+. I am entering as a Guest. Platonic only; admins can read messages for safety. I accept the <a href="#/terms">Terms of Service</a>.</span></label>' +
         '<p class="error status-line" id="chat-gate-error"></p>' +
         '<button id="chat-gate-start" class="start-btn">Start chatting</button>' +
