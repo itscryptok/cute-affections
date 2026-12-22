@@ -16,10 +16,28 @@
   /* ---------- config / storage ---------- */
   var qs = new URLSearchParams(location.search);
   var API_BASE = (qs.get('api') || window.CA_API_BASE || 'https://cute-affections-api.onrender.com').replace(/\/+$/, '');
+  var storeMem = {};
   var store = {
-    get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
-    set: function (k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
+    get: function (k) { try { return localStorage.getItem(k) || storeMem[k] || null; } catch (e) { return storeMem[k] || null; } },
+    set: function (k, v) {
+      if (v == null) delete storeMem[k]; else storeMem[k] = v;
+      try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {}
+    }
   };
+  // Mint the Guest identity BEFORE any API call (Dec 22 self-count bug):
+  // previously the first presence heartbeat and other first requests
+  // raced without a token, each creating a separate Guest participant;
+  // the orphan then counted as "1 online" to its own owner. One stable
+  // client token, adopted by the server, means one identity per browser.
+  if (!store.get('ca_anon')) {
+    var anonBytes = new Uint8Array(24);
+    try { crypto.getRandomValues(anonBytes); } catch (e) {
+      for (var ai = 0; ai < anonBytes.length; ai++) anonBytes[ai] = Math.floor(Math.random() * 256);
+    }
+    store.set('ca_anon', Array.prototype.map.call(anonBytes, function (b) {
+      return ('0' + b.toString(16)).slice(-2);
+    }).join(''));
+  }
   // Single active random-chat session per identity: this per-tab id claims
   // the chat; starting a New chat in another tab/device replaces this one.
   var CHAT_CLIENT = (function () {
@@ -367,9 +385,14 @@
       }).then(function (r) {
         if (timer) clearTimeout(timer);
         var anonHeader = r.headers.get('x-anon-token');
-        if (anonHeader) store.set('ca_anon', anonHeader);
+        // Never overwrite an existing Guest identity with a different
+        // token from a racing response — the orphaned participant would
+        // count as another person online to this same browser.
+        if (anonHeader && !store.get('ca_anon')) store.set('ca_anon', anonHeader);
         return r.json().catch(function () { return {}; }).then(function (data) {
-          if (data && (data.anonToken || data.anon_token)) store.set('ca_anon', data.anonToken || data.anon_token);
+          if (data && (data.anonToken || data.anon_token) && !store.get('ca_anon')) {
+            store.set('ca_anon', data.anonToken || data.anon_token);
+          }
           if (data && (data.token || data.sessionToken || data.accessToken)) {
             store.set('ca_token', data.token || data.sessionToken || data.accessToken);
           }
