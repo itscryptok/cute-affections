@@ -405,8 +405,29 @@ export function verifyWhopWebhook({ rawBody, id, timestamp, signature, secret, n
   return ok ? { ok: true } : { ok: false, reason: 'webhook signature mismatch' };
 }
 
+// Admin refund/release (Dec 22 2026): full refund to the payer via
+// Whop POST /payments/{pay_id}/refund (docs.whop.com refunds guide;
+// permission payment:manage). Omit partial_amount = full remaining.
+// Never call with a checkout (ch_) or membership (mem_) id.
+export async function refundWhopPayment({ paymentId, idempotencyKey } = {}) {
+  if (!/^pay_/.test(String(paymentId || ''))) {
+    return { ok: false, mock: false, reason: 'No Whop payment id (pay_) on this record — it has not settled, so there is nothing to refund yet.' };
+  }
+  if (whopMode() === 'mock') return { ok: true, mock: true, paymentId };
+  try {
+    const data = await whopFetch(`/payments/${encodeURIComponent(paymentId)}/refund`, {
+      body: {}, idempotencyKey: idempotencyKey || `cuteyea-refund-${paymentId}`,
+    });
+    return { ok: true, mock: false, paymentId, refundedAmount: data?.refunded_amount ?? null, status: data?.status || null };
+  } catch (e) {
+    return { ok: false, mock: false, whopBlocked: true, reason: blockReason(e) };
+  }
+}
+export const isWhopPaymentId = (id) => /^pay_/.test(String(id || ''));
+
 export function classifyWhopEvent(event = {}) {
   const type = String(event.type || event.event || '');
+  if (/refund\.(created|updated)|refund_/i.test(type)) return 'REFUND';
   if (/payment\.succeeded|payment_succeeded/i.test(type)) return 'PAYMENT_SUCCEEDED';
   if (/membership.*(cancel|expired|invalid)|subscription.*(cancel|expired|past_due)/i.test(type)) return 'SUBSCRIPTION_ENDED';
   if (/membership|subscription/i.test(type)) return 'SUBSCRIPTION_ACTIVE';
