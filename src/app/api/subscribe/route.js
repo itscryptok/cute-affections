@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { currentUser } from '@/lib/auth';
@@ -6,6 +7,13 @@ import { notify } from '@/lib/notify';
 import { isCaf, recordLedger } from '@/lib/payments';
 import { triggerLazyOnboarding } from '@/lib/earnings';
 import { clientIp, checkLimits, LIMITS } from '@/lib/rate-limit';
+
+// Subscribe handler. Live (WHOP_API_KEY set + Whop accepts): creates a
+// Whop renewal checkout on the CAF's lazy subaccount (20% application
+// fee) and returns checkoutUrl — the subscription stays
+// PENDING_PAYMENT and the diary DM stays locked until the signed
+// payment.succeeded webhook activates it. Mock (no env, or Whop
+// blocks): activates immediately as a clearly labelled mock.
 export async function POST(req){
   const u = await currentUser(); if(!u) return NextResponse.json({error:'Log in first.'},{status:401});
   const limited = checkLimits([
@@ -22,8 +30,10 @@ export async function POST(req){
   if(action==='cancel'){
     if(!ex||ex.status!=='ACTIVE') return NextResponse.json({error:'No active subscription.'},{status:404});
     const periodEnd = ex.currentPeriodEnd && ex.currentPeriodEnd>new Date() ? ex.currentPeriodEnd : new Date(Date.now()+30*864e5);
+    const whop = await cancelSubscription(ex).catch(() => ({ ok:false, whopBlocked:true }));
     await db.subscription.update({where:{id:ex.id},data:{cancelAtPeriodEnd:true,currentPeriodEnd:periodEnd,cancelledAt:new Date()}});
-    return NextResponse.json({status:'ACTIVE',cancelAtPeriodEnd:true,currentPeriodEnd:periodEnd,dmUnlocked:true});
+    return NextResponse.json({status:'ACTIVE',cancelAtPeriodEnd:true,currentPeriodEnd:periodEnd,dmUnlocked:true,
+      whopBlocked: !!whop.whopBlocked, reason: whop.reason || null});
   }
   if(action==='undo-cancel'||action==='keep'){
     if(!ex||ex.status!=='ACTIVE') return NextResponse.json({error:'No active subscription.'},{status:404});
@@ -37,27 +47,47 @@ export async function POST(req){
   if (!caf.priceCents) return NextResponse.json({error:`Ask ${caf.displayName} to suggest a subscription amount in chat first.`},{status:409});
   const wasActive = ex?.status==='ACTIVE' && (!ex.currentPeriodEnd || ex.currentPeriodEnd>new Date());
   if (wasActive && ex.priceCents===caf.priceCents) {
-    // Duplicate submit guard: already subscribed at this amount.
-    return NextResponse.json({status:'ACTIVE',dmUnlocked:true,duplicate:true,priceCents:ex.priceCents,platformCutCents:ex.platformCutCents,mock:true,caf:{handle:caf.handle,displayName:caf.displayName}});
+    return NextResponse.json({status:'ACTIVE',dmUnlocked:true,duplicate:true,priceCents:ex.priceCents,platformCutCents:ex.platformCutCents,mock:!String(ex.whopSubscriptionId||'').startsWith('mem_'),caf:{handle:caf.handle,displayName:caf.displayName}});
   }
-  const s = await createSubscription({client:u,caf});
+  const subId = ex?.id || crypto.randomUUID();
+  const s = await createSubscription({client:u,caf,referenceId:subId,
+    idempotencyKey: idem ? `cuteyea-sub-${idem}` : `cuteyea-sub-${subId}-${Date.now()}`});
+  const live = !s.mock && !!s.checkoutUrl;
   const sub = ex
-    ? await db.subscription.update({where:{id:ex.id},data:{status:'ACTIVE',priceCents:s.priceCents,platformCutCents:s.platformCutCents,whopSubscriptionId:s.subscriptionId,cancelledAt:null,cancelAtPeriodEnd:false,currentPeriodEnd:new Date(Date.now()+30*864e5)}})
-    : await db.subscription.create({data:{clientId:u.id,cafId:caf.id,status:'ACTIVE',priceCents:s.priceCents,platformCutCents:s.platformCutCents,whopSubscriptionId:s.subscriptionId,currentPeriodEnd:new Date(Date.now()+30*864e5)}});
+    ? await db.subscription.update({where:{id:ex.id},data: live
+        ? {status:'PENDING_PAYMENT',priceCents:s.priceCents,platformCutCents:s.platformCutCents,whopSubscriptionId:s.subscriptionId,cancelledAt:null,cancelAtPeriodEnd:false,currentPeriodEnd:null}
+        : {status:'ACTIVE',priceCents:s.priceCents,platformCutCents:s.platformCutCents,whopSubscriptionId:s.subscriptionId,cancelledAt:null,cancelAtPeriodEnd:false,currentPeriodEnd:new Date(Date.now()+30*864e5)}})
+    : await db.subscription.create({data:{id:subId,clientId:u.id,cafId:caf.id,
+        status: live ? 'PENDING_PAYMENT' : 'ACTIVE',priceCents:s.priceCents,platformCutCents:s.platformCutCents,
+        whopSubscriptionId:s.subscriptionId,currentPeriodEnd: live ? null : new Date(Date.now()+30*864e5)}});
+  if (s.recipientSubaccountId) {
+    await db.user.update({ where: { id: caf.id }, data: { whopSubaccountId: s.recipientSubaccountId } }).catch(() => {});
+  }
+  if (live) {
+    return NextResponse.json({status:'PENDING_PAYMENT',dmUnlocked:false,mock:false,checkoutUrl:s.checkoutUrl,
+      priceCents:sub.priceCents,platformCutCents:sub.platformCutCents,
+      caf:{handle:caf.handle,displayName:caf.displayName},
+      message:'Continue to Whop checkout to pay. Your diary DM unlocks once Whop confirms payment.'});
+  }
   if (!wasActive) {
     await triggerLazyOnboarding(caf, 'first-subscription');
     await recordLedger({ type:'SUBSCRIPTION', sourceId:sub.id, subscriptionId:sub.id,
       payerUserId:u.id, payerHandle:u.handle, payerLabel:u.displayName,
       recipientUserId:caf.id, recipientHandle:caf.handle,
-      recipientSubaccountId:(caf.whopSubaccountId && !caf.whopSubaccountId.startsWith('mock_sub_')) ? caf.whopSubaccountId : null,
+      recipientSubaccountId:s.recipientSubaccountId || ((caf.whopSubaccountId && !caf.whopSubaccountId.startsWith('mock_sub_')) ? caf.whopSubaccountId : null),
       amountCents:sub.priceCents, platformCutCents:sub.platformCutCents,
-      netCents:sub.priceCents-sub.platformCutCents, status:'ACTIVE',
+      netCents:sub.priceCents-sub.platformCutCents, status:'ACTIVE', mock:true,
       whopRef:s.subscriptionId, idempotencyKey: idem ? `sub:${idem}` : `sub:${sub.id}:${sub.currentPeriodEnd?.getTime()||''}` }).catch(()=>{});
   }
   if (!ex || ex.status !== 'ACTIVE') {
     await notify(caf.id, { type:'NEW_SUBSCRIBER', title:`${u.displayName} subscribed to you`,
-      body:`$${sub.priceCents/100}/month — your diary DM with them is open.`,
+      body:`$${sub.priceCents/100}/month — your diary DM with them is open. (Mock checkout — no real charge or payout.)`,
       actorHandle: u.handle, link:`#/messages/${u.handle}` });
   }
-  return NextResponse.json({status:'ACTIVE',dmUnlocked:true,priceCents:sub.priceCents,platformCutCents:sub.platformCutCents,mock:true,caf:{handle:caf.handle,displayName:caf.displayName}});
+  return NextResponse.json({status:'ACTIVE',dmUnlocked:true,priceCents:sub.priceCents,platformCutCents:sub.platformCutCents,
+    mock:true,whopBlocked:!!s.whopBlocked,reason:s.reason||null,checkoutUrl:null,
+    caf:{handle:caf.handle,displayName:caf.displayName},
+    message: s.whopBlocked
+      ? 'Whop checkout is unavailable right now, so this subscription was recorded as mock — no real charge or payout.'
+      : 'Subscription recorded (mock checkout — no real charge or payout).'});
 }
