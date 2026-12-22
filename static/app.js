@@ -760,7 +760,7 @@
         '<button data-action="retry-cafs">Try again</button></div>';
     });
   }
-  /* Homepage intro (owner Dec 22 correction): talk-buddy description
+  /* Homepage intro (owner Dec 22 correction): chat-buddy description
      + one-life line fully hidden on landing — only "read more" shows.
      Tap expands full text in smaller fancy border box; "read less" hides. */
   function wireHomeDesc() {
@@ -1219,7 +1219,7 @@
   /* ---------- CAF directory (route #/cafs kept; internal role 'CAF' = registered friend) ---------- */
   function viewCafs(seq, query) {
     app.innerHTML = '<div class="screen-head"><h1>CAF ♥</h1>' +
-      '<p>Build talk-buddy companionship, share warm encouraging thoughts, and hear what everyday life is like elsewhere around the world — in conversations intended to stay platonic, without the expectation of a date or romantic involvement.</p><p>CAFs (registered Cute Affection Friends) are self-registered with the ♥ CAF badge — not screened or vetted. Chat is free. Admins monitor messages and enforce the platonic rules.</p></div>' +
+      '<p>Build chat-buddy companionship, share warm encouraging thoughts, and hear what everyday life is like elsewhere around the world — in conversations intended to stay platonic, without the expectation of a date or romantic involvement.</p><p>CAFs (registered Cute Affection Friends) are self-registered with the ♥ CAF badge — not screened or vetted. Chat is free. Admins monitor messages and enforce the platonic rules.</p></div>' +
       '<div class="card" id="caf-details"><h3 style="margin-top:0">Being a CAF</h3>' +
       '<p><b>CAF — registered Cute Affection Friend ♥, supporting guests with companionship time:</b></p>' +
       '<ul>' +
@@ -2607,7 +2607,7 @@
         '<img class="home-logo" src="logo-wide.png" alt="cuteyea logo"><p class="home-brand">cuteyea</p>' +
         '<h1 class="home-headline"><span class="headline-line headline-line--one">Chat with someone.</span><span class="headline-line headline-line--two">Chat with anyone.</span></h1>' +
         '<p class="home-free-note">Free to use. Sign up optional. <button type="button" class="home-more-less" data-home-more aria-expanded="false" aria-controls="chat-home-intro">read more</button></p>' +
-        '<div class="home-intro-wrap"><p class="home-intro home-desc-box" id="chat-home-intro" hidden><span class="home-desc-head"><span class="headline-line headline-line--one">Spontaneous chats</span> • <span class="headline-line headline-line--two">Platonic companions</span></span><span class="home-desc-text">Do you know Some folks are just gifted with the right words for every situation and time. Build talk-buddy companionship, share warm encouraging thoughts, and hear what everyday life is like elsewhere around the world — in conversations intended to stay platonic, without the expectation of a date or romantic involvement.</span> <span class="home-motto-text">You have one life to live \u2014 live it to the fullest through friendly, platonic conversation with other people across the globe.</span></p>' +
+        '<div class="home-intro-wrap"><p class="home-intro home-desc-box" id="chat-home-intro" hidden><span class="home-desc-head"><span class="headline-line headline-line--one">Spontaneous chats</span> • <span class="headline-line headline-line--two">Platonic companions</span></span><span class="home-desc-text">Do you know Some folks are just gifted with the right words for every situation and time. Build chat-buddy companionship, share warm encouraging thoughts, and hear what everyday life is like elsewhere around the world — in conversations intended to stay platonic, without the expectation of a date or romantic involvement.</span> <span class="home-motto-text">You have one life to live \u2014 live it to the fullest through friendly, platonic conversation with other people across the globe.</span></p>' +
         '</div>' +
         '<div class="start-card"><p class="consent"><span>I am 18+. I am entering as a Guest. Platonic only; admins can read messages for safety. I accept the <a href="#/terms">Terms of Service</a>.</span></p>' +
         '<p class="error status-line" id="chat-gate-error"></p>' +
@@ -3522,7 +3522,7 @@
       '<a href="#" data-install-app>Add as an app to your phone</a>' +
       '<a href="#/checkins">Surprise check-ins &amp; jokes</a><a href="#/rules">Rules</a><a href="#/terms">Terms of Service</a>' +
       '<a href="#/privacy">Privacy Policy</a><a href="#/refund">Refunds &amp; cancellation</a><a href="#/contact">Contact us</a><a href="#" data-action="share-app">Share this app</a><a href="#/report-issue">Report an issue</a></nav><p class="muted" data-share-status aria-live="polite"></p></div>',
-    'how-it-works': '<div class="screen-head about-head"><h1>How it works</h1><p>Build talk-buddy companionship, share warm encouraging thoughts, and hear what everyday life is like elsewhere around the world — in conversations intended to stay platonic, without the expectation of a date or romantic involvement.</p><p class="about-motto">You have one life to live — live it to the fullest through friendly, platonic conversation with other people across the globe.</p></div>' +
+    'how-it-works': '<div class="screen-head about-head"><h1>How it works</h1><p>Build chat-buddy companionship, share warm encouraging thoughts, and hear what everyday life is like elsewhere around the world — in conversations intended to stay platonic, without the expectation of a date or romantic involvement.</p><p class="about-motto">You have one life to live — live it to the fullest through friendly, platonic conversation with other people across the globe.</p></div>' +
       '<div class="card"><h3 style="margin-top:0">Starting a chat</h3>' +
       '<p>Tap <b>Start chatting</b> — no account needed. Unregistered users enter as a <b>Guest</b> (shown as Guest #xxxx). Registered clients are <b>Friends</b>. <b>CAFs</b> are registered Cute Affection Friends who wear the ♥ CAF badge and support Guests and Friends with companionship time. One person can be both a CAF and a Friend on the same account. CAFs are self-registered — <b>not screened or vetted</b>.</p>' +
       '<p><b>Spontaneous chat &amp; New chat:</b> you are paired with someone online, or wait in line until someone joins. Tap <b>New chat</b> anytime to move on — it looks for another online <b>CAF first, then a Friend, then a Guest, and the Host CAF again only if no one else is available</b>. Starting a New chat replaces any other active chat session for your identity. A chat with no messages from either side for 2 minutes ends automatically, with an option to find someone new. Blocked pairs never match.</p>' +
