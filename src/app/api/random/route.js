@@ -21,7 +21,9 @@ function shape(st, user, anonToken = null) {
       role: st.partner.role, kind: st.partner.kind,
       // Dec 19: tip/subscribe icons ONLY for a registered CAF partner.
       isCaf: isCaf(st.partnerUser),
-      priceCents: st.partnerUser?.priceCents ?? null,
+      // P0: no priceCents here — amount only via authenticated
+      // GET /api/subscribe?handle= after a Subscribe tap (offer cards
+      // in-chat keep their own offerPriceCents).
       subscribed: !!st.subscribed,
       subscribedToMe: !!st.subscribedToMe,
       // App-switch grace: partner temporarily unseen = reconnecting, chat
