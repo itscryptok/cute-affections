@@ -762,3 +762,10 @@ button.danger:hover{background:#fee2e2}
    (owner Dec 22 2026): only the gap above the reviews section —
    nothing else on homepage moved. */
 body[data-route="/"] .reviews-section{margin-top:12px;padding-top:6px}
+
+/* Header down 1pt (owner Dec 22 2026): topbar content sits 1pt
+   lower; safe-area inset preserved, incl. standalone PWA. */
+.topbar{padding-top:calc(10px + 1pt + env(safe-area-inset-top,0px))}
+@media(display-mode:standalone){
+  .topbar{padding-top:calc(10px + 1pt + env(safe-area-inset-top,0px))}
+}
