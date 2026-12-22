@@ -797,3 +797,12 @@ body[data-route="/"] .reviews-section{margin-top:12px;padding-top:18px}
 .reviews-section .home-links{color:#3a3760}
 .reviews-section .home-links a{color:#452a96}
 .reviews-section .home-links a:hover,.reviews-section .home-links a:focus-visible{color:#0b1533}
+
+/* Share this app (owner Dec 22 2026): below the light-purple
+   Reviews box; icon + text are one button, native share sheet
+   where available, copy-link fallback elsewhere. */
+.share-app-wrap{text-align:center;margin:16px 0 4px}
+.share-app{display:inline-flex;align-items:center;gap:9px;background:none;border:none;cursor:pointer;color:#e6defc;font:inherit;font-size:16px;font-weight:650;padding:10px 14px;border-radius:999px}
+.share-app svg{color:#c9b8ff;flex:none}
+.share-app:hover,.share-app:focus-visible{color:#fff;background:rgba(201,184,255,.14)}
+.share-app-status{display:block;min-height:20px;color:#c9b8ff;font-size:13.5px;margin-top:2px}
