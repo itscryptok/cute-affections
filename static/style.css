@@ -758,7 +758,7 @@ button.danger:hover{background:#fee2e2}
 #contact-form{position:relative}
 .contact-success{text-align:center}
 
-/* Space above User reviews tightened, then pushed down 2px
+/* Space above Reviews tightened, then pushed down 2px
    (owner Dec 22 2026): only the gap above the reviews section —
    nothing else on homepage moved. */
 body[data-route="/"] .reviews-section{margin-top:12px;padding-top:6px}
