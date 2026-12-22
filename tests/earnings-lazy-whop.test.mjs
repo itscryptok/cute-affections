@@ -31,3 +31,44 @@ test('webhook classification stub', () => {
   assert.equal(classifyWhopEvent({ type: 'subscription.cancelled' }), 'SUBSCRIPTION_ENDED');
   assert.equal(classifyWhopEvent({ type: 'payout.paid' }), 'PAYOUT_UPDATE');
 });
+
+import crypto from 'crypto';
+import { verifyWhopWebhook, checkoutPayload } from '../src/lib/whop.js';
+
+test('pending live checkout rows are not earnings yet', () => {
+  const rows = [
+    { type: 'TIP', status: 'PAID', amountCents: 500, platformCutCents: 100, netCents: 400 },
+    { type: 'TIP', status: 'PENDING_PAYMENT', amountCents: 2000, platformCutCents: 400, netCents: 1600 },
+  ];
+  const s = summarizeEarnings(rows, [], { mock: false, payoutReady: false });
+  assert.equal(s.grossCents, 500);
+  assert.equal(s.tipCount, 1);
+});
+
+test('checkout payload: direct charge on subaccount, 20% application fee in dollars', () => {
+  const tip = checkoutPayload({ subaccountId: 'biz_x', kind: 'tip', amountCents: 500, platformCutCents: 100, metadata: {} });
+  assert.equal(tip.account_id, 'biz_x');
+  assert.equal(tip.variant.billing_type, 'one_time');
+  assert.equal(tip.variant.initial_price, 5);
+  assert.equal(tip.variant.application_fee_amount, 1);
+  assert.equal(tip.redirect_url, 'https://cuteyea.com/#/subscriptions');
+  const sub = checkoutPayload({ subaccountId: 'biz_x', kind: 'subscription', amountCents: 3000, platformCutCents: 600, metadata: {} });
+  assert.equal(sub.variant.billing_type, 'renewal');
+  assert.equal(sub.variant.billing_period, 30);
+  assert.equal(sub.variant.initial_price, 0);
+  assert.equal(sub.variant.renewal_price, 30);
+  assert.equal(sub.variant.application_fee_amount, 6);
+});
+
+test('webhook signature: valid passes, unsigned/stale/tampered rejected', () => {
+  const secret = 'ws_testsecret';
+  const id = 'msg_123'; const ts = '1800000000';
+  const body = JSON.stringify({ event: 'payment.succeeded', data: {} });
+  const sig = crypto.createHmac('sha256', secret).update(`${id}.${ts}.`).update(body).digest('base64');
+  const base = { rawBody: body, id, timestamp: ts, secret, nowSeconds: 1800000000 };
+  assert.equal(verifyWhopWebhook({ ...base, signature: `v1,${sig}` }).ok, true);
+  assert.equal(verifyWhopWebhook({ ...base, signature: undefined }).ok, false);
+  assert.equal(verifyWhopWebhook({ ...base, signature: `v1,${sig}`, nowSeconds: 1800001000 }).ok, false);
+  assert.equal(verifyWhopWebhook({ ...base, rawBody: body + ' ', signature: `v1,${sig}` }).ok, false);
+  assert.equal(verifyWhopWebhook({ ...base, signature: `v1,${sig}`, secret: '' }).ok, false);
+});
