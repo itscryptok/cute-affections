@@ -159,3 +159,8 @@ test('homepage: only space above User reviews tightened, then +2px', () => {
   // Broad compact-spacing overrides must not return (owner narrowed scope).
   assert.ok(!css.includes('Homepage compact spacing'));
 });
+
+test('header: topbar content down 1pt, safe-area preserved', () => {
+  const css = read('static/style.css');
+  assert.ok(css.includes('.topbar{padding-top:calc(10px + 1pt + env(safe-area-inset-top,0px))}'));
+});
