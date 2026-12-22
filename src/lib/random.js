@@ -155,10 +155,15 @@ export async function expireIdleChats(now = Date.now()) {
   const cutoff = new Date(now - CHAT_IDLE_MS);
   const chats = await db.chatSession.findMany({
     where: { status: 'ACTIVE', createdAt: { lte: cutoff } },
-    include: { messages: { orderBy: { createdAt: 'desc' }, take: 1, select: { createdAt: true } } },
+    include: { members: { include: { participant: { select: { handle: true } } } },
+      messages: { orderBy: { createdAt: 'desc' }, take: 1, select: { createdAt: true } } },
   }).catch(() => []);
   let ended = 0;
   for (const chat of chats) {
+    // Host chats exempt from 2-min idle: Host silent rule is 3 min +
+    // 20s (owner Dec 22), which the idle timer would pre-empt. Host
+    // worker leaving / 10-min disconnect grace still ends the chat.
+    if (chat.members?.some(m => isHostParticipant(m.participant))) continue;
     if (isChatIdle(chat.createdAt, chat.messages[0]?.createdAt, now)) {
       await endChat(chat.id, 'idle-timeout', null).catch(() => {});
       ended++;
@@ -312,6 +317,8 @@ export async function participantState(p) {
   return { me: { ...me, displayName: guestLabel(me.displayName) }, status: 'chatting', chat, partner: partner ? { ...partner, displayName: guestLabel(partner.displayName) } : partner, partnerUser, subscribed, subscribedToMe,
     partnerReconnecting: partnerSeenAgoMs != null && partnerSeenAgoMs > RECONNECTING_MS,
     partnerSeenAgoMs, graceMs: GRACE_MS,
-    idleEndsAt: new Date(chatIdleDeadline(chat.createdAt, chat.messages[chat.messages.length - 1]?.createdAt)).toISOString(), idleTimeoutMs: CHAT_IDLE_MS,
+    idleEndsAt: (isHostParticipant(partner) || isHostParticipant(me)) ? null
+      : new Date(chatIdleDeadline(chat.createdAt, chat.messages[chat.messages.length - 1]?.createdAt)).toISOString(),
+    idleTimeoutMs: CHAT_IDLE_MS,
     messages: chat.messages.map(m => ({ id: m.id, body: m.body, mine: m.senderId === me.id, at: m.createdAt, kind: m.kind || 'TEXT', offerPriceCents: m.offerPriceCents ?? null, offerStatus: m.offerStatus ?? null })) };
 }
