@@ -206,7 +206,7 @@ export async function POST(req) {
         const ex = await db.subscription.findUnique({ where: { clientId_cafId: { clientId: user.id, cafId: cafUser.id } } });
         const subId = ex?.id || crypto.randomUUID();
         const s = await createSubscription({ client: user, caf: cafUser, priceCents: offer.offerPriceCents,
-          referenceId: subId, idempotencyKey: `cuteyea-offer-${offer.id}-${Date.now()}` });
+          referenceId: subId, returnPath: '#/chat?payment=subscription', idempotencyKey: `cuteyea-offer-${offer.id}-${Date.now()}` });
         const live = !s.mock && !!s.checkoutUrl;
         const blocked = !!s.whopBlocked;
         const wasActive = ex?.status === 'ACTIVE' && (!ex.currentPeriodEnd || ex.currentPeriodEnd > new Date());
