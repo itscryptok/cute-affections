@@ -123,13 +123,13 @@ test('homepage read more expand: talk-buddy text hidden on landing, fancy box on
   const css = read('static/style.css');
   assert.ok(css.includes('.home-desc-box{'));
   assert.ok(css.includes('.home-intro[hidden]{display:none}'));
-  assert.ok(css.includes('font-size:15.5px'));
+  assert.ok(css.includes('font-size:15px'));
   assert.ok(css.includes('inset 0 0 0 4px'));
   assert.ok(read('static/index.html').includes('aria-controls="home-intro">read more</button>'));
   assert.ok(app.includes('aria-controls="chat-home-intro">read more</button>'));
   assert.ok(app.includes("collapsed ? 'read more' : 'read less'"));
   assert.ok(css.includes('.home-intro-wrap{max-width:364px;margin:2px auto 4px'));
-  assert.ok(css.includes('font-size:13px;font-weight:400'));
+  assert.ok(css.includes('font-size:14px;font-weight:400'));
   // Owner Dec 22: headline moved into box as regular-weight header;
   // former spot reads "Chat with someone. Chat with anyone.".
   for (const src of [read('static/index.html'), read('static/app.js')]) {
@@ -152,9 +152,9 @@ test('homepage read more expand: talk-buddy text hidden on landing, fancy box on
     // exactly one read-more button per surface
     assert.equal(src.split('data-home-more').length - 1, src === read('static/app.js') ? 2 : 1);
   }
-  assert.ok(css.includes('.home-free-note .home-more-less{display:inline;min-height:0;padding:0 2px;margin:0;vertical-align:baseline;font-size:13px;line-height:1.3}'));
+  assert.ok(css.includes('.home-free-note .home-more-less{display:inline;min-height:0;padding:0 2px;margin:0;vertical-align:baseline;font-size:14px;line-height:1.3}'));
   assert.ok(read('src/app/page.js').includes('<p className="home-free-note">Free to use. Sign up optional.</p>'));
-  assert.ok(css.includes('.home-free-note{margin:5px auto 6px;text-align:center;font-size:13px;font-weight:400'));
+  assert.ok(css.includes('.home-free-note{margin:5px auto 6px;text-align:center;font-size:14px;font-weight:400'));
 });
 
 test('back arrow: subpages only, history back, fallback home', () => {
