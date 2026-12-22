@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { ensureParticipant, participantState, endChat, tryMatchAll, claimChatSession, chatSessionOwner, releaseChatSession, consumePartnerLeftNotice, expireIdleChats } from '@/lib/random';
@@ -67,6 +68,7 @@ export async function GET(req) {
 
 export async function POST(req) {
   const body = await req.json().catch(() => ({}));
+  let payment = null; // live Whop checkout hand-off (accept-offer)
   const { participant, user, anon, anonToken } = await ensureParticipant();
   if (anon?.status === 'BANNED') return NextResponse.json({ error: 'This session is banned.', anonToken }, { status: 403 });
   if (user && user.status !== 'ACTIVE') return NextResponse.json({ error: 'Account suspended.' }, { status: 403 });
@@ -199,30 +201,42 @@ export async function POST(req) {
         const cafUser = await db.user.findUnique({ where: { id: st0.partner.userId || '' } });
         if (!cafUser || !isCaf(cafUser)) return NextResponse.json({ error: 'Subscriptions go to a registered CAF only.' }, { status: 403 });
         if (cafUser.id === user.id) return NextResponse.json({ error: 'You cannot subscribe to yourself.' }, { status: 400 });
-        const s = await createSubscription({ client: user, caf: cafUser, priceCents: offer.offerPriceCents });
         const ex = await db.subscription.findUnique({ where: { clientId_cafId: { clientId: user.id, cafId: cafUser.id } } });
-        const data = { status: 'ACTIVE', priceCents: s.priceCents, platformCutCents: s.platformCutCents,
-          whopSubscriptionId: s.subscriptionId, cancelledAt: null, cancelAtPeriodEnd: false,
-          currentPeriodEnd: new Date(Date.now() + 30 * 864e5) };
+        const subId = ex?.id || crypto.randomUUID();
+        const s = await createSubscription({ client: user, caf: cafUser, priceCents: offer.offerPriceCents,
+          referenceId: subId, idempotencyKey: `cuteyea-offer-${offer.id}` });
+        const live = !s.mock && !!s.checkoutUrl;
+        const data = live
+          ? { status: 'PENDING_PAYMENT', priceCents: s.priceCents, platformCutCents: s.platformCutCents,
+              whopSubscriptionId: s.subscriptionId, cancelledAt: null, cancelAtPeriodEnd: false,
+              currentPeriodEnd: null }
+          : { status: 'ACTIVE', priceCents: s.priceCents, platformCutCents: s.platformCutCents,
+              whopSubscriptionId: s.subscriptionId, cancelledAt: null, cancelAtPeriodEnd: false,
+              currentPeriodEnd: new Date(Date.now() + 30 * 864e5) };
         const wasActive = ex?.status === 'ACTIVE' && (!ex.currentPeriodEnd || ex.currentPeriodEnd > new Date());
         const subRow = ex
           ? await db.subscription.update({ where: { id: ex.id }, data })
-          : await db.subscription.create({ data: { clientId: user.id, cafId: cafUser.id, ...data } });
-        if (!wasActive) {
+          : await db.subscription.create({ data: { id: subId, clientId: user.id, cafId: cafUser.id, ...data } });
+        if (s.recipientSubaccountId) {
+          await db.user.update({ where: { id: cafUser.id }, data: { whopSubaccountId: s.recipientSubaccountId } }).catch(() => {});
+        }
+        payment = { mock: !live, whopBlocked: !!s.whopBlocked, reason: s.reason || null,
+          checkoutUrl: live ? s.checkoutUrl : null, subscriptionStatus: subRow.status };
+        if (!live && !wasActive) {
           await triggerLazyOnboarding(cafUser, 'first-subscription');
           await recordLedger({ type: 'SUBSCRIPTION', sourceId: subRow.id, subscriptionId: subRow.id,
             payerUserId: user.id, payerHandle: user.handle, payerLabel: user.displayName,
             recipientUserId: cafUser.id, recipientHandle: cafUser.handle,
-            recipientSubaccountId: (cafUser.whopSubaccountId && !cafUser.whopSubaccountId.startsWith('mock_sub_')) ? cafUser.whopSubaccountId : null,
+            recipientSubaccountId: s.recipientSubaccountId || ((cafUser.whopSubaccountId && !cafUser.whopSubaccountId.startsWith('mock_sub_')) ? cafUser.whopSubaccountId : null),
             amountCents: s.priceCents, platformCutCents: s.platformCutCents,
-            netCents: s.priceCents - s.platformCutCents, status: 'ACTIVE',
+            netCents: s.priceCents - s.platformCutCents, status: 'ACTIVE', mock: true,
             whopRef: s.subscriptionId, chatId: participant.currentChatId,
             idempotencyKey: `sub:${subRow.id}:${subRow.currentPeriodEnd?.getTime() || ''}` }).catch(() => {});
         }
         await db.randomMessage.update({ where: { id: offer.id }, data: { offerStatus: 'ACCEPTED' } });
-        await notify(cafUser.id, { type:'OFFER_ACCEPTED',
+        if (!live) await notify(cafUser.id, { type:'OFFER_ACCEPTED',
           title:`${user.displayName} accepted your $${offer.offerPriceCents/100}/month suggestion`,
-          body:'They are now your subscriber — your diary DM with them is open.',
+          body:'They are now your subscriber — your diary DM with them is open. (Mock checkout — no real charge or payout.)',
           actorHandle: user.handle, link:`#/messages/${user.handle}` });
       }
     }
@@ -252,5 +266,5 @@ export async function POST(req) {
   await tryMatchAll();
   if (!chatSessionOwner(participant.id, clientId)) return replacedResponse(anonToken);
   const st = attachNotice(await participantState(participant), participant.id);
-  return NextResponse.json({ ...shape(st, user, anonToken), crisis });
+  return NextResponse.json({ ...shape(st, user, anonToken), crisis, ...(payment ? { payment } : {}) });
 }
