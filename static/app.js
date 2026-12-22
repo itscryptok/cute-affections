@@ -918,6 +918,68 @@
       if (el && seq === routeSeq) el.innerHTML = errorCard(e.message);
     });
   }
+  /* ---------- contact form (#/contact, Dec 22 2026) ---------- */
+  var CONTACT_TOPICS = ['General question', 'Account help', 'Safety concern',
+    'Payments & subscriptions', 'CAF question', 'Technical problem', 'Other'];
+  function viewContact(seq) {
+    reloadView = function () { viewContact(seq); };
+    app.innerHTML =
+      '<div class="screen-head"><h1>Contact us</h1>' +
+      '<p>Questions, account help or a safety concern? Write to the cuteyea team here and we will reply to your email address.</p></div>' +
+      '<form class="card form" id="contact-form" novalidate>' +
+      '<label>Your name<input name="name" maxlength="80" required autocomplete="name" value="' +
+        esc(me ? me.displayName : '') + '" placeholder="Your name"></label>' +
+      '<label>Your email<input name="email" type="email" maxlength="254" required autocomplete="email" value="' +
+        esc(me && me.email ? me.email : '') + '" placeholder="you@example.com"></label>' +
+      '<label>Topic<select name="topic" required><option value="">Choose a topic</option>' +
+        CONTACT_TOPICS.map(function (t) { return '<option value="' + esc(t) + '">' + esc(t) + '</option>'; }).join('') +
+      '</select></label>' +
+      '<label>Message<textarea name="message" rows="6" maxlength="2000" required ' +
+        'placeholder="How can we help?"></textarea></label>' +
+      '<p class="muted">Please keep phone numbers, links and other platforms out of your message — your email above is how we reply. In crisis call/text <b>988</b> (US) or your local emergency number; this form is not monitored for emergencies.</p>' +
+      '<label class="contact-honeypot" aria-hidden="true">Company<input name="company" tabindex="-1" autocomplete="off"></label>' +
+      '<p class="error status-line" data-contact-error role="alert"></p>' +
+      '<p class="ok status-line" data-contact-ok aria-live="polite"></p>' +
+      '<button type="submit">Send message</button></form>';
+    var form = document.getElementById('contact-form');
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var errEl = form.querySelector('[data-contact-error]');
+      var okEl = form.querySelector('[data-contact-ok]');
+      var btn = form.querySelector('button[type=submit]');
+      var f = new FormData(form);
+      var payload = { name: String(f.get('name') || '').trim(),
+        email: String(f.get('email') || '').trim(),
+        topic: String(f.get('topic') || ''),
+        message: String(f.get('message') || '').trim(),
+        company: String(f.get('company') || '') };
+      function fail(msg, field) {
+        errEl.textContent = msg; okEl.textContent = '';
+        var el = field && form.querySelector('[name="' + field + '"]');
+        if (el) el.focus();
+      }
+      if (payload.name.length < 2) return fail('Please add your name (2–80 characters).', 'name');
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(payload.email)) return fail('Please add a valid email address so we can reply to you.', 'email');
+      if (!payload.topic) return fail('Please choose a topic.', 'topic');
+      if (payload.message.length < 10) return fail('Please write a little more (at least 10 characters).', 'message');
+      if (checkContactClient(payload.name) || checkContactClient(payload.message)) {
+        return fail('Please remove phone numbers, links, email addresses, handles and mentions of other platforms — your email belongs only in the email field above, so we can reply to you there.',
+          checkContactClient(payload.name) ? 'name' : 'message');
+      }
+      errEl.textContent = ''; okEl.textContent = '';
+      btn.disabled = true; btn.textContent = 'Sending…';
+      post('/api/contact', payload).then(function (d) {
+        app.innerHTML = '<div class="card contact-success"><h1>Message sent</h1>' +
+          '<p class="ok">' + esc(d.message || 'Thank you — your message has been sent. We will reply to the email address you gave.') + '</p>' +
+          '<p><a href="#/">Back home</a> · <a href="#/contact" data-contact-again>Send another message</a></p></div>';
+        var again = app.querySelector('[data-contact-again]');
+        if (again) again.addEventListener('click', function (ev) { ev.preventDefault(); viewContact(seq); });
+      }).catch(function (err) {
+        btn.disabled = false; btn.textContent = 'Send message';
+        fail(err.message, err.data && err.data.field);
+      });
+    });
+  }
   function viewHome(seq) {
     app.innerHTML = HOME_HTML;
     reloadView = function () { viewHome(seq); };
@@ -3225,14 +3287,14 @@
       '<div class="card"><h3 style="margin-top:0">Safety</h3>' +
       '<p><b>Admins can read all messages</b> — random chats, diary DMs and posts — for safety. Messages are not end-to-end encrypted and are not private from the platform.</p>' +
       '<p>Phone numbers (digits, spaced or spelled out), emails, handles, links and mentions of other platforms are <b>blocked and deleted immediately</b> — never delivered or stored as a message. Report or block anyone who breaks the rules; Guest sessions and accounts can be banned.</p>' +
-      '<p>Read the <a href="#/terms">Terms of Service</a>, <a href="#/rules">Rules</a>, <a href="#/privacy">Privacy Policy</a> and <a href="#/refund">Refunds &amp; cancellation</a>.</p></div>' +
+      '<p>Read the <a href="#/terms">Terms of Service</a>, <a href="#/rules">Rules</a>, <a href="#/privacy">Privacy Policy</a> and <a href="#/refund">Refunds &amp; cancellation</a>. Questions? <a href="#/contact"><b>Contact us</b></a>.</p></div>' +
       '<div class="card"><p style="margin:0">You can <a href="#" data-install-app><b>add cuteyea as an app to your phone and other mobile devices</b></a> — tap <b>Add</b> on Android or <b>How</b> on iOS to put it on your home screen, no app store needed.</p></div>' +
       '<div class="card" id="about-menu"><h3 style="margin-top:0">Menu</h3><nav class="menu-list">' +
       '<a href="#/about">About</a><a href="#/how-it-works">How it works</a><a href="#/cafs">♥ CAF</a><a href="#/feed">Feed</a><a href="#/conversations">Conversations</a><a href="#/messages">Messages</a>' +
       '<a href="#/subscriptions">My subscriptions</a><a href="#/notifications">Notifications</a>' +
       '<a href="#" data-install-app>Add as an app to your phone</a>' +
       '<a href="#/checkins">Surprise check-ins &amp; jokes</a><a href="#/rules">Rules</a><a href="#/terms">Terms of Service</a>' +
-      '<a href="#/privacy">Privacy Policy</a><a href="#/refund">Refunds &amp; cancellation</a></nav></div>',
+      '<a href="#/privacy">Privacy Policy</a><a href="#/refund">Refunds &amp; cancellation</a><a href="#/contact">Contact us</a></nav></div>',
     'how-it-works': '<div class="screen-head about-head"><h1>How it works</h1><p>Build talk-buddy companionship, share warm encouraging thoughts, and hear what everyday life is like elsewhere around the world — in conversations intended to stay platonic, without the expectation of a date or romantic involvement.</p><p class="about-motto">You have one life to live — live it to the fullest through friendly, platonic conversation with other people across the globe.</p></div>' +
       '<div class="card"><h3 style="margin-top:0">Starting a chat</h3>' +
       '<p>Tap <b>Start chatting</b> — no account needed. Unregistered users enter as a <b>Guest</b> (shown as Guest #xxxx). Registered clients are <b>Friends</b>. <b>CAFs</b> are registered Cute Affection Friends who wear the ♥ CAF badge and support Guests and Friends with companionship time. One person can be both a CAF and a Friend on the same account. CAFs are self-registered — <b>not screened or vetted</b>.</p>' +
@@ -3258,7 +3320,7 @@
       "<p>You have only one life to live, and you deserve to live it happily.</p>" +
       "</div>",
     terms: "<h1>Terms of Service</h1><div class=\"card\">" +
-      "<p class=\"muted\">Last updated 20 December 2026. These Terms of Service describe how cuteyea (Cute Affections) actually works today. Payments are currently <b>mock</b> \u2014 see below. The operator&rsquo;s legal name and address, a support contact, and the governing law are still being finalized and will be published here; until then, treat this page as the current operating terms, not a finished legal contract.</p>" +
+      "<p class=\"muted\">Last updated 20 December 2026. These Terms of Service describe how cuteyea (Cute Affections) actually works today. Payments are currently <b>mock</b> \u2014 see below. The operator&rsquo;s legal name and address and the governing law are still being finalized and will be published here; you can reach the team through the <a href=\"#/contact\">contact form</a>; until then, treat this page as the current operating terms, not a finished legal contract.</p>" +
       "<h3>What cuteyea is</h3>" +
       "<p>cuteyea is a platonic companionship marketplace for adults (18+) who are married or committed and intend to stay faithful. Unregistered users are <b>Guests</b>. Registered clients are <b>Friends</b>. <b>CAFs</b> are registered Cute Affection Friends, and one person may be both a CAF and a Friend on the same account. Companionship here is friendship only \u2014 no romance, flirting, dating, sexual content, meetings, or moving contact outside cuteyea. It is not therapy, counselling or medical care. In crisis, call/text <b>988</b> (US) or your local emergency number.</p>" +
       "<h3>Accounts</h3>" +
@@ -3273,6 +3335,8 @@
       "<p>CAFs may send surprise check-ins and jokes to their subscribers, now or scheduled. Receiving them is <b>on by default</b>; turn it off anytime in Subscriptions or on your profile and no new ones will be sent, including already-scheduled ones. What you post or send is visible to its recipients and to admins. You are responsible for what you write; do not post contact details or anything unlawful.</p>" +
       "<h3>Downloading your data and deleting your account</h3>" +
       "<p>On your own profile, under <b>Your data</b>, you can download a JSON copy of your data, or delete your account by typing your handle and re-entering your password. Deletion is <b>immediate and irreversible</b> \u2014 there is no grace period. Your profile, posts, photo, notifications and sign-in tokens are deleted, subscriptions are cancelled at once, and all sessions are signed out. Messages in shared threads remain visible to the other person labelled <b>Deleted user</b>, so their history is not broken. Your handle is reserved so nobody can re-register it and impersonate you; your email address is freed. Admin accounts cannot be deleted from the app. The <a href=\"#/privacy\">Privacy Policy</a> page explains exactly what is deleted and what is kept in anonymized form.</p>" +
+      "<h3>Contact us</h3>" +
+      "<p>Questions, account help or a safety concern: use the <a href=\"#/contact\">contact form</a> and we will reply to the email address you give there. In crisis call/text <b>988</b> (US) or your local emergency number \u2014 the contact form is not monitored for emergencies.</p>" +
       "<h3>Changes and availability</h3>" +
       "<p>cuteyea is still being built: features, prices, and these terms may change, and the service may be unavailable at times (for example while the server wakes up). If these terms change in a way that matters \u2014 above all, before real payments begin \u2014 the updated page will say so with a new date.</p>" +
       "</div>",
@@ -3459,7 +3523,8 @@
     '/terms': 'Terms of Service | cuteyea',
     '/privacy': 'Privacy Policy | cuteyea',
     '/refund': 'Refunds | cuteyea',
-    '/reviews': 'User reviews | cuteyea'
+    '/reviews': 'User reviews | cuteyea',
+    '/contact': 'Contact us | cuteyea'
   };
   function route() {
     runCleanups();
@@ -3506,10 +3571,11 @@
     else if (path === '/notifications') viewNotifications(seq);
     else if (path === '/checkins') viewCheckins(seq);
     else if (path === '/reviews') viewReviews(seq);
+    else if (path === '/contact') viewContact(seq);
     else if (path === '/admin') viewAdmin(seq);
     else if (PAGES[seg[0]] && seg.length === 1) {
       app.innerHTML = PAGES[seg[0]] +
-        '<nav class="policy-links"><a href="#/rules">Rules</a><a href="#/terms">Terms of Service</a><a href="#/privacy">Privacy Policy</a><a href="#/refund">Refunds</a></nav>' +
+        '<nav class="policy-links"><a href="#/rules">Rules</a><a href="#/terms">Terms of Service</a><a href="#/privacy">Privacy Policy</a><a href="#/refund">Refunds</a><a href="#/contact">Contact us</a></nav>' +
         '<p class="fineprint" style="color:var(--muted)">Connect without cheating. You have only one life to live, and you deserve to live it happily.</p>';
       if (seg[0] === 'about' && query.get('section') === 'caf') {
         var scrollToCaf = function () {
@@ -3529,6 +3595,7 @@
   }
   if ((location.pathname === '/about' || location.pathname === '/about/') && !location.hash) history.replaceState(null, '', '/#/about');
   if ((location.pathname === '/how-it-works' || location.pathname === '/how-it-works/') && !location.hash) history.replaceState(null, '', '/#/how-it-works');
+  if ((location.pathname === '/contact' || location.pathname === '/contact/') && !location.hash) history.replaceState(null, '', '/#/contact');
   window.addEventListener('hashchange', route);
 
   /* ---------- burger toggle: show/hide How it works ---------- */
