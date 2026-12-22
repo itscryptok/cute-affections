@@ -671,26 +671,21 @@ button.danger:hover{background:#fee2e2}
 .gate-screen{overflow-x:hidden}
 .gate-screen .home-desc,.gate-screen .home-motto{max-width:100%}
 
-/* Homepage intro more/less (owner Dec 20): collapsed = max 2 lines,
-   visible underlined more/less link below, high contrast on navy. */
+/* Homepage intro more/less (owner Dec 22 correction): description
+   fully hidden on landing, only "more" shows; expanded = smaller
+   text in fancy double-line lilac border box. */
 .home-intro-wrap{max-width:364px;margin:14px auto 4px;text-align:center}
-.home-intro{color:#e6defc;font-size:17px;line-height:1.55;margin:0;text-align:center}
+.home-intro{color:#e6defc;margin:0;text-align:center}
 .home-intro .home-motto-text{color:#fff;font-weight:700}
-.home-intro.is-collapsed{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.home-intro[hidden]{display:none}
+.home-desc-box{margin:12px auto 6px;padding:14px 16px;text-align:center;
+  font-size:13.5px;line-height:1.55;border-radius:14px;
+  border:1px solid rgba(201,184,255,.65);background:rgba(167,139,250,.07);
+  box-shadow:inset 0 0 0 3px rgba(11,21,51,.92),inset 0 0 0 4px rgba(167,139,250,.4),0 6px 24px rgba(0,0,0,.25)}
 .home-more-less{background:none;border:0;min-height:44px;padding:6px 14px;margin:0 auto;
   display:inline-block;font:inherit;font-size:17px;font-weight:800;color:#fff;
   text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px;cursor:pointer}
 .home-more-less:hover,.home-more-less:focus-visible{background:none;color:#c9b8ff}
-/* Guest/Friend/CAF explainer under expanded "more" (owner Dec 22):
-   smaller text in a fancy double-line lilac border box. */
-.home-roles{margin:12px auto 6px;padding:14px 16px 10px;text-align:left;
-  font-size:13.5px;line-height:1.55;color:#e6defc;border-radius:14px;
-  border:1px solid rgba(201,184,255,.65);background:rgba(167,139,250,.07);
-  box-shadow:inset 0 0 0 3px rgba(11,21,51,.92),inset 0 0 0 4px rgba(167,139,250,.4),0 6px 24px rgba(0,0,0,.25)}
-.home-roles p{margin:0 0 8px}
-.home-roles b{color:#fff}
-.home-roles-title{font-weight:800;color:#fff;text-align:center;letter-spacing:.02em}
-.home-roles-note{color:#c9b8ff;font-size:12.5px;text-align:center}
 .gate-screen .home-intro-wrap{max-width:100%}
 @media(max-width:600px){.home-intro-wrap{width:min(364px,calc(100vw - 16px))}}
 
