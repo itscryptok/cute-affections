@@ -32,6 +32,17 @@ export function countPresence(participants, now = Date.now(), self = null) {
   // People (not sessions) currently in a chat, self/host excluded like
   // online.total, for the "xx online, xx in a chat" line (Dec 22).
   let inChat = 0;
+  // In-chat = matched active PAIR only (owner Dec 22: home showed
+  // "1 online, 1 in a chat" for a lone stale CHATTING participant whose
+  // partner/chat was gone). Group CHATTING members by chat across ALL
+  // rows (self/host included, so your partner still counts); a chat
+  // with fewer than 2 chatting members is not an active pair.
+  const pairSize = new Map();
+  for (const p of participants || []) {
+    if (p.currentChatId && p.state === 'CHATTING') {
+      pairSize.set(p.currentChatId, (pairSize.get(p.currentChatId) || 0) + 1);
+    }
+  }
   for (const p of participants || []) {
     if (self && ((self.userId && p.userId === self.userId) ||
                  (self.anonId && p.anonId === self.anonId))) continue;
@@ -50,7 +61,7 @@ export function countPresence(participants, now = Date.now(), self = null) {
     // WAITING/OFFLINE participant (chat ended, partner left, idle end)
     // must not count — that made home show "1 in a chat" while the
     // waiting screen showed 0 for the same session (Dec 22).
-    if (p.currentChatId && p.state === 'CHATTING') {
+    if (p.currentChatId && p.state === 'CHATTING' && pairSize.get(p.currentChatId) >= 2) {
       activeChatIds.add(p.currentChatId);
       if (bucket !== 'host') inChat += 1;
     }
