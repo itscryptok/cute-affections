@@ -97,7 +97,7 @@ test('API: store first, email notify hello@ with reply-to, honeypot', () => {
 
 test('frontend: #/contact view, route, links, /contact redirect, footer', () => {
   const app = read('static/app.js');
-  assert.ok(app.includes('function viewContact(seq)'));
+  assert.ok(app.includes('function viewContact(seq, issueMode)'));
   assert.ok(app.includes("path === '/contact'"));
   assert.ok(app.includes("post('/api/contact', payload)"));
   assert.ok(app.includes('Message sent'));
@@ -124,4 +124,30 @@ test('/addy: contact list is admin-gated data + tab', () => {
   assert.ok(addy.includes('renderContact'));
   assert.ok(addy.includes('Contact messages'));
   assert.ok(addy.includes('data.contactMessages'));
+});
+
+test('report an issue: homepage below Share, menu, route, topic, /addy issues tab', () => {
+  const html = read('static/index.html');
+  const shareAt = html.indexOf('id="share-app"');
+  const reportAt = html.indexOf('href="#/report-issue"');
+  assert.ok(reportAt > shareAt, 'Report an issue sits below Share this app');
+  assert.ok(html.includes('<span>Report an issue</span>'));
+  const app = read('static/app.js');
+  assert.ok(app.includes("path === '/report-issue') viewContact(seq, true)"));
+  assert.ok(app.includes('<a href="#/report-issue">Report an issue</a></nav>'), 'menu list entry');
+  assert.ok(app.includes('<a href="#" data-action="share-app">Share this app</a>'), 'share in menu list');
+  assert.ok(app.includes("action === 'share-app'"), 'menu share handler');
+  assert.ok(app.includes("'Report an issue'"));
+  assert.ok(app.includes('Issue reported'));
+  assert.ok(validateContactInput({ name: 'Ada Lovelace', email: 'ada@example.com',
+    topic: 'Report an issue', message: 'The slider would not move on my phone.' }).ok);
+  const addy = read('static/addy/addy.js');
+  assert.ok(addy.includes("'issues'"));
+  assert.ok(addy.includes('Reported issues'));
+  assert.ok(addy.includes("m.topic === 'Report an issue'"));
+  assert.ok(addy.includes("m.topic !== 'Report an issue'"), 'contact tab excludes issues');
+  assert.ok(addy.includes('Flagged / reported users'), 'moderation tab distinct label');
+  assert.ok(addy.includes('Separate from Flagged / reported users'));
+  const redirect = read('static/report-issue/index.html');
+  assert.ok(redirect.includes('/#/report-issue'));
 });
