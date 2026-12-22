@@ -706,7 +706,8 @@
   }
   /* Live online count (owner Dec 20 2026): know people are online
      BEFORE tapping Start chatting. Counts only, no identities; Host
-     counted separately from people. Refreshes every 15s. */
+     counted separately from people. Heartbeat+refresh every 5s so a
+     second visitor sees the first person online (Dec 22 bug). */
   function wireOnlineCount(el) {
     if (!el) return;
     el.className = 'online-count is-quiet';
@@ -726,11 +727,15 @@
         '</span>';
     }
     function tick() {
-      if (stopped || !document.body.contains(el)) return;
-      api('/api/presence/online', { timeout: 15000, wakeMs: 60000 }).then(render).catch(function () {});
+      if (stopped) return;
+      if (!document.body.contains(el)) { stopped = true; clearInterval(timer); return; }
+      // POST = browsing heartbeat + counts: a Guest on the homepage is
+      // online (visible to the next visitor) before tapping Start, and
+      // self-exclusion means they never count themselves.
+      post('/api/presence/online', {}, { timeout: 15000, wakeMs: 60000 }).then(render).catch(function () {});
     }
     tick();
-    var timer = setInterval(tick, 15000);
+    var timer = setInterval(tick, 5000);
     onCleanup(function () { stopped = true; clearInterval(timer); });
   }
   /* Sample reviews carousel (owner Dec 21 2026): slow auto-scroll
@@ -2445,10 +2450,12 @@
         '<div class="waiting-heart" aria-hidden="true">💜</div>' +
         '<p>Platonic friendship only. Admins can read messages for safety. Contact details are blocked.</p>' +
         '<span class="typing-dots" aria-hidden="true"><i></i><i></i><i></i></span>' +
+        '<p class="online-count" id="waiting-online-count" aria-live="polite"></p>' +
         '<p class="error status-line" id="chat-error"></p><p class="ok" id="chat-notice"></p>' +
         (priority ? '<button data-chat-action="skip-priority" style="min-width:220px">Skip priority — match me generally</button>' +
           '<p class="muted">Your tip priority is kept if you skip; it is used only when you are actually matched to that CAF.</p>' : '') +
         '<button class="ghost" data-chat-action="leave" style="min-width:180px">Stop waiting</button></div>';
+      wireOnlineCount(document.getElementById('waiting-online-count'));
     }
     function renderIdleEnded(reason) {
       renderedKey = 'idle-ended:' + (reason || ''); lastMsgSig = '';
@@ -2479,6 +2486,7 @@
         '<span class="muted">' + (p.handle ? '@' + esc(p.handle) : 'Guest') + ' · you are <span id="chat-me-name"></span></span>' +
         '<div class="chat-icon-row">' + cafMoneyIcons(p, p.subscribed) + chatActionIcons(p) +
         '<span class="chat-partner-actions" id="chat-partner-actions">' + partnerActions(p, st && st.me && st.me.role) + '</span></div></div></div>' +
+        '<p class="online-count" id="chat-screen-online-count" aria-live="polite"></p>' +
         '<span class="ok chat-notice" id="chat-notice" role="status"></span>' +
         '<p class="muted chat-reconnecting" id="chat-reconnecting" role="status" hidden></p>' +
         '<p class="muted chat-idle-warning" id="chat-idle-warning" role="status" hidden></p></div>' +
@@ -2490,6 +2498,7 @@
         '<div class="chat-bottom-actions">' +
         '<button type="button" class="next-btn" data-chat-action="next">New chat</button>' +
         '<button type="button" class="ghost leave-btn" data-chat-action="leave">Leave</button></div></form>';
+      wireOnlineCount(document.getElementById('chat-screen-online-count'));
       wireMoneyIcons(root.querySelector('[data-money-icons]'), p, {
         subscribed: p.subscribed, chatId: st && st.chatId,
         onDone: function (d) {
