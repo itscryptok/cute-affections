@@ -386,3 +386,28 @@ silent rematch, plus 120s mutual avoid). Enforced server-side on every
 random-chat poll/action (`expireIdleChats` in `src/lib/random.js`), so a
 message after the deadline cannot revive the chat. Tests:
 `tests/chat-idle-timeout.test.mjs`.
+
+## Contact form (Dec 22 2026)
+- Page `#/contact` (name / email / topic / message) with `/contact`
+  redirecting to it (`static/contact/index.html` + pathname handling in
+  `static/app.js`). Linked from the footer (kept one line on phones),
+  the About menu + safety card, Terms ("Contact us" section) and the
+  policy-links nav.
+- API `POST /api/contact`: validation (name 2–80, valid email, topic
+  from a fixed list, message 10–2,000 chars), contact filter on
+  name/message (phone/links/handles/other platforms/email blocked,
+  422, reason-only FilterAttempt log) — the email field itself is
+  exempt so the team can reply. Honeypot field + DB-backed rate
+  limits (10/h per IP, 5/h per email, hashed keys, no IP stored).
+- Stored in `ContactMessage` (lazy idempotent DDL in
+  `src/lib/contact.js`, shared emus-db / cute_affections schema, no
+  new DB) and listed newest-first in /addy ("Contact messages" tab,
+  admin session required; unauthenticated `/api/addy/data` is 401).
+- Email notification to hello@cuteyea.com (override
+  `CONTACT_NOTIFY_EMAIL`) via the existing mailer (Resend/SMTP) with
+  reply-to = sender, only when a provider is configured; the stored
+  copy is authoritative, mail failure never loses a message
+  (`emailNotified` flag in /addy). Sender details are never exposed
+  publicly or written to logs (mailer `redactLog`, email scrubber in
+  `src/lib/monitoring.js`). Success message shown in-page.
+- Tests: `tests/contact.test.mjs`. SW bumped to cuteyea-shell-v52.
