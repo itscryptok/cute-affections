@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { addySession } from '@/lib/addy';
 import { listActivity } from '@/lib/activity';
+import { listReviewsForAdmin } from '@/lib/reviews';
 
 export const dynamic = 'force-dynamic';
 const guestLabel = (label) => String(label || '').replace(/^Stranger\b/, 'Guest');
@@ -42,6 +43,7 @@ export async function GET(req) {
     db.adminAuditLog.findMany({ orderBy: { createdAt: 'desc' }, take: 50 }),
   ]);
   const activity = await listActivity(activityMinutes).catch(() => ({ sinceMinutes: activityMinutes, events: [], people: [] }));
+  const reviews = await listReviewsForAdmin(200).catch(() => []);
 
   const userById = new Map(users.map((u) => [u.id, u]));
   const participantById = new Map(participants.map((p) => [p.id, p]));
@@ -171,7 +173,9 @@ export async function GET(req) {
         threshold: phState.threshold,
       } : null,
       activeSubscriptions: activeSubs.length,
+      pendingReviews: reviews.filter((r) => r.status === 'PENDING').length,
     },
+    reviews,
     flagged,
     users: userRows,
     guests: anons.map((a) => ({
