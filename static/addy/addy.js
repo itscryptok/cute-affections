@@ -221,7 +221,7 @@
       o.kinds.qa + ' QA · ' + o.kinds.host + ' host · ' + o.kinds.admin + ' admin' +
       (o.placeholders ? ' · ' + o.placeholders.count + ' sample CAF placeholders (' +
         (o.placeholders.hidden ? 'hidden since ' + fmt(o.placeholders.hiddenAt)
-          : 'visible until ' + o.placeholders.threshold + ' real signups, now ' + o.placeholders.realSignups) + ')' : '') + '</p>' +
+          : 'visible until ' + o.placeholders.threshold + ' total accounts, now ' + (o.placeholders.totalAccounts != null ? o.placeholders.totalAccounts : o.placeholders.realSignups)) + ')' : '') + '</p>' +
       '<div class="tabs" role="tablist">' +
       ['flagged', 'reviews', 'activity', 'users', 'guests', 'settings'].map(function (t) {
         return '<button type="button" data-tab="' + t + '" class="' + (tab === t ? 'on' : '') + '">' +
