@@ -40,13 +40,30 @@
   }
   // Single active random-chat session per identity: this per-tab id claims
   // the chat; starting a New chat in another tab/device replaces this one.
+  var PAYMENT_RETURN = /[#?&]payment=(tip|subscription)\b/.test(location.hash || '');
   var CHAT_CLIENT = (function () {
     try {
       var v = sessionStorage.getItem('ca_chat_client');
+      if (PAYMENT_RETURN) {
+        // Whop may return in a new tab: adopt the pre-checkout chat
+        // client so returning does not replace/end the active chat.
+        try {
+          var saved = JSON.parse(localStorage.getItem('ca_checkout_return') || 'null');
+          if (saved && saved.client && Date.now() - saved.at < 30 * 60000) {
+            v = saved.client; sessionStorage.setItem('ca_chat_client', v);
+            localStorage.setItem('ca_adult', '1');
+          }
+        } catch (e2) {}
+      }
       if (!v) { v = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 14); sessionStorage.setItem('ca_chat_client', v); }
       return v;
     } catch (e) { return 'c' + Math.random().toString(36).slice(2, 14); }
   })();
+  function goCheckout(url) {
+    try { localStorage.setItem('ca_checkout_return', JSON.stringify({
+      client: CHAT_CLIENT, chatId: store.get('ca_chat_id'), at: Date.now() })); } catch (e) {}
+    window.location.href = url;
+  }
   var app = document.getElementById('app');
   var HOME_HTML = app.innerHTML; // static landing, cached before first route render
 
@@ -2079,7 +2096,7 @@
           : '<p class="muted">No subscribers yet. Friends subscribe from your profile or by accepting a suggestion in chat.</p>');
         html += '<h2>Tips you received</h2>' + (tipsReceived.length
           ? tipsReceived.map(function (t) {
-              return '<div class="card">' + money(t.amountCents) + ' from ' + esc(t.payerLabel || 'a Guest') +
+              return '<div class="card">Tip ' + money(t.amountCents) +
                 ' · you received ' + money(t.netCents) + ' · ' + esc(fmtDate(t.createdAt)) + '</div>';
             }).join('')
           : '<p class="muted">No tips received yet.</p>');
@@ -2104,8 +2121,7 @@
       if (ledgerReceived.length) {
         html += '<h2>Payments you received (recipient ledger)</h2>' + ledgerReceived.map(function (l) {
           return '<div class="card">' + esc(l.type === 'TIP' ? 'Tip' : 'Subscription') + ' ' + money(l.amountCents) +
-            ' from ' + (l.payerHandle ? '@' + esc(l.payerHandle) : esc(l.payerLabel || 'a Guest')) +
-            ' → you @' + esc(l.recipientHandle) + ' · you receive ' + money(l.netCents) +
+            ' · you receive ' + money(l.netCents) +
             ' · ' + esc(l.status) + (l.mock ? ' · mock' : '') + ' · ' + esc(fmtDate(l.createdAt)) + '</div>';
         }).join('');
       }
@@ -2423,9 +2439,10 @@
   }
 
   /* ---------- random chat ---------- */
-  function viewChat(seq) {
+  function viewChat(seq, query) {
     app.innerHTML = '<div id="chat-root" class="chat-screen"></div>';
-    reloadView = function () { viewChat(seq); };
+    reloadView = function () { viewChat(seq, query); };
+    var paymentReturn = !!(query && query.get && query.get('payment'));
     var root = document.getElementById('chat-root');
     var attested = false;
     attested = store.get('ca_adult') === '1'; try { attested = attested || sessionStorage.getItem('ca_adult') === '1'; } catch (e) {}
@@ -2448,15 +2465,15 @@
           return;
         }
         store.set('ca_adult', '1'); try { sessionStorage.setItem('ca_adult', '1'); } catch (e) {}
-        startRandomChat(seq, root);
+        startRandomChat(seq, root, paymentReturn);
       });
       return;
     }
-    startRandomChat(seq, root);
+    startRandomChat(seq, root, paymentReturn);
   }
 
-  function startRandomChat(seq, root) {
-    var st = null, renderedKey = '', lastMsgSig = '', failures = 0, stopped = false;
+  function startRandomChat(seq, root, paymentReturn) {
+    var st = null, renderedKey = '', lastMsgSig = '', failures = 0, stopped = false, returnEnded = false;
     root.innerHTML = '<div class="waiting-screen">' +
       '<h2>Connecting...</h2><p>Finding someone to connect you to</p>' +
       '<div class="waiting-heart" aria-hidden="true">💜</div>' +
@@ -2493,7 +2510,9 @@
       renderedKey = 'idle-ended:' + (reason || ''); lastMsgSig = '';
       root.innerHTML = '<div class="waiting-screen">' +
         '<h2>Chat ended</h2>' +
-        '<p>' + (reason === 'idle-timeout'
+        '<p>' + (paymentReturn
+          ? 'Welcome back — thanks for your support. That chat has ended; join another chat whenever you are ready.'
+          : reason === 'idle-timeout'
           ? 'This chat ended after 2 minutes with no messages from either side.'
           : 'Your partner left.') + '</p>' +
         '<div class="waiting-heart" aria-hidden="true">💜</div>' +
@@ -2632,7 +2651,7 @@
       // A poll stuck in wake-retry (API deploy restart) must not block
       // fresh polls: after 8s a new poll supersedes it (generation guard
       // ignores the stale response), so a matched chat renders in seconds.
-      if (stopped || seq !== routeSeq) return;
+      if (stopped || seq !== routeSeq || returnEnded) return;
       if (pollInFlight && Date.now() - pollInFlight < 8000) return;
       pollInFlight = Date.now();
       var gen = ++pollGen;
@@ -2685,7 +2704,7 @@
         post('/api/random', { action: 'leave' }, { timeout: 8000, noWake: true }).catch(function () {})
           .then(function () { location.hash = '#/'; });
       } else if (action === 'requeue') {
-        setNotice(''); act('start');
+        returnEnded = false; setNotice(''); act('start');
       } else if (action === 'next') {
         setNotice(''); act('next');
       } else if (action === 'skip-priority') {
@@ -2704,7 +2723,7 @@
       } else if (action === 'accept-offer' || action === 'decline-offer') {
         var offerId = btn.getAttribute('data-offer');
         post('/api/random', { action: action, offerId: offerId }).then(function (d) {
-          if (d && d.payment && d.payment.checkoutUrl) { window.location.href = d.payment.checkoutUrl; return; }
+          if (d && d.payment && d.payment.checkoutUrl) { goCheckout(d.payment.checkoutUrl); return; }
           setNotice(action === 'accept-offer' ? (d && d.payment && d.payment.whopBlocked ? (d.payment.error || 'Whop checkout is unavailable right now — no charge was made. Please try again shortly.') : 'Subscribed ✓ Diary DM unlocked — manage or cancel anytime in Subscriptions.') : 'No problem — chat stays free.');
           if (d && d.status) applyState(d);
         }).catch(function (err) {
@@ -2714,7 +2733,21 @@
       }
     });
 
-    post('/api/random', { action: 'start' }, {
+    if (paymentReturn) {
+      // Back from Whop checkout: resume the same chat if still active;
+      // if it ended while paying, show Chat ended + Find someone new
+      // instead of silently queueing (or landing on login).
+      api('/api/random', { timeout: 8000, wakeMs: 12000 }).then(function (d) {
+        if (seq !== routeSeq || stopped) return;
+        if (d && d.status === 'chatting') {
+          applyState(d);
+          setNotice('Welcome back — thanks for your support.');
+        } else {
+          returnEnded = true;
+          renderIdleEnded(d && (d.endReason || d.partnerLeftReason));
+        }
+      }).catch(function () { if (seq === routeSeq && !stopped) { returnEnded = true; renderIdleEnded(null); } });
+    } else post('/api/random', { action: 'start' }, {
       timeout: 25000,
       onRetry: function (n, secs) {
         var s = document.getElementById('chat-connect-status');
@@ -2840,7 +2873,7 @@
       var errEl = subBackdrop.querySelector('[data-sub-modal-error]');
       btn.disabled = true; btn.textContent = 'Subscribing…'; errEl.textContent = '';
       post('/api/subscribe', { handle: partner.handle, action: 'subscribe', idempotencyKey: subKey }).then(function (d) {
-        if (d && d.checkoutUrl) { window.location.href = d.checkoutUrl; return; }
+        if (d && d.checkoutUrl) { goCheckout(d.checkoutUrl); return; }
         closeSubscribeModal();
         if (onDone) onDone(d);
       }).catch(function (err) {
@@ -3002,7 +3035,7 @@
         handle: partner.handle, amountCents: amount, chatId: chatId || null,
         idempotencyKey: tipKey
       }).then(function (d) {
-        if (d && d.checkoutUrl) { window.location.href = d.checkoutUrl; return; }
+        if (d && d.checkoutUrl) { goCheckout(d.checkoutUrl); return; }
         tipBackdrop.querySelector('[data-tip-body]').innerHTML =
           '<p class="ok">' + esc(d.message || 'Tip recorded (mock checkout — no real charge or payout).') + ' ' + money(d.amountCents) + ' to @' + esc(d.recipientHandle) +
           '; platform cut ' + money(d.platformCutCents) +
@@ -3628,7 +3661,7 @@
 
     if (path === '/addy') { location.href = 'addy/'; return; }
     else if (path === '/') viewHome(seq);
-    else if (path === '/chat') viewChat(seq);
+    else if (path === '/chat') viewChat(seq, query);
     else if (path === '/cafs') viewCafs(seq, query);
     else if (path === '/favorites') viewFavorites(seq);
     else if (path === '/feed') viewFeed(seq);
