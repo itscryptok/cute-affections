@@ -7,6 +7,13 @@
   var qs = new URLSearchParams(location.search);
   var API = (qs.get('api') || window.CA_API_BASE || 'https://cute-affections-api.onrender.com').replace(/\/+$/, '');
   var app = document.getElementById('app');
+  var backBtn = document.getElementById('back-btn');
+  if (backBtn) backBtn.addEventListener('click', function () {
+    var sameOrigin = false;
+    try { sameOrigin = !!document.referrer && new URL(document.referrer).origin === location.origin; } catch (e) {}
+    if (sameOrigin && history.length > 1) history.back();
+    else location.href = '/#/';
+  });
   var topActions = document.getElementById('top-actions');
   var data = null;
   var activityMinutes = 20;
