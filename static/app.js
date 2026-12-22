@@ -922,7 +922,7 @@
   function viewReviews(seq) {
     reloadView = function () { viewReviews(seq); };
     app.innerHTML =
-      '<div class="screen-head"><h1>User reviews</h1>' +
+      '<div class="screen-head"><h1>Reviews</h1>' +
       '<p>Share how cuteyea has been for you. Reviews are checked by an admin before they appear — platonic only, no contact details or other platforms.</p></div>' +
       '<form class="card form" id="site-review-form">' +
       '<label>Your name<input name="name" maxlength="40" required autocomplete="name" value="' +
@@ -3603,7 +3603,7 @@
     '/terms': 'Terms of Service | cuteyea',
     '/privacy': 'Privacy Policy | cuteyea',
     '/refund': 'Refunds | cuteyea',
-    '/reviews': 'User reviews | cuteyea',
+    '/reviews': 'Reviews | cuteyea',
     '/contact': 'Contact us | cuteyea'
   };
   /* Back arrow (owner Dec 22): every subpage, never homepage/main
