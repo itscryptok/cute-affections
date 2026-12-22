@@ -114,7 +114,7 @@ test('homepage read more expand: chat-buddy text hidden on landing, fancy box on
     assert.ok(!src.includes('Guest, Friend or CAF?'));
     assert.ok(src.includes('home-desc-box'));
     assert.ok(src.includes('Build chat-buddy companionship'));
-    assert.ok(src.includes('Do you know Some folks are just gifted with the right words for every situation and time. Build chat-buddy companionship'));
+    assert.ok(src.includes('Do you know Some folks are gifted with the right words for every situation and moment. Build chat-buddy companionship'));
   }
   assert.ok(read('static/index.html').includes('id="home-intro" hidden'));
   assert.ok(read('static/app.js').includes('id="chat-home-intro" hidden'));
