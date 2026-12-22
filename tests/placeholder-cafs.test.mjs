@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   classifyAccount, countRealSignups, placeholdersShouldHide,
-  visibleInDirectory, placeholderState, REAL_SIGNUP_HIDE_THRESHOLD,
+  visibleInDirectory, placeholderState, TOTAL_ACCOUNT_HIDE_THRESHOLD, countTotalAccounts,
 } from '../src/lib/placeholder.js';
 
 const real = (n) => Array.from({ length: n }, (_, i) => ({
@@ -20,11 +20,11 @@ test('classify: placeholder/host/demo/qa/admin excluded, human counted', () => {
   assert.equal(classifyAccount({ handle: 'real_person', email: 'real@example.com', role: 'CAF' }), 'human');
 });
 
-test('threshold: visible at 19 real, hide at 20 real (30 total incl 10 placeholders)', () => {
-  assert.equal(REAL_SIGNUP_HIDE_THRESHOLD, 20);
-  assert.equal(placeholdersShouldHide(19, false), false);
-  assert.equal(placeholdersShouldHide(20, false), true);
-  assert.equal(placeholdersShouldHide(25, false), true);
+test('threshold: visible at 49 total, hide at 50 total accounts', () => {
+  assert.equal(TOTAL_ACCOUNT_HIDE_THRESHOLD, 50);
+  assert.equal(placeholdersShouldHide(49, false), false);
+  assert.equal(placeholdersShouldHide(50, false), true);
+  assert.equal(placeholdersShouldHide(51, false), true);
 });
 
 test('hidden once stays hidden even if real count drops', () => {
@@ -33,16 +33,19 @@ test('hidden once stays hidden even if real count drops', () => {
     { placeholder: true, placeholderHiddenAt: new Date(), status: 'ACTIVE' }, { hidden: false }), false);
 });
 
-test('count: 10 placeholders + QA/demo/host/admin never inflate real count', () => {
+test('count: total = real + placeholders; QA/demo/host/admin never inflate', () => {
   const users = [
-    ...real(19),
+    ...real(39),
     ...Array.from({ length: 10 }, (_, i) => ({ handle: `sample_${i}`, placeholder: true, status: 'ACTIVE', email: `s${i}@demo.local` })),
     { handle: 'qa_x', email: 'qa@example.com', status: 'ACTIVE' },
     { handle: 'cuteyea_host', email: 'h@cuteyea.com', status: 'ACTIVE' },
     { handle: 'gone', email: 'gone@example.com', status: 'DELETED' },
   ];
-  assert.equal(countRealSignups(users), 19);
-  assert.equal(countRealSignups([...users, ...real(1).map((u) => ({ ...u, handle: 'twentieth', email: 't@example.com' }))]), 20);
+  assert.equal(countRealSignups(users), 39);
+  assert.equal(countTotalAccounts(users), 49);
+  const at50 = [...users, { handle: 'fortieth', email: 't@example.com', role: 'CLIENT', status: 'ACTIVE' }];
+  assert.equal(countRealSignups(at50), 40);
+  assert.equal(countTotalAccounts(at50), 50);
 });
 
 test('placeholderState stamps hiddenAt once at threshold, permanent after', async () => {
@@ -59,13 +62,13 @@ test('placeholderState stamps hiddenAt once at threshold, permanent after', asyn
   const samples = Array.from({ length: 10 }, (_, i) => ({
     handle: `sample_${i}`, placeholder: true, placeholderHiddenAt: null, status: 'ACTIVE', email: `s${i}@demo.local`,
   }));
-  const users = [...real(19), ...samples];
+  const users = [...real(39), ...samples];
   let st = await placeholderState(mkDb(users));
-  assert.equal(st.realCount, 19); assert.equal(st.hidden, false);
+  assert.equal(st.realCount, 39); assert.equal(st.totalCount, 49); assert.equal(st.hidden, false);
   assert.equal(samples.every((s) => !s.placeholderHiddenAt), true);
-  users.push({ handle: 'twentieth', email: 't@example.com', role: 'CLIENT', status: 'ACTIVE' });
+  users.push({ handle: 'fortieth', email: 't@example.com', role: 'CLIENT', status: 'ACTIVE' });
   st = await placeholderState(mkDb(users));
-  assert.equal(st.realCount, 20); assert.equal(st.hidden, true); assert.ok(st.hiddenAt);
+  assert.equal(st.realCount, 40); assert.equal(st.totalCount, 50); assert.equal(st.hidden, true); assert.ok(st.hiddenAt);
   assert.equal(samples.every((s) => s.placeholderHiddenAt), true);
   // Count drops below threshold later: still hidden, stamp unchanged.
   const stamp = samples[0].placeholderHiddenAt;
