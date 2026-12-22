@@ -50,7 +50,15 @@ test('presence online is cached singleflight, no currentUser DB auth', () => {
   assert.ok(p.includes('CACHE_MS = 2500'));
   assert.ok(p.includes('inflight'));
   assert.ok(!p.includes('currentUser'));
-  assert.ok(!/db\.\w+\.(create|update|upsert|delete)/.test(p));
+  // GET stays read-only; POST is the browsing heartbeat (Dec 22).
+  const get = p.slice(p.indexOf('export async function GET'), p.indexOf('export async function POST'));
+  assert.ok(!/db\.\w+\.(create|update|upsert|delete)/.test(get));
+  assert.ok(!get.includes('ensureParticipant()'));
+  assert.ok(p.includes('export async function POST'));
+  assert.ok(p.includes('ensureParticipant()'));
+  // Never serve a stale snapshot: counts at most CACHE_MS old.
+  assert.ok(!p.includes("cache: 'stale'"));
+  assert.ok(p.includes('await inflight'));
 });
 
 test('HSTS present on api, next pages and static headers', () => {
