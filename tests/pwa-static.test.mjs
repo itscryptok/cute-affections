@@ -129,6 +129,18 @@ test('homepage read more expand: talk-buddy text hidden on landing, fancy box on
   assert.ok(app.includes("collapsed ? 'read more' : 'read less'"));
   assert.ok(css.includes('.home-intro-wrap{max-width:364px;margin:2px auto 4px'));
   assert.ok(css.includes('font-size:13px;font-weight:400'));
+  // Owner Dec 22: headline moved into box as regular-weight header;
+  // former spot reads "Chat someone. Chat anyone".
+  for (const src of [read('static/index.html'), read('static/app.js')]) {
+    assert.ok(src.includes('>Chat someone.</span>'));
+    assert.ok(src.includes('>Chat anyone</span>'));
+    assert.ok(src.includes('home-desc-head'));
+    assert.ok(src.indexOf('home-desc-head') > src.indexOf('home-desc-box'));
+  }
+  assert.ok(css.includes('.home-desc-head{display:block'));
+  assert.ok(css.includes('font-size:16px'));
+  assert.ok(css.includes('.home-desc-head .headline-line--one{font-weight:400'));
+  assert.ok(css.includes('.home-desc-head .headline-line--two{'));
 });
 
 test('back arrow: subpages only, history back, fallback home', () => {
