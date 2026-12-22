@@ -46,8 +46,9 @@ export async function GET(req){
 // Whop renewal checkout on the CAF's lazy subaccount (20% application
 // fee) and returns checkoutUrl — the subscription stays
 // PENDING_PAYMENT and the diary DM stays locked until the signed
-// payment.succeeded webhook activates it. Mock (no env, or Whop
-// blocks): activates immediately as a clearly labelled mock.
+// payment.succeeded webhook activates it. Mock mode (no env): activates
+// immediately as a clearly labelled mock. Whop configured but BLOCKED:
+// FAILED + 502, DM stays locked, no ledger — never a free subscription.
 export async function POST(req){
   const u = await currentUser(); if(!u) return NextResponse.json({error:'Log in first.'},{status:401});
   const limited = checkLimits([
@@ -87,18 +88,35 @@ export async function POST(req){
   const s = await createSubscription({client:u,caf,referenceId:subId,
     idempotencyKey: idem ? `cuteyea-sub-${idem}` : `cuteyea-sub-${subId}-${Date.now()}`});
   const live = !s.mock && !!s.checkoutUrl;
-  const sub = ex
+  const blocked = !!s.whopBlocked;
+  // Blocked: an existing ACTIVE subscription is left untouched; a new
+  // attempt is FAILED (DM locked), never ACTIVE.
+  const sub = blocked && wasActive ? ex
+    : ex
     ? await db.subscription.update({where:{id:ex.id},data: live
-        ? {status:'PENDING_PAYMENT',priceCents:s.priceCents,platformCutCents:s.platformCutCents,whopSubscriptionId:s.subscriptionId,cancelledAt:null,cancelAtPeriodEnd:false,currentPeriodEnd:null}
+        ? wasActive
+          // Already-paid period keeps access while the new-price
+          // checkout is pending; webhook extends the period on payment.
+          ? {status:'ACTIVE',priceCents:s.priceCents,platformCutCents:s.platformCutCents,whopSubscriptionId:s.subscriptionId,cancelledAt:null,cancelAtPeriodEnd:false}
+          : {status:'PENDING_PAYMENT',priceCents:s.priceCents,platformCutCents:s.platformCutCents,whopSubscriptionId:s.subscriptionId,cancelledAt:null,cancelAtPeriodEnd:false,currentPeriodEnd:null}
+        : blocked
+        ? {status:'FAILED',priceCents:s.priceCents,platformCutCents:s.platformCutCents,whopSubscriptionId:s.subscriptionId,currentPeriodEnd:null}
         : {status:'ACTIVE',priceCents:s.priceCents,platformCutCents:s.platformCutCents,whopSubscriptionId:s.subscriptionId,cancelledAt:null,cancelAtPeriodEnd:false,currentPeriodEnd:new Date(Date.now()+30*864e5)}})
     : await db.subscription.create({data:{id:subId,clientId:u.id,cafId:caf.id,
-        status: live ? 'PENDING_PAYMENT' : 'ACTIVE',priceCents:s.priceCents,platformCutCents:s.platformCutCents,
-        whopSubscriptionId:s.subscriptionId,currentPeriodEnd: live ? null : new Date(Date.now()+30*864e5)}});
+        status: live ? 'PENDING_PAYMENT' : blocked ? 'FAILED' : 'ACTIVE',priceCents:s.priceCents,platformCutCents:s.platformCutCents,
+        whopSubscriptionId:s.subscriptionId,currentPeriodEnd: live || blocked ? null : new Date(Date.now()+30*864e5)}});
   if (s.recipientSubaccountId) {
     await db.user.update({ where: { id: caf.id }, data: { whopSubaccountId: s.recipientSubaccountId } }).catch(() => {});
   }
+  if (blocked) {
+    return NextResponse.json({error:'Whop checkout is unavailable right now — no charge was made and this subscription did not start. Please try again shortly.',
+      status: wasActive ? 'ACTIVE' : 'FAILED', dmUnlocked: !!wasActive,
+      priceCents:sub.priceCents,platformCutCents:sub.platformCutCents,
+      mock:true,whopBlocked:true,reason:s.reason||null,checkoutUrl:null,
+      caf:{handle:caf.handle,displayName:caf.displayName}}, {status:502});
+  }
   if (live) {
-    return NextResponse.json({status:'PENDING_PAYMENT',dmUnlocked:false,mock:false,checkoutUrl:s.checkoutUrl,
+    return NextResponse.json({status:wasActive?'ACTIVE':'PENDING_PAYMENT',dmUnlocked:!!wasActive,mock:false,checkoutUrl:s.checkoutUrl,
       priceCents:sub.priceCents,platformCutCents:sub.platformCutCents,
       caf:{handle:caf.handle,displayName:caf.displayName},
       message:'Continue to Whop checkout to pay. Your diary DM unlocks once Whop confirms payment.'});
