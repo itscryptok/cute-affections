@@ -49,10 +49,24 @@ export async function getOrCreateAnon() {
       return { ...a, label, anonToken: raw };
     }
   }
-  const token = crypto.randomBytes(24).toString('hex');
+  // Adopt a well-formed client-generated token (Dec 22 self-count bug):
+  // the static client now mints and persists ca_anon BEFORE its first
+  // API call, so concurrent first requests (presence heartbeat, chat
+  // poll) share one identity instead of each creating a separate Guest
+  // participant that then counts as "1 online" to its own owner.
+  const supplied = [headerToken, cookieToken].find(t => t && /^[A-Za-z0-9_-]{32,128}$/.test(t));
+  const token = supplied || crypto.randomBytes(24).toString('hex');
   const ip = (h?.get('x-forwarded-for') || '').split(',')[0].trim() || 'local';
   const label = `Guest #${1000 + Math.floor(Math.random() * 9000)}`;
-  const a = await db.anonSession.create({ data: { tokenHash: hash(token), label, ipHash: hash(ip) } });
+  let a;
+  try {
+    a = await db.anonSession.create({ data: { tokenHash: hash(token), label, ipHash: hash(ip) } });
+  } catch {
+    // Concurrent first requests with the same client token: the other
+    // request created the session — reuse it, never a duplicate.
+    a = await db.anonSession.findUnique({ where: { tokenHash: hash(token) } });
+    if (!a) throw new Error('anon session create failed');
+  }
   try { c.set('ca_anon', token, { httpOnly: true, sameSite: 'lax', path: '/', maxAge: 60 * 60 * 24 * 30 }); } catch { /* read-only context */ }
   return { ...a, anonToken: token };
 }
