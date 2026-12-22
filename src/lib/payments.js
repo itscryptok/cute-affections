@@ -76,3 +76,53 @@ export const ledgerRow = (l, { redactPayer = false } = {}) => ({
   status: l.status, mock: l.mock !== false, whopRef: l.whopRef,
   subscriptionId: l.subscriptionId, chatId: l.chatId, createdAt: l.createdAt,
 });
+
+// Admin refund/release (Dec 22 2026). Full refund to payer via Whop;
+// local ledger/tip/subscription/priority adjust only after Whop (or
+// mock) success. Earnings exclude REFUNDED rows (summarizeEarnings
+// counts PAID/ACTIVE only), so gross/cut/net drop automatically.
+// Pending (unsettled) tips have no pay_ id and cannot be refunded.
+import { refundWhopPayment, isWhopPaymentId } from './whop.js';
+export async function adminRefundPayment({ ledgerId, tipId } = {}) {
+  let ledger = ledgerId
+    ? await db.paymentLedger.findUnique({ where: { id: String(ledgerId) } }).catch(() => null) : null;
+  let tip = null;
+  if (!ledger && tipId) {
+    tip = await db.tip.findUnique({ where: { id: String(tipId) } }).catch(() => null);
+    if (!tip) return { ok: false, status: 404, error: 'Tip not found.' };
+    ledger = await db.paymentLedger.findFirst({ where: { type: 'TIP', sourceId: tip.id } }).catch(() => null);
+    if (!ledger) return { ok: false, status: 409,
+      error: `This tip is ${tip.status} — Whop has not settled it yet, so there is nothing to refund. Refund becomes available once payment is confirmed.` };
+  }
+  if (!ledger) return { ok: false, status: 404, error: 'Payment not found.' };
+  if (ledger.status === 'REFUNDED') return { ok: true, duplicate: true, ledgerId: ledger.id, status: 'REFUNDED' };
+  if (!['PAID', 'ACTIVE'].includes(ledger.status)) {
+    return { ok: false, status: 409, error: `Payment is ${ledger.status}, not settled — nothing to refund yet.` };
+  }
+  let whop = { ok: true, mock: true };
+  if (ledger.mock === false) {
+    if (!isWhopPaymentId(ledger.whopRef)) {
+      return { ok: false, status: 409,
+        error: 'No Whop payment id (pay_) stored for this settled payment — refund it in the Whop dashboard, then it will reconcile by webhook.' };
+    }
+    whop = await refundWhopPayment({ paymentId: ledger.whopRef,
+      idempotencyKey: `cuteyea-refund-${ledger.id}` });
+    if (!whop.ok) return { ok: false, status: 502,
+      error: `Whop refund failed — no local change made. ${whop.reason || ''}`.trim() };
+  }
+  await db.paymentLedger.update({ where: { id: ledger.id }, data: { status: 'REFUNDED' } });
+  if (ledger.type === 'TIP' && ledger.sourceId) {
+    await db.tip.updateMany({ where: { id: ledger.sourceId }, data: { status: 'REFUNDED' } }).catch(() => {});
+    await db.priorityCredit.updateMany({
+      where: { sourceType: 'TIP', sourceId: ledger.sourceId, status: 'PENDING' },
+      data: { status: 'REVOKED' } }).catch(() => {});
+  }
+  if (ledger.type === 'SUBSCRIPTION' && ledger.subscriptionId) {
+    await db.subscription.updateMany({ where: { id: ledger.subscriptionId },
+      data: { status: 'CANCELLED', cancelledAt: new Date(), currentPeriodEnd: new Date(), cancelAtPeriodEnd: false } }).catch(() => {});
+  }
+  return { ok: true, ledgerId: ledger.id, type: ledger.type, amountCents: ledger.amountCents,
+    platformCutCents: ledger.platformCutCents, netCents: ledger.netCents,
+    recipientHandle: ledger.recipientHandle, mock: ledger.mock !== false,
+    whopRef: ledger.whopRef, status: 'REFUNDED' };
+}
