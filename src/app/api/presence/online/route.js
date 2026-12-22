@@ -4,7 +4,7 @@ import { db } from '@/lib/db';
 import { ONLINE_FRESH_MS } from '@/lib/presence-online';
 import { countPresence } from '@/lib/presence-counts';
 import { requestCredential } from '@/lib/auth';
-import { existingAnon } from '@/lib/random';
+import { existingAnon, ensureParticipant } from '@/lib/random';
 export const dynamic = 'force-dynamic';
 // GET /api/presence/online — live counts of OTHER people (no identities):
 // { online:{total,caf,friend,guest,host}, waiting:{...}, activeChats, freshSeconds,
@@ -12,8 +12,9 @@ export const dynamic = 'force-dynamic';
 // person is excluded via their Authorization token (logged-in) or
 // x-anon-token (Guest) — never count yourself to yourself (owner Dec 20).
 // The static client already sends both headers on every api() call.
-// Freshness: heartbeat/activity within 90s. Read-only: this endpoint
-// creates no session and touches no lastSeenAt.
+// Freshness: heartbeat/activity within 90s. GET is read-only: it
+// creates no session and touches no lastSeenAt. POST is the browsing
+// heartbeat (below).
 //
 // P0 perf (Dec 21 2026): uncached, 100 concurrent reads queued ~200 DB
 // queries on the small Prisma pool (p50 3.65s). Now the participant/user
@@ -66,11 +67,14 @@ async function getParticipants() {
       .catch(() => snapshot?.participants || [])
       .finally(() => { inflight = null; });
   }
-  // Stale-while-revalidate: if we have any snapshot, serve it immediately
-  // while the refresh runs; only a cold process waits for the queries.
-  return snapshot
-    ? { participants: snapshot.participants, cache: 'stale' }
-    : { participants: await inflight, cache: 'miss' };
+  // Dec 22 bug: stale-while-revalidate served the PREVIOUS snapshot on
+  // every poll (15s apart), so the homepage line was always one poll
+  // behind — a second visitor could not see the first person online,
+  // then clicked Start and connected to them. Await the singleflight
+  // refresh instead: concurrent bursts still share one query pair and
+  // the 2.5s cache still absorbs repeats, but counts are never older
+  // than CACHE_MS.
+  return { participants: await inflight, cache: snapshot ? 'refresh' : 'miss' };
 }
 
 // Guest self-exclusion without a DB hit per poll: cache raw anon token ->
@@ -110,4 +114,24 @@ export async function GET() {
     { headers: { 'Cache-Control': 'no-store',
         'Server-Timing': `presence;dur=${dur.toFixed(1)}`,
         'x-presence-cache': cache } });
+}
+
+// POST /api/presence/online — browsing heartbeat + counts (Dec 22 bug:
+// two people joined, the second could not see the first online).
+// Logged-in clients already heartbeat every 8s, but a Guest merely
+// browsing the homepage/gate had no participant row / fresh lastSeenAt,
+// so they were invisible until they tapped Start. The homepage line
+// now POSTs on each tick: ensureParticipant creates/touches the
+// participant (state unchanged — browsing Guests stay OFFLINE /
+// wantsChat=false, never queued or matched) and returns the same
+// self-excluded counts as GET. anonToken is returned so a first-time
+// Guest persists the identity Start will reuse.
+export async function POST() {
+  const { participant, user, anon, anonToken } = await ensureParticipant();
+  if (anon?.status === 'BANNED') return NextResponse.json({ error: 'This session is banned.' }, { status: 403 });
+  const { participants, cache } = await getParticipants();
+  const self = { userId: user?.id || participant.userId || null, anonId: anon?.id || participant.anonId || null };
+  const counts = countPresence(participants, Date.now(), self);
+  return NextResponse.json({ ...counts, anonToken: anonToken || null, updatedAt: new Date().toISOString() },
+    { headers: { 'Cache-Control': 'no-store', 'x-presence-cache': cache } });
 }
