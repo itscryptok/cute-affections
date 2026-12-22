@@ -21,13 +21,20 @@ export const hashToken = (raw) =>
   crypto.createHash('sha256').update(String(raw)).digest('hex');
 
 // Public site origin for emailed links (the static frontend, hash routes).
+// Canonical domain is https://cuteyea.com (Dec 21 2026). A stale env
+// value still pointing at the old onrender static origin is normalized
+// to the canonical domain so verify/reset links never go out on it;
+// the API base stays on its own onrender origin.
+export const CANONICAL_SITE_URL = 'https://cuteyea.com';
 export function siteUrl() {
   const v = process.env.APP_URL || process.env.SITE_URL || process.env.NEXT_PUBLIC_SITE_URL || '';
-  // NEXT_PUBLIC_SITE_URL may point at localhost in dev; only trust it when
-  // it is a real https origin, otherwise fall back to the live static site.
-  if (/^https:\/\//.test(v)) return v.replace(/\/+$/, '');
+  if (/^https:\/\//.test(v)) {
+    const clean = v.replace(/\/+$/, '');
+    if (/^https:\/\/cute-affections(-web)?\.onrender\.com$/.test(clean)) return CANONICAL_SITE_URL;
+    return clean;
+  }
   if (process.env.NODE_ENV !== 'production' && /^http:\/\//.test(v)) return v.replace(/\/+$/, '');
-  return 'https://cute-affections.onrender.com';
+  return CANONICAL_SITE_URL;
 }
 
 // Seconds until another token may be issued for user+purpose (0 = allowed).
