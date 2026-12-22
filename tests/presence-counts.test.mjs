@@ -48,10 +48,10 @@ test('logged-in self excluded by userId', () => {
 });
 
 test('activeChats counts distinct live chats, self chat via partner', () => {
-  const a = P({ userId: 'a', currentChatId: 'chat1', user: { handle: 'a', role: 'CLIENT', status: 'ACTIVE' } });
-  const b = P({ userId: 'b', currentChatId: 'chat1', user: { handle: 'b_caf', role: 'CAF', status: 'ACTIVE' } });
-  const c = P({ kind: 'ANON', userId: null, anonId: 'g1', currentChatId: 'chat2', user: null });
-  const host = P({ userId: 'h', currentChatId: 'chat2', user: { handle: 'cuteyea_host', role: 'CAF', status: 'ACTIVE' } });
+  const a = P({ userId: 'a', state: 'CHATTING', currentChatId: 'chat1', user: { handle: 'a', role: 'CLIENT', status: 'ACTIVE' } });
+  const b = P({ userId: 'b', state: 'CHATTING', currentChatId: 'chat1', user: { handle: 'b_caf', role: 'CAF', status: 'ACTIVE' } });
+  const c = P({ kind: 'ANON', userId: null, anonId: 'g1', state: 'CHATTING', currentChatId: 'chat2', user: null });
+  const host = P({ userId: 'h', state: 'CHATTING', currentChatId: 'chat2', user: { handle: 'cuteyea_host', role: 'CAF', status: 'ACTIVE' } });
   const idle = P({ userId: 'i', currentChatId: null, user: { handle: 'idle', role: 'CLIENT', status: 'ACTIVE' } });
   assert.equal(countPresence([a, b, c, host, idle], now).activeChats, 2);
   assert.equal(countPresence([a, b], now, { userId: 'a' }).activeChats, 1);
@@ -62,4 +62,16 @@ test('activeChats counts distinct live chats, self chat via partner', () => {
   assert.equal(countPresence([a, b], now, { userId: 'a' }).inChat, 1);
   assert.equal(countPresence([idle], now, { userId: 'i' }).inChat, 0);
   assert.equal(countPresence([idle], now, { userId: 'i' }).online.total, 0);
+});
+
+test('stale currentChatId on waiting/offline participant is not in a chat', () => {
+  const stale = P({ kind: 'ANON', userId: null, anonId: 'g9', state: 'WAITING', wantsChat: true, currentChatId: 'ended1', user: null });
+  const r = countPresence([stale], now, { anonId: 'someone-else' });
+  assert.equal(r.online.total, 1);
+  assert.equal(r.inChat, 0);
+  assert.equal(r.activeChats, 0);
+  // Alone with a stale chat id: 0/0, line hidden on every page.
+  const alone = countPresence([stale], now, { anonId: 'g9' });
+  assert.equal(alone.online.total, 0);
+  assert.equal(alone.inChat, 0);
 });
