@@ -17,7 +17,7 @@
   var topActions = document.getElementById('top-actions');
   var data = null;
   var activityMinutes = 20;
-  var tab = ['flagged','payments','reviews','contact','activity','users','guests','settings'].indexOf(location.hash.replace('#','')) >= 0
+  var tab = ['flagged','payments','reviews','contact','issues','activity','users','guests','settings'].indexOf(location.hash.replace('#','')) >= 0
     ? location.hash.replace('#','') : 'flagged';
   var flagFilter = { status: 'OPEN', q: '' };
   var userFilter = { q: '', kind: 'all', role: 'all' };
@@ -230,9 +230,9 @@
         (o.placeholders.hidden ? 'hidden since ' + fmt(o.placeholders.hiddenAt)
           : 'visible until ' + o.placeholders.threshold + ' total accounts, now ' + (o.placeholders.totalAccounts != null ? o.placeholders.totalAccounts : o.placeholders.realSignups)) + ')' : '') + '</p>' +
       '<div class="tabs" role="tablist">' +
-      ['flagged', 'payments', 'reviews', 'contact', 'activity', 'users', 'guests', 'settings'].map(function (t) {
+      ['flagged', 'payments', 'reviews', 'contact', 'issues', 'activity', 'users', 'guests', 'settings'].map(function (t) {
         return '<button type="button" data-tab="' + t + '" class="' + (tab === t ? 'on' : '') + '">' +
-          ({ flagged: 'Flagged conversations', payments: 'Payments & refunds', reviews: 'Reviews' + (o.pendingReviews ? ' (' + o.pendingReviews + ' pending)' : ''), contact: 'Contact messages' + (o.newContactMessages ? ' (' + o.newContactMessages + ' new)' : ''), activity: 'Activity log', users: 'Registered users', guests: 'Guests', settings: 'Settings' })[t] +
+          ({ flagged: 'Flagged conversations', payments: 'Payments & refunds', reviews: 'Reviews' + (o.pendingReviews ? ' (' + o.pendingReviews + ' pending)' : ''), contact: 'Contact messages' + (o.newContactMessages ? ' (' + o.newContactMessages + ' new)' : ''), issues: 'Reported issues' + ((data.contactMessages || []).filter(function (m) { return m.topic === 'Report an issue' && m.status === 'NEW'; }).length ? ' (' + (data.contactMessages || []).filter(function (m) { return m.topic === 'Report an issue' && m.status === 'NEW'; }).length + ' new)' : ''), activity: 'Activity log', users: 'Registered users', guests: 'Guests', settings: 'Settings' })[t] +
           '</button>';
       }).join('') +
       '<button type="button" class="ghost" id="refresh-btn">Refresh</button></div>' +
@@ -245,7 +245,8 @@
     if (tab === 'flagged') renderFlagged();
     else if (tab === 'payments') renderPayments();
     else if (tab === 'reviews') renderReviews();
-    else if (tab === 'contact') renderContact();
+    else if (tab === 'contact') renderContact(false);
+    else if (tab === 'issues') renderContact(true);
     else if (tab === 'activity') renderActivity();
     else if (tab === 'users') renderUsers();
     else if (tab === 'guests') renderGuests();
@@ -327,11 +328,15 @@
   }
 
   /* ---- contact messages (Dec 22 2026): #/contact submissions ---- */
-  function renderContact() {
+  function renderContact(issuesOnly) {
     var body = document.getElementById('tab-body');
-    var msgs = data.contactMessages || [];
-    body.innerHTML = '<div class="card"><h3>Contact messages</h3>' +
-      '<p class="muted">Messages sent through the public contact form (#/contact), newest first. ' +
+    var msgs = (data.contactMessages || []).filter(function (m) {
+      return !issuesOnly || m.topic === 'Report an issue';
+    });
+    body.innerHTML = '<div class="card"><h3>' + (issuesOnly ? 'Reported issues' : 'Contact messages') + '</h3>' +
+      '<p class="muted">' + (issuesOnly
+        ? 'Issues reported through Report an issue (#/report-issue), newest first. '
+        : 'Messages sent through the public contact form (#/contact), newest first. ') +
       'Reply by email to the sender. Sender details are admin-only — never shown publicly.</p>' +
       (msgs.length ? msgs.map(function (m) {
         return '<div class="flag-item">' +
@@ -342,7 +347,7 @@
           '<p style="margin:8px 0 2px"><b>' + esc(m.name) + '</b> · ' +
           '<a href="mailto:' + esc(m.email) + '">' + esc(m.email) + '</a></p>' +
           '<p class="preview" style="white-space:pre-wrap">' + esc(m.message) + '</p></div>';
-      }).join('') : '<p class="muted">No contact messages yet.</p>') +
+      }).join('') : '<p class="muted">' + (issuesOnly ? 'No reported issues yet.' : 'No contact messages yet.') + '</p>') +
       '</div>';
   }
 
