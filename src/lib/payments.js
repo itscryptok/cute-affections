@@ -7,7 +7,16 @@ import { db } from './db';
 // Placeholder Sample CAFs never receive tips/subscriptions.
 export const isCaf = (u) => !!u && u.role === 'CAF' && u.status === 'ACTIVE' && !u.placeholder;
 
+let anonColReady=null;
+export function ensurePayerAnonColumns(){
+ if(!anonColReady){anonColReady=(async()=>{
+  await db.$executeRawUnsafe('ALTER TABLE "Tip" ADD COLUMN IF NOT EXISTS "payerAnonId" TEXT');
+  await db.$executeRawUnsafe('ALTER TABLE "PaymentLedger" ADD COLUMN IF NOT EXISTS "payerAnonId" TEXT');
+ })().catch(e=>{anonColReady=null;throw e;});}
+ return anonColReady;
+}
 export async function recordLedger(data) {
+  await ensurePayerAnonColumns().catch(()=>{});
   // Idempotent on idempotencyKey and on (type, sourceId) for backfills.
   if (data.idempotencyKey) {
     const ex = await db.paymentLedger.findUnique({ where: { idempotencyKey: data.idempotencyKey } }).catch(() => null);
@@ -54,7 +63,7 @@ export async function prioritySummary(userId) {
 
 export const ledgerRow = (l) => ({
   id: l.id, type: l.type, sourceId: l.sourceId,
-  payerUserId: l.payerUserId, payerHandle: l.payerHandle, payerLabel: String(l.payerLabel || '').replace(/^Stranger\b/, 'Guest'),
+  payerUserId: l.payerUserId, payerAnonId: l.payerAnonId||null, payerHandle: l.payerHandle, payerLabel: String(l.payerLabel || '').replace(/^Stranger\b/, 'Guest'),
   recipientUserId: l.recipientUserId, recipientHandle: l.recipientHandle,
   recipientSubaccountId: l.recipientSubaccountId,
   amountCents: l.amountCents, currency: l.currency || 'USD',
