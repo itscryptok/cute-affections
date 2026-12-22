@@ -12,7 +12,7 @@ export default async function Home(){
   return <>
     <section className="hero"><div>
       <p className="muted">Connect without cheating · for married &amp; committed people who intend to stay faithful</p>
-      <h1 class="home-headline"><span class="headline-line headline-line--one">Chat someone.</span><span class="headline-line headline-line--two">Chat anyone</span></h1>
+      <h1 class="home-headline"><span class="headline-line headline-line--one">Chat someone.</span><span class="headline-line headline-line--two">Chat anyone.</span></h1>
       <p>Start as a Guest, not with a signup. We pair you for a spontaneous chat for kind, platonic companionship — affectionate words that soothe and comfort, surprise check-ins and jokes, and someone who asks how you are, really.</p>
       <StartChat/>
       <p className="muted">Prefer a known Friend? <a href="/cafs">Browse CAFs</a> · <a href="/feed">See public posts</a> · <a href="/signup">Create an account</a> to get a username, profile and subscribers of your own.</p>
