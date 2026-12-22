@@ -200,4 +200,6 @@ export const LIMITS = {
   exportIp: { bucket: 'export-ip', limit: 30, windowMs: HOUR },
   deleteAccount: { bucket: 'delete-account', limit: 10, windowMs: HOUR },
   deleteIp: { bucket: 'delete-ip', limit: 30, windowMs: HOUR },
+  contactIp: { bucket: 'contact-ip', limit: 10, windowMs: HOUR },
+  contactEmail: { bucket: 'contact-email', limit: 5, windowMs: HOUR },
 };
