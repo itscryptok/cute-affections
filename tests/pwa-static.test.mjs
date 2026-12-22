@@ -98,6 +98,18 @@ test('homepage: earn line, reviews carousel, active-chats line', () => {
   assert.ok(app.includes('chat-screen-online-count'));
 });
 
+test('back arrow: subpages only, history back, fallback home', () => {
+  const html = read('static/index.html');
+  assert.ok(html.includes('id="back-btn"') && html.includes('aria-label="Go back"') && html.includes('hidden'));
+  const app = read('static/app.js');
+  assert.ok(app.includes("path === '/' || path === '/cafs' || path === '/feed' || path === '/subscriptions'"));
+  assert.ok(app.includes('btn.hidden = isMainTab(path, seg)'));
+  assert.ok(app.includes('if (navStack.length > 1) history.back()'));
+  assert.ok(app.includes("else location.hash = '#/'"));
+  assert.ok(read('static/style.css').includes('.back-btn[hidden]{display:none}'));
+  assert.ok(read('static/addy/index.html').includes('id="back-btn"'));
+});
+
 test('redirect pages: meta refresh + canonical, no inline script', () => {
   for (const [f, route] of [['static/contact/index.html', '/#/contact'],
     ['static/about/index.html', '/#/about'],
