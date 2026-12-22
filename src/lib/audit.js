@@ -3,7 +3,7 @@
 // to the admin who did it, with their note. Writing the log must never
 // break the action itself — failures are logged to the server console only.
 import { db } from './db';
-import { logError } from './monitoring';
+import { logError } from './monitoring.js';
 
 export async function audit(admin, action, targetType, targetId, { targetHandle = null, detail = '', note = null } = {}) {
   try {
