@@ -73,6 +73,7 @@
     }
   }
   var TIP_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v10M15 9.2c-.6-.8-1.7-1.2-3-1.2-1.7 0-3 .9-3 2.1 0 2.9 6.1 1.6 6.1 4 0 1.2-1.3 2.1-3.1 2.1-1.4 0-2.6-.5-3.2-1.4"/></svg>';
+  var REVIEW_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.6l2.5 5.2 5.7.8-4.1 4 1 5.7-5.1-2.7-5.1 2.7 1-5.7-4.1-4 5.7-.8z"/></svg>';
   var SUB_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M11 20s-7-4.3-9-9c-1.2-2.9.6-6 3.7-6C8 5 9.7 6.4 11 8c1.3-1.6 3-3 5.3-3 3.1 0 4.9 3.1 3.7 6-.5 1.2-1.3 2.4-2.3 3.5"/><path d="M18.5 15v6M15.5 18h6"/></svg>';
   var moneyTipSeq = 0;
   function cafMoneyIcons(partner, subscribed) {
@@ -83,6 +84,7 @@
     var subLabel = subscribed ? 'Subscribed' : 'Subscribe';
     var tipId = 'money-tip-' + (++moneyTipSeq);
     var subId = 'money-tip-' + (++moneyTipSeq);
+    var reviewId = 'money-tip-' + (++moneyTipSeq);
     return '<span class="money-icons" data-money-icons>' +
       '<span class="money-icon-wrap" data-money-wrap="tip">' +
       '<button type="button" class="money-icon" data-money-icon="tip" aria-label="Tip my time @' + esc(partner.handle) + '" aria-expanded="false" aria-controls="' + tipId + '">' +
@@ -92,7 +94,11 @@
       '<button type="button" class="money-icon' + (subscribed ? ' is-subscribed' : '') + '" data-money-icon="subscribe" aria-label="' + subLabel + ' @' + esc(partner.handle) + '" aria-expanded="false" aria-controls="' + subId + '">' +
       SUB_SVG + '</button>' +
       '<button type="button" class="money-tip" id="' + subId + '" data-money-tip="subscribe" aria-label="' +
-      (subscribed ? 'Manage subscription to @' : 'Open subscribe payment for @') + esc(partner.handle) + '">' + subLabel + '</button></span></span>';
+      (subscribed ? 'Manage subscription to @' : 'Open subscribe payment for @') + esc(partner.handle) + '">' + subLabel + '</button></span>' +
+      '<span class="money-icon-wrap" data-money-wrap="review">' +
+      '<button type="button" class="money-icon" data-money-icon="review" aria-label="Review @' + esc(partner.handle) + '" aria-expanded="false" aria-controls="' + reviewId + '">' +
+      REVIEW_SVG + '</button>' +
+      '<button type="button" class="money-tip" id="' + reviewId + '" data-money-tip="review" aria-label="Leave a review for @' + esc(partner.handle) + '">Review CAF</button></span></span>';
   }
 
   /* ---------- compact chat header action icons (Dec 20 2026) ----------
@@ -134,6 +140,7 @@
     function openMoneyPayment(kind) {
       closeMoneyTooltips(null);
       if (kind === 'tip') { openTipModal(partner, opts.chatId || null); return; }
+      if (kind === 'review') { openCafReviewModal(partner, opts.chatId || null); return; }
       if (opts.subscribed) { openManageSubModal(partner, opts.onDone, opts.onError); return; }
       if (!me) { location.hash = '#/signup'; return; }
       // P0: partner shapes carry no amount; the payment sheet fetches it
@@ -706,27 +713,48 @@
   /* Sample reviews carousel (owner Dec 21 2026): slow auto-scroll
      marquee until the visitor swipes, scrolls or clicks a dot — then
      manual control only (snap + dots). Sample reviews, not real users. */
+  function starsHtml(rating) {
+    var r = Math.max(0, Math.min(5, Number(rating) || 0));
+    return '<span class="review-stars" aria-label="' + r + ' out of 5 stars">' +
+      '★★★★★'.slice(0, r) + '<span class="review-stars-off">' + '★★★★★'.slice(r) + '</span></span>';
+  }
+  function realReviewCard(r) {
+    var initial = String(r.name || '?').trim().slice(0, 1).toUpperCase() || '?';
+    return '<article class="review-card">' +
+      '<p class="review-quote">&ldquo;' + esc(r.body) + '&rdquo;</p>' +
+      starsHtml(r.rating) +
+      '<p class="review-who"><span class="review-avatar" aria-hidden="true">' + esc(initial) + '</span>' +
+      '<span><b>' + esc(r.name) + '</b><span class="badge user-review">User review</span></span></p></article>';
+  }
   function wireReviews() {
     var track = document.getElementById('reviews-track');
     var dotsWrap = document.getElementById('reviews-dots');
     if (!track || !dotsWrap || track.dataset.wired) return;
     track.dataset.wired = '1';
-    var cards = Array.prototype.slice.call(track.querySelectorAll('.review-card'));
-    if (!cards.length) return;
-    var manual = false, raf = 0, dir = 1, last = 0, visible = true, pos = track.scrollLeft;
+    var sampleHtml = Array.prototype.slice.call(track.querySelectorAll('.review-card'))
+      .map(function (c) { return c.outerHTML; });
+    var cards = [], dots = [];
+    var manual = false, raf = 0, dir = 1, last = 0, visible = true, pos = 0;
     var reduced = false;
     try { reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
-    var dots = cards.map(function (card, i) {
-      var d = document.createElement('button');
-      d.type = 'button'; d.className = 'reviews-dot' + (i === 0 ? ' is-active' : '');
-      d.setAttribute('aria-label', 'Show sample review ' + (i + 1) + ' of ' + cards.length);
-      d.addEventListener('click', function () {
-        goManual();
-        track.scrollTo({ left: card.offsetLeft - (track.clientWidth - card.clientWidth) / 2, behavior: 'smooth' });
+    function buildDots() {
+      dotsWrap.innerHTML = '';
+      dots = cards.map(function (card, i) {
+        var d = document.createElement('button');
+        d.type = 'button'; d.className = 'reviews-dot' + (i === 0 ? ' is-active' : '');
+        d.setAttribute('aria-label', 'Show review ' + (i + 1) + ' of ' + cards.length);
+        d.addEventListener('click', function () {
+          goManual();
+          track.scrollTo({ left: card.offsetLeft - (track.clientWidth - card.clientWidth) / 2, behavior: 'smooth' });
+        });
+        dotsWrap.appendChild(d);
+        return d;
       });
-      dotsWrap.appendChild(d);
-      return d;
-    });
+    }
+    function refreshCards() {
+      cards = Array.prototype.slice.call(track.querySelectorAll('.review-card'));
+      buildDots();
+    }
     function activeIndex() {
       var center = track.scrollLeft + track.clientWidth / 2, best = 0, bestDist = Infinity;
       cards.forEach(function (card, i) {
@@ -777,11 +805,94 @@
       else if (pos <= 0) { pos = 0; dir = 1; }
       track.scrollLeft = pos;
     }
+    refreshCards();
     if (!reduced) raf = requestAnimationFrame(step);
+    // Approved real reviews first; labelled samples fill up to 7, then
+    // samples are gone once 7 real reviews exist (owner Dec 21 2026).
+    api('/api/reviews', { timeout: 20000, retries: 2 }).then(function (d) {
+      if (!document.body.contains(track)) return;
+      var real = asArray(d, ['reviews']).slice(0, 7);
+      if (!real.length) return;
+      var samples = sampleHtml.slice(0, Math.max(0, 7 - real.length));
+      track.innerHTML = real.map(realReviewCard).join('') + samples.join('');
+      var note = document.getElementById('reviews-note');
+      if (note) note.textContent = real.length >= 7
+        ? 'Real reviews from cuteyea users, approved by an admin before publishing.'
+        : 'Approved user reviews first; clearly labelled sample reviews fill the remaining spots until more real reviews arrive.';
+      pos = 0; dir = 1; track.scrollLeft = 0;
+      refreshCards();
+    }).catch(function () { /* samples stay if API is asleep */ });
     onCleanup(function () {
       manual = true;
       if (raf) cancelAnimationFrame(raf);
       if (observer) observer.disconnect();
+    });
+  }
+  /* Site reviews page (owner Dec 21 2026): submit a review of cuteyea;
+     it publishes only after admin approval. Approved reviews list below
+     and feed the homepage carousel (real first, samples fill to 7). */
+  function ratingPicker(name) {
+    return '<div class="rating-picker" role="radiogroup" aria-label="Your rating">' +
+      [5, 4, 3, 2, 1].map(function (r) {
+        return '<label class="rating-star"><input type="radio" name="' + name + '" value="' + r + '"' +
+          (r === 5 ? ' checked' : '') + '><span aria-hidden="true">★</span>' +
+          '<span class="sr-only">' + r + ' star' + (r === 1 ? '' : 's') + '</span></label>';
+      }).join('') + '</div>';
+  }
+  function viewReviews(seq) {
+    reloadView = function () { viewReviews(seq); };
+    app.innerHTML =
+      '<div class="screen-head"><h1>User reviews</h1>' +
+      '<p>Share how cuteyea has been for you. Reviews are checked by an admin before they appear — platonic only, no contact details or other platforms.</p></div>' +
+      '<form class="card form" id="site-review-form">' +
+      '<label>Your name<input name="name" maxlength="40" required autocomplete="name" value="' +
+        esc(me ? me.displayName : '') + '" placeholder="e.g. Tola"></label>' +
+      '<div><span class="field-label">Your rating</span>' + ratingPicker('rating') + '</div>' +
+      '<label>Your review<textarea name="body" rows="4" maxlength="600" required ' +
+        'placeholder="What has chatting here been like for you?"></textarea></label>' +
+      '<p class="muted">One review per person. It will show on the homepage once an admin approves it.</p>' +
+      '<p class="error status-line" data-review-error role="alert"></p>' +
+      '<p class="ok status-line" data-review-ok aria-live="polite"></p>' +
+      '<button type="submit">Submit review</button></form>' +
+      '<h2>Approved reviews</h2><div id="approved-reviews">' + connectingCard('reviews') + '</div>';
+    var form = document.getElementById('site-review-form');
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var errEl = form.querySelector('[data-review-error]');
+      var okEl = form.querySelector('[data-review-ok]');
+      var btn = form.querySelector('button[type=submit]');
+      var f = new FormData(form);
+      var payload = { kind: 'SITE', name: f.get('name'),
+        rating: Number(f.get('rating')), body: f.get('body') };
+      if (checkContactClient(payload.name) || checkContactClient(payload.body)) {
+        errEl.textContent = DELETED_NOTICE; return;
+      }
+      errEl.textContent = ''; okEl.textContent = '';
+      btn.disabled = true; btn.textContent = 'Submitting…';
+      post('/api/reviews', payload).then(function (d) {
+        btn.disabled = false; btn.textContent = 'Submit review';
+        okEl.textContent = d.message || 'Thank you — your review is waiting for admin approval.';
+        form.querySelector('textarea').value = '';
+      }).catch(function (err) {
+        btn.disabled = false; btn.textContent = 'Submit review';
+        errEl.textContent = err.message;
+      });
+    });
+    loadApi('/api/reviews').then(function (d) {
+      if (seq !== routeSeq) return;
+      var el = document.getElementById('approved-reviews');
+      if (!el) return;
+      var reviews = asArray(d, ['reviews']);
+      el.innerHTML = reviews.length
+        ? reviews.map(function (r) {
+            return '<article class="card review-list-card">' + starsHtml(r.rating) +
+              '<p>&ldquo;' + esc(r.body) + '&rdquo;</p>' +
+              '<p class="muted"><b>' + esc(r.name) + '</b> · ' + esc(fmtDate(r.createdAt)) + '</p></article>';
+          }).join('')
+        : '<p class="card muted">No approved user reviews yet — yours could be the first. Sample reviews on the homepage fill in until real ones arrive.</p>';
+    }).catch(function (e) {
+      var el = document.getElementById('approved-reviews');
+      if (el && seq === routeSeq) el.innerHTML = errorCard(e.message);
     });
   }
   function viewHome(seq) {
@@ -1506,10 +1617,42 @@
             optInCard(!self || self.checkinsOptIn !== false)
           : '') +
         (isSelf ? becomeCafCard(u) + checklistCard(self) + editProfileForm(u, self) : '') +
+        (u.role === 'CAF' && !u.placeholder
+          ? '<h2>Reviews</h2><div id="caf-reviews"><p class="muted">Loading reviews…</p></div>' +
+            (!isSelf
+              ? '<p><button class="ghost" data-review-open>★ Leave a review for @' + esc(u.handle) + '</button></p>' +
+                '<p class="muted">Reviews are for Guests and Friends who have chatted with this CAF, and appear after admin approval.</p>'
+              : '')
+          : '') +
         '<h2>Posts</h2>' +
         (posts.length ? posts.map(function (p) { return postCard(Object.assign({ author: u }, p), false); }).join('')
           : '<p class="muted">No posts yet.</p>');
       if (isSelf) { wireProfileSelf(seq, handle); wireOptInToggles(document.getElementById('profile-body')); renderBadges(); }
+      var reviewBtn = document.querySelector('[data-review-open]');
+      if (reviewBtn) reviewBtn.addEventListener('click', function () {
+        openCafReviewModal({ handle: u.handle, displayName: u.displayName }, null);
+      });
+      if (u.role === 'CAF' && !u.placeholder) {
+        loadApi('/api/reviews?caf=' + encodeURIComponent(u.handle)).then(function (d) {
+          if (seq !== routeSeq) return;
+          var el = document.getElementById('caf-reviews');
+          if (!el) return;
+          var reviews = asArray(d, ['reviews']);
+          el.innerHTML = reviews.length
+            ? '<p class="muted">' + starsHtml(Math.round(d.average || 0)) + ' <b>' + esc(d.average) +
+              '</b> average · ' + reviews.length + ' approved review' + (reviews.length === 1 ? '' : 's') + '</p>' +
+              reviews.map(function (r) {
+                return '<article class="card review-list-card">' + starsHtml(r.rating) +
+                  '<p>&ldquo;' + esc(r.body) + '&rdquo;</p>' +
+                  '<p class="muted"><b>' + esc(r.name) + '</b> · ' + esc(fmtDate(r.createdAt)) + '</p></article>';
+              }).join('')
+            : '<p class="muted">No approved reviews yet. Chat with @' + esc(u.handle) +
+              ' and leave the first one with the ★ review icon in chat.</p>';
+        }).catch(function () {
+          var el = document.getElementById('caf-reviews');
+          if (el && seq === routeSeq) el.innerHTML = '<p class="muted">Reviews could not load right now.</p>';
+        });
+      }
     }).catch(function (e) {
       if (seq !== routeSeq) return;
       if (u.role === 'CAF' && !isSelf) {
@@ -2614,6 +2757,58 @@
     });
   }
 
+  /* ---------- CAF review modal (owner Dec 21 2026) ----------
+     Guest/Friend reviews a CAF they have chatted with; publishes on the
+     CAF profile only after admin approval. One per person per CAF. */
+  var reviewBackdrop = null;
+  function closeCafReviewModal() { if (reviewBackdrop) { reviewBackdrop.remove(); reviewBackdrop = null; } }
+  function openCafReviewModal(partner, chatId) {
+    closeCafReviewModal();
+    var name = partner.displayName || partner.handle;
+    reviewBackdrop = document.createElement('div');
+    reviewBackdrop.className = 'modal-backdrop';
+    reviewBackdrop.innerHTML = '<div class="modal card" role="dialog" aria-modal="true" aria-label="Review CAF">' +
+      '<h3 style="margin-top:0">Review ' + esc(name) + ' <span class="muted">@' + esc(partner.handle) + '</span></h3>' +
+      '<form class="form" data-caf-review-form>' +
+      '<label>Your name<input name="name" maxlength="40" required autocomplete="name" value="' +
+        esc(me ? me.displayName : '') + '" placeholder="Your name"></label>' +
+      '<div><span class="field-label">Your rating</span>' + ratingPicker('cafRating') + '</div>' +
+      '<label>Your review<textarea name="body" rows="4" maxlength="600" required ' +
+        'placeholder="How was chatting with ' + esc(name) + '? Warm, platonic companionship only."></textarea></label>' +
+      '<p class="muted">Platonic rules apply — no contact details or other platforms. Your review shows on @' +
+        esc(partner.handle) + '&rsquo;s profile once an admin approves it. One review per person.</p>' +
+      '<p class="error status-line" data-review-modal-error role="alert"></p>' +
+      '<div class="row"><button type="submit">Submit review</button>' +
+      '<button type="button" class="ghost" data-review-cancel>Not now</button></div></form></div>';
+    document.body.appendChild(reviewBackdrop);
+    var backdrop = reviewBackdrop;
+    backdrop.addEventListener('click', function (e) {
+      if (e.target === backdrop || e.target.closest('[data-review-cancel]')) closeCafReviewModal();
+    });
+    backdrop.querySelector('[data-caf-review-form]').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var form = e.target;
+      var errEl = form.querySelector('[data-review-modal-error]');
+      var btn = form.querySelector('button[type=submit]');
+      var f = new FormData(form);
+      var payload = { kind: 'CAF', cafHandle: partner.handle, chatId: chatId || undefined,
+        name: f.get('name'), rating: Number(f.get('cafRating')), body: f.get('body') };
+      if (checkContactClient(payload.name) || checkContactClient(payload.body)) {
+        errEl.textContent = DELETED_NOTICE; return;
+      }
+      errEl.textContent = ''; btn.disabled = true; btn.textContent = 'Submitting…';
+      post('/api/reviews', payload).then(function (d) {
+        backdrop.querySelector('.modal').innerHTML =
+          '<h3 style="margin-top:0">Thank you</h3><p>' +
+          esc(d.message || 'Your review is waiting for admin approval.') + '</p>' +
+          '<div class="row"><button type="button" data-review-cancel>Close</button></div>';
+      }).catch(function (err) {
+        btn.disabled = false; btn.textContent = 'Submit review';
+        errEl.textContent = err.message;
+      });
+    });
+  }
+
   /* ---------- tip modal ---------- */
   var tipBackdrop = null;
   function closeTipModal() { if (tipBackdrop) { tipBackdrop.remove(); tipBackdrop = null; } }
@@ -3215,7 +3410,8 @@
     '/rules': 'Rules | cuteyea',
     '/terms': 'Terms of Service | cuteyea',
     '/privacy': 'Privacy Policy | cuteyea',
-    '/refund': 'Refunds | cuteyea'
+    '/refund': 'Refunds | cuteyea',
+    '/reviews': 'User reviews | cuteyea'
   };
   function route() {
     runCleanups();
@@ -3260,6 +3456,7 @@
     else if (path === '/subscriptions') viewSubscriptions(seq);
     else if (path === '/notifications') viewNotifications(seq);
     else if (path === '/checkins') viewCheckins(seq);
+    else if (path === '/reviews') viewReviews(seq);
     else if (path === '/admin') viewAdmin(seq);
     else if (PAGES[seg[0]] && seg.length === 1) {
       app.innerHTML = PAGES[seg[0]] +
