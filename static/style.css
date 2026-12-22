@@ -757,3 +757,7 @@ button.danger:hover{background:#fee2e2}
 .contact-honeypot{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
 #contact-form{position:relative}
 .contact-success{text-align:center}
+
+/* Space above User reviews tightened (owner Dec 22 2026): only the
+   gap above the reviews section — nothing else on homepage moved. */
+body[data-route="/"] .reviews-section{margin-top:10px;padding-top:6px}
