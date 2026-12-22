@@ -10,7 +10,7 @@
   var topActions = document.getElementById('top-actions');
   var data = null;
   var activityMinutes = 20;
-  var tab = ['flagged','activity','users','guests','settings'].indexOf(location.hash.replace('#','')) >= 0
+  var tab = ['flagged','reviews','contact','activity','users','guests','settings'].indexOf(location.hash.replace('#','')) >= 0
     ? location.hash.replace('#','') : 'flagged';
   var flagFilter = { status: 'OPEN', q: '' };
   var userFilter = { q: '', kind: 'all', role: 'all' };
@@ -223,9 +223,9 @@
         (o.placeholders.hidden ? 'hidden since ' + fmt(o.placeholders.hiddenAt)
           : 'visible until ' + o.placeholders.threshold + ' total accounts, now ' + (o.placeholders.totalAccounts != null ? o.placeholders.totalAccounts : o.placeholders.realSignups)) + ')' : '') + '</p>' +
       '<div class="tabs" role="tablist">' +
-      ['flagged', 'reviews', 'activity', 'users', 'guests', 'settings'].map(function (t) {
+      ['flagged', 'reviews', 'contact', 'activity', 'users', 'guests', 'settings'].map(function (t) {
         return '<button type="button" data-tab="' + t + '" class="' + (tab === t ? 'on' : '') + '">' +
-          ({ flagged: 'Flagged conversations', reviews: 'Reviews' + (o.pendingReviews ? ' (' + o.pendingReviews + ' pending)' : ''), activity: 'Activity log', users: 'Registered users', guests: 'Guests', settings: 'Settings' })[t] +
+          ({ flagged: 'Flagged conversations', reviews: 'Reviews' + (o.pendingReviews ? ' (' + o.pendingReviews + ' pending)' : ''), contact: 'Contact messages' + (o.newContactMessages ? ' (' + o.newContactMessages + ' new)' : ''), activity: 'Activity log', users: 'Registered users', guests: 'Guests', settings: 'Settings' })[t] +
           '</button>';
       }).join('') +
       '<button type="button" class="ghost" id="refresh-btn">Refresh</button></div>' +
@@ -237,6 +237,7 @@
     document.getElementById('refresh-btn').addEventListener('click', loadDashboard);
     if (tab === 'flagged') renderFlagged();
     else if (tab === 'reviews') renderReviews();
+    else if (tab === 'contact') renderContact();
     else if (tab === 'activity') renderActivity();
     else if (tab === 'users') renderUsers();
     else if (tab === 'guests') renderGuests();
@@ -277,6 +278,26 @@
           .catch(function (e) { alert(e.message); b.disabled = false; });
       });
     });
+  }
+
+  /* ---- contact messages (Dec 22 2026): #/contact submissions ---- */
+  function renderContact() {
+    var body = document.getElementById('tab-body');
+    var msgs = data.contactMessages || [];
+    body.innerHTML = '<div class="card"><h3>Contact messages</h3>' +
+      '<p class="muted">Messages sent through the public contact form (#/contact), newest first. ' +
+      'Reply by email to the sender. Sender details are admin-only — never shown publicly.</p>' +
+      (msgs.length ? msgs.map(function (m) {
+        return '<div class="flag-item">' +
+          '<div class="row"><span class="badge' + (m.status === 'NEW' ? ' open' : '') + '">' + esc(m.status) + '</span>' +
+          '<span class="badge">' + esc(m.topic) + '</span>' +
+          (m.emailNotified ? '<span class="badge">emailed to hello@cuteyea.com</span>' : '<span class="badge banned">email notification not sent</span>') +
+          '<span class="muted">' + esc(fmt(m.createdAt)) + '</span></div>' +
+          '<p style="margin:8px 0 2px"><b>' + esc(m.name) + '</b> · ' +
+          '<a href="mailto:' + esc(m.email) + '">' + esc(m.email) + '</a></p>' +
+          '<p class="preview" style="white-space:pre-wrap">' + esc(m.message) + '</p></div>';
+      }).join('') : '<p class="muted">No contact messages yet.</p>') +
+      '</div>';
   }
 
   /* ---- flagged ---- */
