@@ -98,6 +98,16 @@ test('homepage: earn line, reviews carousel, active-chats line', () => {
   assert.ok(!app.includes('chat-screen-online-count'));
 });
 
+test('homepage headline: one line fits phone width with margin', () => {
+  const css = read('static/style.css');
+  // Specificity must beat the older .home-screen h1 font-size rules,
+  // which previously kept the headline at 28.67px and cut it off.
+  assert.ok(css.includes('.home-screen h1.home-headline{'));
+  assert.ok(css.includes('font-size:clamp(13px,4.55vw,28px)'));
+  assert.ok(css.includes('max-width:calc(100vw - 32px)'));
+  assert.ok(css.includes('flex-wrap:nowrap'));
+});
+
 test('back arrow: subpages only, history back, fallback home', () => {
   const html = read('static/index.html');
   assert.ok(html.includes('id="back-btn"') && html.includes('aria-label="Go back"') && html.includes('hidden'));
