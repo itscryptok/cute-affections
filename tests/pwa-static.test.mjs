@@ -84,7 +84,7 @@ test('homepage: earn line, reviews carousel, active-chats line', () => {
   assert.ok(html.includes('id="online-count"'));
   const app = read('static/app.js');
   // Dec 22: nothing displays when nobody else is online; otherwise
-  // exactly "xx online, xx in a chat" on home/gate/waiting/chat.
+  // exactly "xx online, xx in a chat" on home/gate only, never waiting/chat.
   assert.ok(app.includes("total + ' online, ' + inChat + ' in a chat</span>'"));
   assert.ok(app.includes('el.hidden = true'));
   assert.ok(!app.includes('No one online right now'));
@@ -94,8 +94,8 @@ test('homepage: earn line, reviews carousel, active-chats line', () => {
   // 5s refresh, indicator also on waiting + chat screens.
   assert.ok(app.includes("post('/api/presence/online'"));
   assert.ok(app.includes('setInterval(tick, 5000)'));
-  assert.ok(app.includes('waiting-online-count'));
-  assert.ok(app.includes('chat-screen-online-count'));
+  assert.ok(!app.includes('waiting-online-count'));
+  assert.ok(!app.includes('chat-screen-online-count'));
 });
 
 test('back arrow: subpages only, history back, fallback home', () => {
