@@ -371,6 +371,7 @@ model Tip {
   currency              String @default("USD")
   chatId                String?
   payerParticipantId    String?
+  payerAnonId           String?
   payerUserId           String?
   payerLabel            String
   recipientUserId       String
@@ -476,6 +477,7 @@ model PaymentLedger {
   type                  String   // TIP | SUBSCRIPTION
   sourceId              String?  // Tip.id or Subscription.id
   payerUserId           String?
+  payerAnonId           String?
   payerHandle           String?
   payerLabel            String   @default("")
   recipientUserId       String
