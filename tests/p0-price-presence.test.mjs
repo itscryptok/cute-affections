@@ -64,8 +64,8 @@ test('homepage: green online/waiting/active-chats line + 7 labeled sample review
   const html = read('static/index.html');
   assert.ok(html.includes('id="online-count"'));
   assert.equal((html.match(/class="review-card"/g) || []).length, 7);
-  assert.ok(html.includes('Sample reviews'));
-  assert.ok(html.includes('not real user reviews'));
+  assert.ok(html.includes('User reviews'));
+  assert.ok(html.includes('sample reviews fill'));
   for (const n of ['Tola', 'Maya', 'June', 'Ruth', 'Grace', 'Sam', 'Priya']) {
     assert.ok(html.includes(`<b>${n}</b>`), n);
   }
