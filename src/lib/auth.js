@@ -93,15 +93,20 @@ export async function revokeCurrentToken() {
   await clearSession();
 }
 
+// P0 (Dec 21 2026): a CAF's suggested amount is NEVER in a public shape
+// (directory/profile/partner/feed/messages). It is revealed only to the
+// CAF themselves (selfUser below) or in the authenticated subscribe
+// payment-sheet quote (GET /api/subscribe?handle=) after a Subscribe tap.
 export const publicUser = (u) => u && ({ id: u.id, handle: u.handle, displayName: u.displayName, bio: u.bio, role: u.role, status: u.status,
-  priceCents: u.priceCents, timezone: u.timezone, languages: u.languages, styleTags: u.styleTags, availability: u.availability,
+  timezone: u.timezone, languages: u.languages, styleTags: u.styleTags, availability: u.availability,
   capacity: u.capacity, replyWindows: u.replyWindows, kycStatus: u.kycStatus, createdAt: u.createdAt,
   placeholder: !!u.placeholder,
   avatarData: u.avatarData || null });
 // The signed-in user's own record: publicUser + their own email,
 // email-verification state, avatar moderation state and onboarding
 // checklist (never used for other users).
-export const selfUser = (u) => u && ({ ...publicUser(u), email: u.email, emailVerified: !!u.emailVerifiedAt,
+export const selfUser = (u) => u && ({ ...publicUser(u), priceCents: u.priceCents ?? null,
+  email: u.email, emailVerified: !!u.emailVerifiedAt,
   avatarStatus: u.avatarStatus || 'NONE', conductAttestedAt: u.conductAttestedAt || null,
   checkinsOptIn: u.checkinsOptIn !== false,
   onboarding: onboardingChecklist(u) });
