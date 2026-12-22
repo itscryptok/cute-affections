@@ -27,6 +27,8 @@ function corsHeaders(origin) {
 // Security headers (Batch 5) on every API response. The API serves JSON
 // only, so its CSP can be maximally strict: nothing may load or frame it.
 export const SECURITY_HEADERS = {
+  // HTTPS-only site/API; no includeSubDomains/preload (unknown subdomains).
+  'Strict-Transport-Security': 'max-age=31536000',
   'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
   'X-Content-Type-Options': 'nosniff',
   'X-Frame-Options': 'DENY',
