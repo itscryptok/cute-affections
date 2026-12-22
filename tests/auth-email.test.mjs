@@ -36,10 +36,13 @@ test('hashToken is sha256 hex, never the raw token', () => {
   assert.match(hashToken(raw), /^[0-9a-f]{64}$/);
 });
 
-test('siteUrl falls back to live static site in production', () => {
-  assert.equal(siteUrl(), 'https://cute-affections.onrender.com');
+test('siteUrl falls back to canonical cuteyea.com in production', () => {
+  assert.equal(siteUrl(), 'https://cuteyea.com');
   process.env.NEXT_PUBLIC_SITE_URL = 'http://localhost:3000';
-  assert.equal(siteUrl(), 'https://cute-affections.onrender.com');
+  assert.equal(siteUrl(), 'https://cuteyea.com');
+  process.env.APP_URL = 'https://cute-affections.onrender.com';
+  assert.equal(siteUrl(), 'https://cuteyea.com'); // stale onrender env normalized
+  delete process.env.APP_URL;
   process.env.APP_URL = 'https://cuteyea.example/';
   assert.equal(siteUrl(), 'https://cuteyea.example');
   delete process.env.APP_URL;
