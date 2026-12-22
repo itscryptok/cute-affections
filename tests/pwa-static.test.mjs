@@ -142,10 +142,10 @@ test('homepage read more expand: chat-buddy text hidden on landing, fancy box on
   assert.ok(css.includes('.home-desc-head{display:block;margin:0 0 8px;font-size:clamp(13px,4.2vw,16.5px);line-height:1.3;font-weight:400;white-space:nowrap'));
   assert.ok(css.includes('.home-desc-head .headline-line--one{font-weight:400'));
   assert.ok(css.includes('.home-desc-head .headline-line--two{'));
-  // Owner Dec 22: small free/sign-up note directly below headline,
+  // Owner Dec 22: small free/registration note directly below headline,
   // with "read more" on the SAME line, homepage + chat gate (+ Next mirror).
   for (const [src, introId] of [[read('static/index.html'), 'home-intro'], [read('static/app.js'), 'chat-home-intro']]) {
-    const note = '<p class="home-free-note">Free to use. Sign up optional. <button type="button" class="home-more-less" data-home-more aria-expanded="false" aria-controls="' + introId + '">read more</button></p>';
+    const note = '<p class="home-free-note">Free to use. Registration is optional. <button type="button" class="home-more-less" data-home-more aria-expanded="false" aria-controls="' + introId + '">read more</button></p>';
     assert.ok(src.includes(note), introId);
     assert.ok(src.indexOf(note) > src.indexOf('Chat with anyone.'));
     assert.ok(src.indexOf(note) < src.indexOf('home-intro-wrap'));
@@ -153,7 +153,7 @@ test('homepage read more expand: chat-buddy text hidden on landing, fancy box on
     assert.equal(src.split('data-home-more').length - 1, src === read('static/app.js') ? 2 : 1);
   }
   assert.ok(css.includes('.home-free-note .home-more-less{display:inline;min-height:0;padding:0 2px;margin:0;vertical-align:baseline;font-size:14px;line-height:1.3}'));
-  assert.ok(read('src/app/page.js').includes('<p className="home-free-note">Free to use. Sign up optional.</p>'));
+  assert.ok(read('src/app/page.js').includes('<p className="home-free-note">Free to use. Registration is optional.</p>'));
   assert.ok(css.includes('.home-free-note{margin:5px auto 6px;text-align:center;font-size:14px;font-weight:400'));
 });
 
@@ -255,7 +255,7 @@ test('About/How match latest functionality and intent (Dec 22 audit)', () => {
   const how = app.slice(app.indexOf("'how-it-works':"), app.indexOf('rules:'));
   for (const page of [about, how]) {
     assert.ok(page.includes('Chat with someone. Chat with anyone.'));
-    assert.ok(page.includes('Free to use. Sign up optional.'));
+    assert.ok(page.includes('Free to use. Registration is optional.'));
     assert.ok(!page.includes('Tap <b>Start chatting</b>'));
     assert.ok(!page.includes('talk-buddy'));
   }
@@ -275,7 +275,7 @@ test('About/How match latest functionality and intent (Dec 22 audit)', () => {
   assert.ok(how.includes('CAF does not see who tipped them'));
   assert.ok(how.includes('pending money is not available to withdraw'));
   assert.ok(how.includes('sample-labelled until approved real reviews replace them'));
-  assert.ok(read('static/how-it-works/index.html').includes('slide to start chatting as a Guest for free with sign-up optional'));
-  assert.ok(read('static/about/index.html').includes('Free to use, sign up optional'));
+  assert.ok(read('static/how-it-works/index.html').includes('slide to start chatting as a Guest for free; registration is optional'));
+  assert.ok(read('static/about/index.html').includes('Free to use. Registration is optional'));
   assert.ok(read('src/app/page.js').includes('registered user’s tip earns priority credit'));
 });
