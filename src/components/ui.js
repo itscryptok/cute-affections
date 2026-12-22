@@ -50,21 +50,32 @@ export function FollowButton({handle,following}){
   return <button className="ghost" onClick={async()=>{ try{ const d=await post('/api/follow',{handle}); setF(d.following);}catch(e){location.href='/login';} }}>
     {f?'Following':'Follow'}</button>;
 }
-export function SubscribeBox({handle,priceCents,active,loggedIn}){
+export function SubscribeBox({handle,active,loggedIn}){
   const router=useRouter(); const [err,setErr]=useState(''); const [busy,setBusy]=useState(false);
+  const [confirming,setConfirming]=useState(false); const [priceCents,setPriceCents]=useState(null);
   async function act(action){ setBusy(true); setErr('');
     try{ const d=await post('/api/subscribe',{handle,action}); if(d.checkoutUrl){window.location.href=d.checkoutUrl;return;} router.refresh(); }
     catch(x){ setErr(x.message);} setBusy(false); }
+  // P0: amount is revealed only here, after the Subscribe tap, via the
+  // authenticated payment-sheet quote — never in the profile page shape.
+  async function openSheet(){ setBusy(true); setErr('');
+    try{ const r=await fetch(`/api/subscribe?handle=${encodeURIComponent(handle)}`);
+      const d=await r.json().catch(()=>({}));
+      if(!r.ok) throw new Error(d.error||'Something went wrong');
+      setPriceCents(d.priceCents ?? null); setConfirming(true);
+    } catch(x){ setErr(x.message);} setBusy(false); }
   if(!loggedIn) return <a className="button" href="/login">Subscribe</a>;
   return <div>{err && <p className="error">{err}</p>}
     {active ? <><p className="ok">Subscription active — private diary DM unlocked.</p>
       <a className="button" href={`/messages/${handle}`}>Open diary DM</a>{' '}
       <button className="ghost" disabled={busy} onClick={()=>act('cancel')}>Cancel at period end</button>
       <span className="muted"> Access continues to period end; undo in <a href="/subscriptions">Subscriptions</a>.</span></>
-    : confirming ? <><p><b>{money(priceCents)}/month</b> — unlock private diary DM once Whop checkout confirms payment (or a clearly labelled mock if Whop is unavailable). Cancel anytime.</p>
+    : confirming ? (priceCents ? <><p><b>{money(priceCents)}/month</b> — unlock private diary DM once Whop checkout confirms payment (or a clearly labelled mock if Whop is unavailable). Cancel anytime.</p>
       <button disabled={busy} onClick={()=>act('subscribe')}>Confirm — subscribe {money(priceCents)}/month</button>{' '}
       <button className="ghost" disabled={busy} onClick={()=>setConfirming(false)}>Not now</button></>
-    : <button disabled={busy} onClick={()=>setConfirming(true)}>Subscribe</button>}
+      : <><p className="muted">This CAF has not suggested a subscription amount yet. Ask them to suggest one in chat.</p>
+      <button className="ghost" disabled={busy} onClick={()=>setConfirming(false)}>Close</button></>)
+    : <button disabled={busy} onClick={openSheet}>Subscribe</button>}
   </div>;
 }
 export function MessageForm({handle}){
