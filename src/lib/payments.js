@@ -61,9 +61,14 @@ export async function prioritySummary(userId) {
   };
 }
 
-export const ledgerRow = (l) => ({
+// CAF-facing received rows redact the payer entirely (owner Dec 22):
+// a CAF sees only amount/time/status, never who tipped/subscribed.
+export const ledgerRow = (l, { redactPayer = false } = {}) => ({
   id: l.id, type: l.type, sourceId: l.sourceId,
-  payerUserId: l.payerUserId, payerAnonId: l.payerAnonId||null, payerHandle: l.payerHandle, payerLabel: String(l.payerLabel || '').replace(/^Stranger\b/, 'Guest'),
+  ...(redactPayer ? {} : {
+    payerUserId: l.payerUserId, payerAnonId: l.payerAnonId||null, payerHandle: l.payerHandle,
+    payerLabel: String(l.payerLabel || '').replace(/^Stranger\b/, 'Guest'),
+  }),
   recipientUserId: l.recipientUserId, recipientHandle: l.recipientHandle,
   recipientSubaccountId: l.recipientSubaccountId,
   amountCents: l.amountCents, currency: l.currency || 'USD',
