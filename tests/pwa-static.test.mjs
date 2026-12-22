@@ -85,7 +85,12 @@ test('homepage: earn line, reviews carousel, active-chats line', () => {
   const app = read('static/app.js');
   assert.ok(app.includes("' active chat'") && app.includes("' active chats'"));
   assert.ok(app.includes("' people') + ' online now'"));
-  assert.ok(app.includes("api('/api/presence/online'"));
+  // Dec 22: browsing heartbeat POST (Guest visible before Start),
+  // 5s refresh, indicator also on waiting + chat screens.
+  assert.ok(app.includes("post('/api/presence/online'"));
+  assert.ok(app.includes('setInterval(tick, 5000)'));
+  assert.ok(app.includes('waiting-online-count'));
+  assert.ok(app.includes('chat-screen-online-count'));
 });
 
 test('redirect pages: meta refresh + canonical, no inline script', () => {
