@@ -71,7 +71,7 @@ async function settleTip(meta, data, webhookId) {
   }
   await notify(tip.recipientUserId, { type: 'TIP_RECEIVED',
     title: `You received a $${(tip.amountCents / 100).toFixed(2)} tip`,
-    body: `From ${tip.payerLabel} — $${(tip.netCents / 100).toFixed(2)} is in your Whop balance after the 20% platform cut. Withdraw any time from your earnings.`,
+    body: `$${(tip.netCents / 100).toFixed(2)} is in your Whop balance after the 20% platform cut. Withdraw any time from your earnings.`,
     link: '#/subscriptions' }).catch(() => {});
   return 'tip-paid';
 }
