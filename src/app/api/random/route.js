@@ -206,25 +206,34 @@ export async function POST(req) {
         const ex = await db.subscription.findUnique({ where: { clientId_cafId: { clientId: user.id, cafId: cafUser.id } } });
         const subId = ex?.id || crypto.randomUUID();
         const s = await createSubscription({ client: user, caf: cafUser, priceCents: offer.offerPriceCents,
-          referenceId: subId, idempotencyKey: `cuteyea-offer-${offer.id}` });
+          referenceId: subId, idempotencyKey: `cuteyea-offer-${offer.id}-${Date.now()}` });
         const live = !s.mock && !!s.checkoutUrl;
+        const blocked = !!s.whopBlocked;
+        const wasActive = ex?.status === 'ACTIVE' && (!ex.currentPeriodEnd || ex.currentPeriodEnd > new Date());
+        // Blocked production checkout grants nothing: FAILED (or the
+        // existing ACTIVE period untouched), offer stays PENDING so it
+        // can be accepted again once Whop recovers.
         const data = live
-          ? { status: 'PENDING_PAYMENT', priceCents: s.priceCents, platformCutCents: s.platformCutCents,
+          ? { status: wasActive ? 'ACTIVE' : 'PENDING_PAYMENT', priceCents: s.priceCents, platformCutCents: s.platformCutCents,
               whopSubscriptionId: s.subscriptionId, cancelledAt: null, cancelAtPeriodEnd: false,
-              currentPeriodEnd: null }
+              ...(wasActive ? {} : { currentPeriodEnd: null }) }
+          : blocked
+          ? { status: 'FAILED', priceCents: s.priceCents, platformCutCents: s.platformCutCents,
+              whopSubscriptionId: s.subscriptionId, currentPeriodEnd: null }
           : { status: 'ACTIVE', priceCents: s.priceCents, platformCutCents: s.platformCutCents,
               whopSubscriptionId: s.subscriptionId, cancelledAt: null, cancelAtPeriodEnd: false,
               currentPeriodEnd: new Date(Date.now() + 30 * 864e5) };
-        const wasActive = ex?.status === 'ACTIVE' && (!ex.currentPeriodEnd || ex.currentPeriodEnd > new Date());
-        const subRow = ex
+        const subRow = blocked && wasActive ? ex
+          : ex
           ? await db.subscription.update({ where: { id: ex.id }, data })
           : await db.subscription.create({ data: { id: subId, clientId: user.id, cafId: cafUser.id, ...data } });
         if (s.recipientSubaccountId) {
           await db.user.update({ where: { id: cafUser.id }, data: { whopSubaccountId: s.recipientSubaccountId } }).catch(() => {});
         }
-        payment = { mock: !live, whopBlocked: !!s.whopBlocked, reason: s.reason || null,
-          checkoutUrl: live ? s.checkoutUrl : null, subscriptionStatus: subRow.status };
-        if (!live && !wasActive) {
+        payment = { mock: !live, whopBlocked: blocked, reason: s.reason || null,
+          checkoutUrl: live ? s.checkoutUrl : null, subscriptionStatus: subRow.status,
+          ...(blocked ? { error: 'Whop checkout is unavailable right now — no charge was made and this subscription did not start. Please try again shortly.' } : {}) };
+        if (!live && !blocked && !wasActive) {
           await triggerLazyOnboarding(cafUser, 'first-subscription');
           await recordLedger({ type: 'SUBSCRIPTION', sourceId: subRow.id, subscriptionId: subRow.id,
             payerUserId: user.id, payerHandle: user.handle, payerLabel: user.displayName,
@@ -235,8 +244,8 @@ export async function POST(req) {
             whopRef: s.subscriptionId, chatId: participant.currentChatId,
             idempotencyKey: `sub:${subRow.id}:${subRow.currentPeriodEnd?.getTime() || ''}` }).catch(() => {});
         }
-        await db.randomMessage.update({ where: { id: offer.id }, data: { offerStatus: 'ACCEPTED' } });
-        if (!live) await notify(cafUser.id, { type:'OFFER_ACCEPTED',
+        if (!blocked) await db.randomMessage.update({ where: { id: offer.id }, data: { offerStatus: 'ACCEPTED' } });
+        if (!live && !blocked) await notify(cafUser.id, { type:'OFFER_ACCEPTED',
           title:`${user.displayName} accepted your $${offer.offerPriceCents/100}/month suggestion`,
           body:'They are now your subscriber — your diary DM with them is open. (Mock checkout — no real charge or payout.)',
           actorHandle: user.handle, link:`#/messages/${user.handle}` });
