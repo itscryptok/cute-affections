@@ -130,10 +130,10 @@ test('homepage read more expand: talk-buddy text hidden on landing, fancy box on
   assert.ok(css.includes('.home-intro-wrap{max-width:364px;margin:2px auto 4px'));
   assert.ok(css.includes('font-size:13px;font-weight:400'));
   // Owner Dec 22: headline moved into box as regular-weight header;
-  // former spot reads "Chat someone. Chat anyone.".
+  // former spot reads "Chat with someone. Chat with anyone.".
   for (const src of [read('static/index.html'), read('static/app.js')]) {
-    assert.ok(src.includes('>Chat someone.</span>'));
-    assert.ok(src.includes('>Chat anyone.</span>'));
+    assert.ok(src.includes('>Chat with someone.</span>'));
+    assert.ok(src.includes('>Chat with anyone.</span>'));
     assert.ok(src.includes('home-desc-head'));
     assert.ok(src.indexOf('home-desc-head') > src.indexOf('home-desc-box'));
   }
