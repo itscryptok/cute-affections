@@ -36,6 +36,9 @@ const sum = (rows, f) => rows.reduce((a, r) => a + (Number(f(r)) || 0), 0);
 
 // Pure summary (unit-tested). Rows: PaymentLedger-shaped.
 export function summarizeEarnings(rows = [], withdrawals = [], state = {}) {
+  // Only settled rows count: a live Whop checkout still awaiting its
+  // payment.succeeded webhook (PENDING_PAYMENT) is not earnings yet.
+  rows = rows.filter((r) => ['PAID', 'ACTIVE'].includes(r.status || 'PAID'));
   const tips = rows.filter((r) => r.type === 'TIP');
   const subs = rows.filter((r) => r.type === 'SUBSCRIPTION');
   const grossCents = sum(rows, (r) => r.amountCents);
@@ -80,9 +83,14 @@ export async function triggerLazyOnboarding(caf, trigger) {
   try {
     if (!caf || caf.role !== 'CAF' || caf.placeholder) return null;
     const state = payoutState(caf);
-    if (state.payoutReady || state.onboardingStarted) return state;
+    // Withdraw/setup taps always mint a fresh Whop-hosted link (links
+    // expire); earning triggers only start onboarding once.
+    const wantsLink = trigger === 'withdraw' || trigger === 'setup-payouts';
+    if (!wantsLink && (state.payoutReady || state.onboardingStarted)) return state;
     const next = await ensureLazySubaccount(caf, trigger);
-    await db.user.update({ where: { id: caf.id }, data: { kycStatus: next.kycStatus } }).catch(() => {});
+    const data = { kycStatus: next.kycStatus };
+    if (next.subaccountId) data.whopSubaccountId = next.subaccountId;
+    await db.user.update({ where: { id: caf.id }, data }).catch(() => {});
     return next;
   } catch { return null; }
 }
@@ -93,9 +101,16 @@ export async function createWithdrawal(user, amountCents) {
   const amount = amountCents == null ? summary.netWithdrawableCents : Math.round(Number(amountCents));
   if (!amount || amount <= 0) return { error: 'Nothing to withdraw yet — earnings appear here after a tip or subscription.', status: 400 };
   if (amount > summary.netWithdrawableCents) return { error: 'Amount is more than your net withdrawable balance.', status: 400 };
-  await triggerLazyOnboarding(user, 'withdraw');
+  const setup = await triggerLazyOnboarding(user, 'withdraw');
   const fresh = await db.user.findUnique({ where: { id: user.id } }).catch(() => user);
-  const result = await requestWithdrawal({ user: fresh || user, amountCents: amount });
+  const result = setup && setup.onboardingUrl
+    ? { ok: true, mock: false, status: 'PAYOUT_PORTAL', amountCents: amount,
+        onboardingUrl: setup.onboardingUrl, subaccountId: setup.subaccountId,
+        message: 'Continue on Whop to withdraw from your Whop balance. Identity and payout-method details are entered on Whop, never in cuteyea.' }
+    : setup && setup.mock
+      ? { ok: false, mock: true, whopBlocked: !!setup.whopBlocked, reason: setup.reason || null,
+          status: 'PENDING_PAYOUT_SETUP', amountCents: amount, onboardingUrl: null, message: setup.message }
+      : await requestWithdrawal({ user: fresh || user, amountCents: amount });
   const id = crypto.randomUUID();
   await db.$executeRawUnsafe(
     `INSERT INTO "PayoutRequest" ("id","userId","handle","amountCents","status","mock")
@@ -105,6 +120,8 @@ export async function createWithdrawal(user, amountCents) {
   return {
     ok: true, mock: result.mock !== false, withdrawalId: id, amountCents: amount,
     status: result.status || 'PENDING_PAYOUT_SETUP', message: result.message,
+    onboardingUrl: result.onboardingUrl || null,
+    whopBlocked: !!result.whopBlocked, reason: result.reason || null,
     payoutSetupRequired: !after.state.payoutReady, ...after,
   };
 }
