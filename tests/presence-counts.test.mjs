@@ -75,3 +75,13 @@ test('stale currentChatId on waiting/offline participant is not in a chat', () =
   assert.equal(alone.online.total, 0);
   assert.equal(alone.inChat, 0);
 });
+
+test('lone stale CHATTING participant is not in a chat (pair only)', () => {
+  const lone = P({ kind: 'ANON', userId: null, anonId: 'lone', state: 'CHATTING', currentChatId: 'gone1', user: null });
+  const r = countPresence([lone], now, { anonId: 'owner' });
+  assert.equal(r.online.total, 1);
+  assert.equal(r.inChat, 0);
+  assert.equal(r.activeChats, 0);
+  const waiting = P({ kind: 'ANON', userId: null, anonId: 'w1', state: 'WAITING', wantsChat: true, currentChatId: 'gone1', user: null });
+  assert.equal(countPresence([lone, waiting], now).inChat, 0);
+});
