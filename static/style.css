@@ -761,7 +761,7 @@ button.danger:hover{background:#fee2e2}
 /* Space above Reviews tightened, then pushed down 2px
    (owner Dec 22 2026): only the gap above the reviews section —
    nothing else on homepage moved. */
-body[data-route="/"] .reviews-section{margin-top:12px;padding-top:6px}
+body[data-route="/"] .reviews-section{margin-top:12px;padding-top:18px}
 
 /* Header down 1pt (owner Dec 22 2026): topbar content sits 1pt
    lower; safe-area inset preserved, incl. standalone PWA. */
@@ -769,3 +769,23 @@ body[data-route="/"] .reviews-section{margin-top:12px;padding-top:6px}
 @media(display-mode:standalone){
   .topbar{padding-top:calc(10px + 1pt + env(safe-area-inset-top,0px))}
 }
+
+/* Reviews down in one light-purple box (owner Dec 22 2026): the
+   Reviews section through the home links shares one light-purple
+   background; all text inside switches to dark navy/purple for
+   contrast on the light ground. */
+.reviews-section{background:linear-gradient(180deg,#efeaff,#e2d7ff);
+  color:#141b3d;border:1px solid rgba(201,184,255,.65);border-radius:26px;
+  padding-left:8px;padding-right:8px;padding-bottom:18px;
+  box-shadow:0 14px 34px rgba(0,0,0,.22)}
+.reviews-title{color:#0b1533}
+.reviews-note{color:#3a3760}
+.reviews-section .review-card{box-shadow:0 10px 26px rgba(69,42,150,.18)}
+.reviews-dot::before{background:rgba(69,42,150,.35)}
+.reviews-dot:hover{background:rgba(69,42,150,.12)}
+.reviews-dot.is-active::before{background:#452a96}
+.reviews-write a{color:#452a96}
+.reviews-write a:hover,.reviews-write a:focus-visible{color:#0b1533}
+.reviews-section .home-links{color:#3a3760}
+.reviews-section .home-links a{color:#452a96}
+.reviews-section .home-links a:hover,.reviews-section .home-links a:focus-visible{color:#0b1533}
