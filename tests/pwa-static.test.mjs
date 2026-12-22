@@ -114,6 +114,7 @@ test('homepage read more expand: talk-buddy text hidden on landing, fancy box on
     assert.ok(!src.includes('Guest, Friend or CAF?'));
     assert.ok(src.includes('home-desc-box'));
     assert.ok(src.includes('Build talk-buddy companionship'));
+    assert.ok(src.includes('Do you know Some folks are just gifted with the right words for every situation and time. Build talk-buddy companionship'));
   }
   assert.ok(read('static/index.html').includes('id="home-intro" hidden'));
   assert.ok(read('static/app.js').includes('id="chat-home-intro" hidden'));
@@ -122,7 +123,7 @@ test('homepage read more expand: talk-buddy text hidden on landing, fancy box on
   const css = read('static/style.css');
   assert.ok(css.includes('.home-desc-box{'));
   assert.ok(css.includes('.home-intro[hidden]{display:none}'));
-  assert.ok(css.includes('font-size:13.5px'));
+  assert.ok(css.includes('font-size:15.5px'));
   assert.ok(css.includes('inset 0 0 0 4px'));
   assert.ok(read('static/index.html').includes('aria-controls="home-intro">read more</button>'));
   assert.ok(app.includes('aria-controls="chat-home-intro">read more</button>'));
@@ -138,7 +139,7 @@ test('homepage read more expand: talk-buddy text hidden on landing, fancy box on
     assert.ok(src.indexOf('home-desc-head') > src.indexOf('home-desc-box'));
   }
   assert.ok(css.includes('.home-desc-head{display:block'));
-  assert.ok(css.includes('font-size:16px'));
+  assert.ok(css.includes('.home-desc-head{display:block;margin:0 0 8px;font-size:18px'));
   assert.ok(css.includes('.home-desc-head .headline-line--one{font-weight:400'));
   assert.ok(css.includes('.home-desc-head .headline-line--two{'));
   // Owner Dec 22: small free/sign-up note directly below headline,
