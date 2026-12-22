@@ -25,6 +25,10 @@ export function sortOnlineFirst(list) {
 export function countPresence(participants, now = Date.now(), self = null) {
   const online = { total: 0, caf: 0, friend: 0, guest: 0, host: 0 };
   const waiting = { total: 0, caf: 0, friend: 0, guest: 0, host: 0 };
+  // Active chats (owner Dec 21 2026): distinct live chat sessions with at
+  // least one fresh participant (Host chats included). Self-exclusion
+  // still counts your chat via your partner.
+  const activeChatIds = new Set();
   for (const p of participants || []) {
     if (self && ((self.userId && p.userId === self.userId) ||
                  (self.anonId && p.anonId === self.anonId))) continue;
@@ -39,10 +43,11 @@ export function countPresence(participants, now = Date.now(), self = null) {
     else bucket = 'friend';
     online[bucket] += 1;
     if (bucket !== 'host') online.total += 1;
+    if (p.currentChatId) activeChatIds.add(p.currentChatId);
     if (p.state === 'WAITING' && p.wantsChat) {
       waiting[bucket] += 1;
       if (bucket !== 'host') waiting.total += 1;
     }
   }
-  return { online, waiting, freshSeconds: ONLINE_FRESH_MS / 1000 };
+  return { online, waiting, activeChats: activeChatIds.size, freshSeconds: ONLINE_FRESH_MS / 1000 };
 }
