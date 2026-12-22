@@ -59,7 +59,7 @@ async function loadSnapshot() {
 
 async function getParticipants() {
   const now = Date.now();
-  if (snapshot && now - snapshot.at < CACHE_MS) return snapshot.participants;
+  if (snapshot && now - snapshot.at < CACHE_MS) return { participants: snapshot.participants, cache: 'hit' };
   if (!inflight) {
     inflight = loadSnapshot()
       .then((participants) => { snapshot = { at: Date.now(), participants }; return participants; })
@@ -68,7 +68,9 @@ async function getParticipants() {
   }
   // Stale-while-revalidate: if we have any snapshot, serve it immediately
   // while the refresh runs; only a cold process waits for the queries.
-  return snapshot ? snapshot.participants : inflight;
+  return snapshot
+    ? { participants: snapshot.participants, cache: 'stale' }
+    : { participants: await inflight, cache: 'miss' };
 }
 
 // Guest self-exclusion without a DB hit per poll: cache raw anon token ->
@@ -95,13 +97,17 @@ async function selfAnonId() {
 }
 
 export async function GET() {
-  const [participants, cred, anonId] = await Promise.all([
+  const t0 = performance.now();
+  const [{ participants, cache }, cred, anonId] = await Promise.all([
     getParticipants(),
     requestCredential().catch(() => null),
     selfAnonId().catch(() => null),
   ]);
   const self = { userId: cred?.id || null, anonId: anonId || null };
   const counts = countPresence(participants, Date.now(), self);
+  const dur = Math.max(0, performance.now() - t0);
   return NextResponse.json({ ...counts, updatedAt: new Date().toISOString() },
-    { headers: { 'Cache-Control': 'no-store' } });
+    { headers: { 'Cache-Control': 'no-store',
+        'Server-Timing': `presence;dur=${dur.toFixed(1)}`,
+        'x-presence-cache': cache } });
 }
