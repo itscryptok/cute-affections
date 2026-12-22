@@ -114,7 +114,7 @@ test('homepage read more expand: chat-buddy text hidden on landing, fancy box on
     assert.ok(!src.includes('Guest, Friend or CAF?'));
     assert.ok(src.includes('home-desc-box'));
     assert.ok(src.includes('With this cuteyea app, you can build the right chat-buddy companionship'));
-    assert.ok(src.includes('Do you know Some folks are gifted with the special ability to speak uplifting words? With this cuteyea app, you can build the right chat-buddy companionship'));
+    assert.ok(src.includes('Do you know Some folks are gifted with the special ability to share the right uplifting words, on-point jokes, and perspective? With this cuteyea app, you can build the right chat-buddy companionship and hear'));
   }
   assert.ok(read('static/index.html').includes('id="home-intro" hidden'));
   assert.ok(read('static/app.js').includes('id="chat-home-intro" hidden'));
