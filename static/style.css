@@ -686,7 +686,7 @@ button.danger:hover{background:#fee2e2}
 
 /* Headline stylish + readable (owner Dec 21; one line Dec 22): bold sans
    + elegant serif-italic lilac gradient, reduced size, never wraps. */
-.home-headline{display:flex;flex-wrap:nowrap;justify-content:center;align-items:baseline;gap:.28em;white-space:nowrap;max-width:100%;line-height:1.12;text-align:center;font-size:clamp(14px,4.8vw,30px)}
+.home-screen h1.home-headline{display:flex;flex-wrap:nowrap;justify-content:center;align-items:baseline;gap:.28em;white-space:nowrap;width:min(100%,calc(100vw - 32px));max-width:calc(100vw - 32px);margin-left:auto;margin-right:auto;line-height:1.12;text-align:center;font-size:clamp(13px,4.55vw,28px)}
 .home-headline .headline-line{display:inline;white-space:nowrap}
 .home-headline .headline-line--one{font-weight:850;letter-spacing:-.025em;color:#fff;text-shadow:0 2px 18px rgba(0,0,0,.25)}
 .home-headline .headline-line--two{font-family:Georgia,'Times New Roman',serif;font-style:italic;font-weight:700;letter-spacing:.005em;background:linear-gradient(92deg,#e9e2ff 0%,#c9b8ff 55%,#a78bfa 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:#d9ccff}
