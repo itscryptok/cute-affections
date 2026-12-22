@@ -39,6 +39,11 @@ export function summarizeEarnings(rows = [], withdrawals = [], state = {}) {
   // Only settled rows count: a live Whop checkout still awaiting its
   // payment.succeeded webhook (PENDING_PAYMENT) is not earnings yet.
   rows = rows.filter((r) => ['PAID', 'ACTIVE'].includes(r.status || 'PAID'));
+  // Once Whop is configured (production/sandbox), mock ledger rows are
+  // demo/blocked records, not money: they must never become gross,
+  // net-withdrawable or available balance. Pure mock mode (no API key)
+  // keeps display-only mock balances.
+  if (state && state.mock === false) rows = rows.filter((r) => r.mock !== true);
   const tips = rows.filter((r) => r.type === 'TIP');
   const subs = rows.filter((r) => r.type === 'SUBSCRIPTION');
   const grossCents = sum(rows, (r) => r.amountCents);
