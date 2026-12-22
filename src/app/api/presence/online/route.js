@@ -138,6 +138,20 @@ export async function GET() {
 export async function POST() {
   const { participant, user, anon, anonToken } = await ensureParticipant();
   if (anon?.status === 'BANNED') return NextResponse.json({ error: 'This session is banned.' }, { status: 403 });
+  // Dec 22 bug: owner matched without clicking Start. A Guest whose
+  // earlier chat ended is auto-requeued WAITING/wantsChat (partner-left
+  // rematch), and this homepage browsing heartbeat kept refreshing
+  // lastSeenAt, so the stale queue place never expired — the next
+  // person to Start matched someone merely browsing the homepage.
+  // Browsing home = not queueing: dequeue Guests with no active chat.
+  // (Waiting screen polls /api/random, not this; logged-in users have
+  // the explicit Go-available toggle, so they are untouched.)
+  if (!user && !participant.currentChatId &&
+      (participant.state === 'WAITING' || participant.wantsChat)) {
+    await db.participant.update({ where: { id: participant.id },
+      data: { state: 'OFFLINE', wantsChat: false, available: false, queueSince: null } }).catch(() => {});
+    snapshot = null; // counts must not keep showing the stale waiter
+  }
   const { participants, cache } = await getParticipants();
   const self = { userId: user?.id || participant.userId || null, anonId: anon?.id || participant.anonId || null };
   const counts = countPresence(participants, Date.now(), self);
