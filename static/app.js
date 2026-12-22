@@ -85,7 +85,7 @@
     var tipId = 'money-tip-' + (++moneyTipSeq);
     var subId = 'money-tip-' + (++moneyTipSeq);
     var reviewId = 'money-tip-' + (++moneyTipSeq);
-    return '<span class="money-icons" data-money-icons>' +
+    return '<span class="money-icons" data-money-icons>' + favBtn(partner.handle, partner.isFavorite) +
       '<span class="money-icon-wrap" data-money-wrap="tip">' +
       '<button type="button" class="money-icon" data-money-icon="tip" aria-label="Tip my time @' + esc(partner.handle) + '" aria-expanded="false" aria-controls="' + tipId + '">' +
       TIP_SVG + '</button>' +
@@ -101,6 +101,29 @@
       '<button type="button" class="money-tip" id="' + reviewId + '" data-money-tip="review" aria-label="Leave a review for @' + esc(partner.handle) + '">Review CAF</button></span></span>';
   }
 
+  var FAV_MSG = 'You have to be a registered user to be able to add a friend across the world to your favorite list.';
+  var favHandles = {};
+  function favBtn(handle, isFav) {
+    if (!handle || (me && me.handle === handle)) return '';
+    var on = isFav === true || favHandles[handle] === true;
+    return '<button type="button" class="money-icon fav-icon' + (on ? ' is-fav' : '') + '" data-action="favorite" data-handle="' + esc(handle) + '" aria-pressed="' + on + '" aria-label="' + (on ? 'Remove @' : 'Add @') + esc(handle) + (on ? ' from favorites' : ' to favorites') + '" title="Favorite CAF">' + (on ? '★' : '☆') + '</button>';
+  }
+  function showFavGuestMsg() {
+    var bd = document.createElement('div'); bd.className = 'modal-backdrop';
+    bd.innerHTML = '<div class="modal card" role="dialog" aria-modal="true"><h3 style="margin-top:0">Favorite CAF</h3><p>' + FAV_MSG + '</p><div class="row"><a class="button" href="#/signup">Sign up free</a><button type="button" class="ghost" data-fav-close>Close</button></div></div>';
+    document.body.appendChild(bd);
+    bd.addEventListener('click', function (e) { if (e.target === bd || e.target.closest('[data-fav-close]') || e.target.closest('a')) bd.remove(); });
+  }
+  function loadFavHandles() {
+    if (!me) { favHandles = {}; return; }
+    api('/api/favorites').then(function (d) {
+      favHandles = {}; (d.favorites || []).forEach(function (c) { favHandles[c.handle] = true; });
+      document.querySelectorAll('[data-action="favorite"]').forEach(function (b) {
+        var on = !!favHandles[b.getAttribute('data-handle')];
+        b.textContent = on ? '★' : '☆'; b.classList.toggle('is-fav', on); b.setAttribute('aria-pressed', on);
+      });
+    }).catch(function () {});
+  }
   /* ---------- compact chat header action icons (Dec 20 2026) ----------
      Report / Block & next / View profile as small circular icons in the
      same row below the username as the CAF tip/subscribe icons, instead
@@ -409,7 +432,7 @@
         emailVerified: me.emailVerified
       }));
     } else store.set('ca_user', null);
-    renderNav();
+    renderNav(); loadFavHandles();
   }
   function clearAuth() {
     store.set('ca_token', null); store.set('ca_user', null);
@@ -592,7 +615,7 @@
   function cafCard(c, directory) {
     var subs = cafSubCount(c);
     return '<div class="card"><div class="row">' + avatar(c) + '<div>' +
-      '<a href="' + profileHref(c.handle) + '"><b>' + esc(c.displayName) + '</b></a>' + badge(c.role || 'CAF', c) +
+       '<a href="' + profileHref(c.handle) + '"><b>' + esc(c.displayName) + '</b></a>' + badge(c.role || 'CAF', c) + (c.placeholder ? '' : favBtn(c.handle, c.isFavorite)) +
       '<div class="muted">@' + esc(c.handle) + ((c.online && !c.placeholder) ? ' · <span class="online-now"><span class="online-dot" aria-hidden="true"></span>Online</span>' : (directory ? '' : ' · ' + esc(c.timezone || ''))) + '</div></div></div>' +
       '<p>' + esc(c.bio || '') + '</p>' +
       (directory
@@ -939,7 +962,7 @@
       '<li><b>Dual role</b> — you can also be a Friend on the same account and tip or subscribe to other CAFs who inspire you.</li>' +
       '</ul></div>' +
       '<img class="cover-small" src="cover.jpg" alt="A quiet morning diary and coffee moment">' +
-      '<div id="cafs-body">' + connectingCard('registered Cute Affection Friends') + '</div>';
+       '<p><a class="button ghost" href="#/favorites">★ My favorite CAFs</a></p><div id="cafs-body">' + connectingCard('registered Cute Affection Friends') + '</div>';
     reloadView = function () { viewCafs(seq, query); };
     loadApi('/api/cafs').then(function (data) {
       if (seq !== routeSeq) return;
@@ -988,6 +1011,22 @@
     });
   }
 
+  function viewFavorites(seq) {
+    if (!me) {
+      app.innerHTML = '<div class="card"><h1>★ Favorite CAFs</h1><p>' + FAV_MSG + '</p><a class="button" href="#/signup">Sign up free</a></div>';
+      return;
+    }
+    app.innerHTML = '<div class="screen-head"><h1>★ Favorite CAFs</h1><p>Your favorite friends across the world.</p></div><div id="fav-body">' + connectingCard('your favorites') + '</div>';
+    reloadView = function () { viewFavorites(seq); };
+    loadApi('/api/favorites').then(function (data) {
+      if (seq !== routeSeq) return;
+      var list = data.favorites || [];
+      favHandles = {}; list.forEach(function (c) { favHandles[c.handle] = true; });
+      document.getElementById('fav-body').innerHTML = list.length
+        ? '<div class="grid">' + list.map(function (c) { return cafCard(c, true); }).join('') + '</div>'
+        : '<p class="card">No favorite CAFs yet. Tap ☆ beside a CAF username in chat, on their profile, or in the <a href="#/cafs">CAF directory</a>.</p>';
+    }).catch(function (e) { if (seq === routeSeq) document.getElementById('fav-body').innerHTML = errorCard(e.message); });
+  }
   /* ---------- feed ---------- */
   function viewFeed(seq) {
     app.innerHTML = '<div class="screen-head"><h1>Feed</h1><p>Kind posts from CAFs and friends.</p></div><div id="feed-body">' + connectingCard('the feed') + '</div>';
@@ -1590,7 +1629,7 @@
       }
       document.getElementById('profile-body').innerHTML =
         '<div class="card"><div class="row">' + avatar(u, 72) + '<div>' +
-        '<h1 style="font-size:30px;margin:0">' + esc(u.displayName) + badge(u.role, u) + '</h1>' +
+         '<h1 style="font-size:30px;margin:0">' + esc(u.displayName) + badge(u.role, u) + (u.role === 'CAF' && !u.placeholder && !isSelf ? favBtn(u.handle, data.isFavorite) : '') + '</h1>' +
         '<div class="muted">@' + esc(u.handle) +
         (followers != null ? ' · ' + followers + ' followers' : '') +
         (followingCount != null ? ' · ' + followingCount + ' following' : '') + '</div></div></div>' +
@@ -3294,6 +3333,14 @@
         btn.setAttribute('data-liked', d.liked ? '1' : '');
         btn.textContent = (d.liked ? '♥ ' : '♡ ') + count;
       }).catch(function () { location.hash = '#/login'; });
+    } else if (action === 'favorite') {
+      if (!me) { showFavGuestMsg(); return; }
+      post('/api/favorites', { handle: handle }).then(function (d) {
+        favHandles[handle] = !!d.favorite;
+        document.querySelectorAll('[data-action="favorite"][data-handle="' + CSS.escape(handle) + '"]')
+          .forEach(function (b) { b.textContent = d.favorite ? '★' : '☆'; b.classList.toggle('is-fav', !!d.favorite); b.setAttribute('aria-pressed', !!d.favorite); });
+        if (location.hash === '#/favorites' && reloadView) reloadView();
+      }).catch(function (err) { if (err.status === 401) showFavGuestMsg(); });
     } else if (action === 'follow') {
       post('/api/follow', { handle: handle }).then(function (d) {
         document.querySelectorAll('[data-action="follow"][data-handle="' + CSS.escape(handle) + '"]')
@@ -3443,6 +3490,7 @@
     else if (path === '/') viewHome(seq);
     else if (path === '/chat') viewChat(seq);
     else if (path === '/cafs') viewCafs(seq, query);
+    else if (path === '/favorites') viewFavorites(seq);
     else if (path === '/feed') viewFeed(seq);
     else if (path === '/login') viewAuth(seq, 'login');
     else if (path === '/signup') viewAuth(seq, 'signup');
