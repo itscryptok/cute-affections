@@ -457,7 +457,7 @@ th{color:var(--navy);background:var(--lav2)}
 
 /* copyright footer (owner Dec 18 2026; Terms + Privacy Dec 20):
    slim footer incl. homepage — hidden only inside full-height chat */
-.site-footer{flex:none;text-align:center;font-size:clamp(9.5px,2.85vw,12px);color:var(--muted);padding:8px 6px 10px;white-space:nowrap;overflow:hidden}
+.site-footer{flex:none;text-align:center;font-size:clamp(8px,2.42vw,12px);letter-spacing:-.01em;color:var(--muted);padding:8px 4px 10px;white-space:nowrap;overflow:hidden}
 .site-footer a{color:var(--purple-dark);font-weight:650}
 body[data-route="/"] .site-footer{color:#b9b1e4;padding:5px 12px 7px}
 body[data-route="/"] .site-footer a{color:var(--lilac)}
@@ -741,3 +741,9 @@ button.danger:hover{background:#fee2e2}
 .rating-star:has(input:focus-visible){outline:3px solid var(--purple);outline-offset:2px;border-radius:8px}
 
 .fav-icon{font-size:20px;line-height:1;color:#7c5cd6;background:none;border:none;cursor:pointer;padding:2px 4px;vertical-align:middle}.fav-icon.is-fav{color:#f5a623}
+
+/* contact form (#/contact, Dec 22 2026): honeypot stays invisible to
+   people (bots fill it); success card centres the confirmation. */
+.contact-honeypot{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+#contact-form{position:relative}
+.contact-success{text-align:center}
