@@ -141,6 +141,16 @@ test('homepage read more expand: talk-buddy text hidden on landing, fancy box on
   assert.ok(css.includes('font-size:16px'));
   assert.ok(css.includes('.home-desc-head .headline-line--one{font-weight:400'));
   assert.ok(css.includes('.home-desc-head .headline-line--two{'));
+  // Owner Dec 22: small free/sign-up note directly below headline,
+  // above read more, on homepage + chat gate (+ Next mirror).
+  for (const src of [read('static/index.html'), read('static/app.js')]) {
+    const note = '<p class="home-free-note">Free to use. Sign up optional.</p>';
+    assert.ok(src.includes(note));
+    assert.ok(src.indexOf(note) > src.indexOf('Chat with anyone.'));
+    assert.ok(src.indexOf(note) < src.indexOf('home-intro-wrap'));
+  }
+  assert.ok(read('src/app/page.js').includes('<p className="home-free-note">Free to use. Sign up optional.</p>'));
+  assert.ok(css.includes('.home-free-note{margin:5px auto 0;text-align:center;font-size:13px;font-weight:400'));
 });
 
 test('back arrow: subpages only, history back, fallback home', () => {
