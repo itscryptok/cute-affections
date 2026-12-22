@@ -8,6 +8,40 @@ import { isCaf, recordLedger } from '@/lib/payments';
 import { triggerLazyOnboarding } from '@/lib/earnings';
 import { clientIp, checkLimits, LIMITS } from '@/lib/rate-limit';
 
+export const dynamic = 'force-dynamic';
+
+// Payment-sheet quote (P0, Dec 21 2026): the ONLY place a CAF's suggested
+// amount is revealed to another user — authenticated, one CAF at a time,
+// after they tap Subscribe. Public directory/profile/partner shapes carry
+// no priceCents. Read-only: creates nothing, charges nothing.
+export async function GET(req){
+  const u = await currentUser(); if(!u) return NextResponse.json({error:'Log in first.'},{status:401});
+  const limited = checkLimits([
+    { bucket:'subscribe-quote-account', limit:120, windowMs:3600000, key:`user:${u.id}`, message:'Too many subscription lookups — please wait a bit and try again.' },
+    { bucket:'subscribe-quote-ip', limit:240, windowMs:3600000, key:`ip:${clientIp(req)}` },
+  ]);
+  if (limited) return limited;
+  const handle = String(new URL(req.url).searchParams.get('handle') || '').toLowerCase();
+  if(!handle) return NextResponse.json({error:'handle required.'},{status:400});
+  const caf = await db.user.findUnique({where:{handle},
+    select:{id:true,handle:true,displayName:true,role:true,status:true,placeholder:true,priceCents:true,capacity:true}});
+  if(!caf || caf.status==='DELETED') return NextResponse.json({error:'User not found.'},{status:404});
+  if(caf.id===u.id) return NextResponse.json({error:'You cannot subscribe to yourself.'},{status:400});
+  if(caf.placeholder) return NextResponse.json({error:'This is a sample CAF profile — subscriptions open with real CAFs.'},{status:403});
+  if(!isCaf(caf)) return NextResponse.json({error:'Subscriptions go to a registered CAF only.'},{status:403});
+  const ex = await db.subscription.findUnique({where:{clientId_cafId:{clientId:u.id,cafId:caf.id}},
+    select:{status:true,priceCents:true,currentPeriodEnd:true,cancelAtPeriodEnd:true}});
+  const subscribed = ex?.status==='ACTIVE' && (!ex.currentPeriodEnd || ex.currentPeriodEnd>new Date());
+  return NextResponse.json({
+    caf:{handle:caf.handle,displayName:caf.displayName},
+    priceCents: caf.priceCents ?? null,
+    hasSuggestedPrice: !!caf.priceCents,
+    subscribed: !!subscribed,
+    subscription: ex ? {status:ex.status,priceCents:ex.priceCents,
+      currentPeriodEnd:ex.currentPeriodEnd,cancelAtPeriodEnd:ex.cancelAtPeriodEnd} : null,
+  }, { headers:{ 'Cache-Control':'no-store' } });
+}
+
 // Subscribe handler. Live (WHOP_API_KEY set + Whop accepts): creates a
 // Whop renewal checkout on the CAF's lazy subaccount (20% application
 // fee) and returns checkoutUrl — the subscription stays
