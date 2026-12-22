@@ -94,3 +94,10 @@ test('homepage earn-as-CAF line with icon and underlined how-it-works link, no a
   const css = read('static/style.css');
   assert.ok(/\.earn-caf a\{[^}]*text-decoration:underline/.test(css));
 });
+
+test('browsing heartbeat dequeues stale guest waiter (no match without Start)', () => {
+  const p = read('src/app/api/presence/online/route.js');
+  const post = p.slice(p.indexOf('export async function POST'));
+  assert.ok(post.includes("!user && !participant.currentChatId"));
+  assert.ok(post.includes("state: 'OFFLINE', wantsChat: false, available: false, queueSince: null"));
+});
