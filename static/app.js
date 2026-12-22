@@ -330,33 +330,62 @@
     err.network = true; err.cause = cause || null; if (status) err.status = status;
     return err;
   }
+  // Bounded fetch even where AbortController is missing/broken (older
+  // Firefox): race the request against a timer so Connecting can never
+  // hang forever waiting on a fetch that never settles.
+  function fetchWithTimeout(url, opts, timeoutMs) {
+    opts = opts || {};
+    var ctrl = null;
+    try { if ('AbortController' in window) ctrl = new AbortController(); } catch (e) {}
+    if (ctrl) opts.signal = ctrl.signal;
+    var timer = null;
+    var timeout = new Promise(function (_, reject) {
+      timer = setTimeout(function () {
+        try { if (ctrl) ctrl.abort(); } catch (e) {}
+        var err = new Error('Request timed out'); err.timeout = true; reject(err);
+      }, timeoutMs);
+    });
+    return Promise.race([fetch(url, opts), timeout]).then(function (r) {
+      clearTimeout(timer); return r;
+    }, function (e) { clearTimeout(timer); throw e; });
+  }
   function pingHealth(timeoutMs) {
-    var ctrl = ('AbortController' in window) ? new AbortController() : null;
-    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, timeoutMs) : null;
-    return fetch(API_BASE + '/api/health', { method: 'GET', signal: ctrl ? ctrl.signal : undefined })
+    return fetchWithTimeout(API_BASE + '/api/health', { method: 'GET', cache: 'no-store' }, timeoutMs)
       .then(function (r) {
-        if (timer) clearTimeout(timer);
         if (r.ok) { apiAwakeAt = Date.now(); return true; }
         return false;
-      }, function () { if (timer) clearTimeout(timer); return false; });
+      }, function () { return false; });
   }
   // Wait until the API answers health, up to deadline. Resolves true/false.
   function ensureAwake(deadline, onRetry, started) {
     if (Date.now() - apiAwakeAt < 45000) return Promise.resolve(true);
-    if (wakePromise) return wakePromise;
-    var n = 0;
-    wakePromise = (function loop() {
-      var remaining = deadline - Date.now();
-      if (remaining <= 0) { wakePromise = null; return Promise.resolve(false); }
-      return pingHealth(Math.min(8000, remaining)).then(function (ok) {
-        if (ok) { wakePromise = null; return true; }
-        if (Date.now() >= deadline) { wakePromise = null; return false; }
-        n++;
-        if (onRetry) onRetry(n, Math.round((Date.now() - (started || Date.now())) / 1000));
-        return sleep(Math.min(1500 + n * 500, 3000)).then(loop);
-      });
-    })();
-    return wakePromise;
+    if (!wakePromise) {
+      var n = 0, loopDeadline = deadline;
+      wakePromise = (function loop() {
+        var remaining = loopDeadline - Date.now();
+        if (remaining <= 0) { wakePromise = null; return Promise.resolve(false); }
+        return pingHealth(Math.min(8000, remaining)).then(function (ok) {
+          if (ok) { wakePromise = null; return true; }
+          if (Date.now() >= loopDeadline) { wakePromise = null; return false; }
+          n++;
+          return sleep(Math.min(1500 + n * 500, 3000)).then(loop);
+        });
+      })();
+    }
+    // Each caller keeps its OWN deadline + status updates even when it
+    // joins a shared wake started earlier (e.g. the 90s page-load wake):
+    // a slide-to-start with a 20s budget must not hang for 90s.
+    var ticks = 0, ticker = null;
+    if (onRetry) ticker = setInterval(function () {
+      ticks++; onRetry(ticks, Math.round((Date.now() - (started || Date.now())) / 1000));
+    }, 1000);
+    return Promise.race([
+      wakePromise,
+      sleep(Math.max(0, deadline - Date.now())).then(function () { return false; })
+    ]).then(function (ok) {
+      if (ticker) clearInterval(ticker);
+      return ok || (Date.now() - apiAwakeAt < 45000);
+    });
   }
   // Fire-and-forget wake on load / app return.
   function wakeApi() {
@@ -393,14 +422,10 @@
       if (anon) headers['x-anon-token'] = anon;
       var remaining = Math.max(1000, deadline - Date.now());
       var timeout = Math.min(opts.timeout || 25000, remaining);
-      var ctrl = ('AbortController' in window) ? new AbortController() : null;
-      var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, timeout) : null;
-      return fetch(API_BASE + path, {
-        method: method, headers: headers,
-        body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
-        signal: ctrl ? ctrl.signal : undefined
-      }).then(function (r) {
-        if (timer) clearTimeout(timer);
+      return fetchWithTimeout(API_BASE + path, {
+        method: method, headers: headers, cache: 'no-store',
+        body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined
+      }, timeout).then(function (r) {
         var anonHeader = r.headers.get('x-anon-token');
         // Never overwrite an existing Guest identity with a different
         // token from a racing response — the orphaned participant would
@@ -430,7 +455,6 @@
           throw err;
         });
       }, function (netErr) {
-        if (timer) clearTimeout(timer);
         apiAwakeAt = 0;
         if (safeToRetryNetwork(path, method, opts) && n < maxRetries && Date.now() < deadline) return backoff(n);
         throw gentleConnError(netErr);
@@ -446,11 +470,18 @@
           });
       }
     }
-    if (opts.noWake) return attempt(0, false).then(done, fail);
-    return ensureAwake(deadline, opts.onRetry, started).then(function (awake) {
-      if (!awake && !safeToRetryNetwork(path, method, opts)) throw gentleConnError(null);
-      return attempt(0, false);
-    }).then(done, fail);
+    var work = opts.noWake ? attempt(0, false)
+      : ensureAwake(deadline, opts.onRetry, started).then(function (awake) {
+          if (!awake && !safeToRetryNetwork(path, method, opts)) throw gentleConnError(null);
+          return attempt(0, false);
+        });
+    // Hard cap: retries/body-reads can never outlive the caller's budget
+    // by more than a grace second — the UI always gets an answer or a
+    // gentle error it can reset from (Firefox hang, owner Dec 22).
+    return Promise.race([
+      work,
+      sleep(Math.max(1000, deadline - Date.now()) + 1000).then(function () { throw gentleConnError(null); })
+    ]).then(done, fail);
   }
   function loadApi(path, opts) {
     opts = opts || {};
@@ -1071,7 +1102,7 @@
     var handle = root.querySelector('.slide-handle');
     var fill = root.querySelector('.slide-fill');
     var label = root.querySelector('.slide-label');
-    var x = 0, dragging = false, startX = 0, startPos = 0, done = false;
+    var x = 0, dragging = false, startX = 0, startPos = 0, done = false, activeId = null;
     function maxX() { return Math.max(0, root.clientWidth - handle.offsetWidth - 8); }
     function render() {
       var m = maxX(), p = m ? x / m : 0;
@@ -1080,7 +1111,7 @@
       if (label && !done) label.style.opacity = String(Math.max(0.25, 1 - p * 0.9));
     }
     function reset() {
-      done = false; x = 0;
+      done = false; x = 0; dragging = false; activeId = null;
       root.classList.remove('is-done'); root.classList.add('is-snapping');
       if (label) { label.textContent = 'Slide to start chatting'; label.style.opacity = ''; }
       handle.disabled = false; render();
@@ -1093,25 +1124,53 @@
       handle.disabled = true;
       onDone(reset);
     }
-    handle.addEventListener('pointerdown', function (ev) {
-      if (done) return;
-      dragging = true; startX = ev.clientX; startPos = x;
+    function dragStart(clientX, id) {
+      if (done || dragging) return;
+      dragging = true; activeId = id; startX = clientX; startPos = x;
       root.classList.remove('is-snapping');
-      try { handle.setPointerCapture(ev.pointerId); } catch (e) {}
-      ev.preventDefault();
-    });
-    handle.addEventListener('pointermove', function (ev) {
-      if (!dragging || done) return;
-      x = Math.min(maxX(), Math.max(0, startPos + ev.clientX - startX));
+    }
+    function dragMove(clientX, id) {
+      if (!dragging || done || (activeId !== null && id !== activeId)) return;
+      x = Math.min(maxX(), Math.max(0, startPos + clientX - startX));
       render();
-      if (x >= maxX() - 2) { dragging = false; complete(); }
-    });
-    function release() {
-      if (!dragging || done) return; dragging = false;
+      if (x >= maxX() - 2) { dragging = false; activeId = null; complete(); }
+    }
+    function release(id) {
+      if (!dragging || done || (activeId !== null && id !== undefined && id !== activeId)) return;
+      dragging = false; activeId = null;
       if (x >= maxX() * 0.92) complete(); else reset();
     }
-    handle.addEventListener('pointerup', release);
-    handle.addEventListener('pointercancel', release);
+    if (window.PointerEvent) {
+      handle.addEventListener('pointerdown', function (ev) {
+        dragStart(ev.clientX, ev.pointerId);
+        try { handle.setPointerCapture(ev.pointerId); } catch (e) {}
+        ev.preventDefault();
+      });
+      handle.addEventListener('pointermove', function (ev) { dragMove(ev.clientX, ev.pointerId); });
+      handle.addEventListener('pointerup', function (ev) { release(ev.pointerId); });
+      handle.addEventListener('pointercancel', function (ev) { release(ev.pointerId); });
+      handle.addEventListener('lostpointercapture', function (ev) { release(ev.pointerId); });
+    } else {
+      // Older Firefox / no Pointer Events: raw touch + mouse drag.
+      handle.addEventListener('touchstart', function (ev) {
+        var t = ev.changedTouches && ev.changedTouches[0]; if (!t) return;
+        dragStart(t.clientX, t.identifier); ev.preventDefault();
+      }, { passive: false });
+      handle.addEventListener('touchmove', function (ev) {
+        var t = ev.changedTouches && ev.changedTouches[0]; if (!t) return;
+        dragMove(t.clientX, t.identifier); ev.preventDefault();
+      }, { passive: false });
+      handle.addEventListener('touchend', function (ev) {
+        var t = ev.changedTouches && ev.changedTouches[0]; release(t ? t.identifier : undefined);
+      });
+      handle.addEventListener('touchcancel', function (ev) {
+        var t = ev.changedTouches && ev.changedTouches[0]; release(t ? t.identifier : undefined);
+      });
+      handle.addEventListener('mousedown', function (ev) { dragStart(ev.clientX, 'mouse'); ev.preventDefault(); });
+      window.addEventListener('mousemove', function (ev) { dragMove(ev.clientX, 'mouse'); });
+      window.addEventListener('mouseup', function () { release('mouse'); });
+    }
+    window.addEventListener('blur', function () { release(); });
     handle.addEventListener('keydown', function (ev) {
       if (done) return;
       var step = Math.max(24, maxX() / 5);
@@ -1137,9 +1196,11 @@
       status.textContent = 'Connecting…';
       store.set('ca_adult', '1'); try { sessionStorage.setItem('ca_adult', '1'); } catch (e) {}
       post('/api/random', { action: 'start' }, {
-        timeout: 25000,
+        timeout: 12000, wakeMs: 20000,
         onRetry: function (n, secs) {
-          status.textContent = 'Connecting… (' + secs + 's) You are in line.';
+          status.textContent = secs >= 10
+            ? 'Still connecting… (' + secs + 's) Check your connection if this continues.'
+            : 'Connecting… (' + secs + 's) You are in line.';
         }
       }).then(function () {
         location.hash = '#/chat';
@@ -2835,10 +2896,12 @@
         }
       }).catch(function () { if (seq === routeSeq && !stopped) { returnEnded = true; renderIdleEnded(null); } });
     } else post('/api/random', { action: 'start' }, {
-      timeout: 25000,
+      timeout: 12000, wakeMs: 20000,
       onRetry: function (n, secs) {
         var s = document.getElementById('chat-connect-status');
-        if (s) s.textContent = 'Connecting… (' + secs + 's) You are in line.';
+        if (s) s.textContent = secs >= 10
+          ? 'Still connecting… (' + secs + 's) Check your connection if this continues.'
+          : 'Connecting… (' + secs + 's) You are in line.';
       }
     }).then(applyState).catch(function (e) {
       if (seq !== routeSeq) return;
