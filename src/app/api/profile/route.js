@@ -4,6 +4,7 @@ import { currentUser, publicUser, selfUser } from '@/lib/auth';
 import { checkContact, DELETED_NOTICE } from '@/lib/filter';
 import { processAvatarDataUrl } from '@/lib/avatar';
 import { placeholderState, visibleInDirectory } from '@/lib/placeholder';
+import { favoriteCafIds } from '@/lib/favorites';
 export const dynamic = 'force-dynamic';
 // Mirrors src/app/u/[handle]/page.js.
 export async function GET(req) {
@@ -36,6 +37,7 @@ export async function GET(req) {
     followerCount: u.followers.length,
     followingCount: u.following.length,
     isFollowing,
+    isFavorite: me ? (await favoriteCafIds(me.id)).has(u.id) : false,
     subscription: sub ? {
       status: sub.status, priceCents: sub.priceCents,
       cancelAtPeriodEnd: sub.cancelAtPeriodEnd, currentPeriodEnd: sub.currentPeriodEnd,
