@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { ensureParticipant } from '@/lib/random';
@@ -7,9 +8,14 @@ import { isCaf, recordLedger, grantTipPriority } from '@/lib/payments';
 import { triggerLazyOnboarding } from '@/lib/earnings';
 import { clientIp, checkLimits, LIMITS } from '@/lib/rate-limit';
 
-// Mock Whop payment form handler. Captures recipient subaccount so the
-// logged-in recipient is paid normally; platform cut applied. No real
-// card data is stored — form fields are validated for shape only.
+// Tip handler. Live (WHOP_API_KEY set + Whop accepts): creates a Whop
+// checkout on the recipient CAF's lazy subaccount (20% application fee)
+// and returns checkoutUrl — the tip stays PENDING_PAYMENT, with no
+// ledger/priority/notify, until the signed payment.succeeded webhook
+// confirms it. Mock (no env, or Whop blocks): recorded as a clearly
+// labelled mock, no real charge or payout. Card details are never
+// collected or stored in cuteyea; payerName/cardLast4 are accepted for
+// back-compat with older clients and ignored.
 export async function POST(req) {
   const { participant, user, anon, anonToken } = await ensureParticipant();
   if (anon?.status === 'BANNED') return NextResponse.json({ error: 'This session is banned.' }, { status: 403 });
@@ -19,14 +25,17 @@ export async function POST(req) {
     { ...LIMITS.tipIp, key: `ip:${clientIp(req)}` },
   ]);
   if (limited) return limited;
-  const { handle, amountCents, payerName, cardLast4, idempotencyKey, chatId } = await req.json().catch(() => ({}));
+  const { handle, amountCents, idempotencyKey, chatId } = await req.json().catch(() => ({}));
   const idem = typeof idempotencyKey === 'string' && idempotencyKey.length >= 8 && idempotencyKey.length <= 120 ? idempotencyKey : null;
   if (idem) {
     const dup = await db.tip.findUnique({ where: { idempotencyKey: idem } }).catch(() => null);
-    if (dup) return NextResponse.json({ ok: true, mock: true, duplicate: true, anonToken: anonToken || null, tipId: dup.id,
+    if (dup) return NextResponse.json({ ok: true, mock: dup.status !== 'PENDING_PAYMENT' && !String(dup.whopTipId || '').startsWith('ch_'),
+      duplicate: true, anonToken: anonToken || null, tipId: dup.id, status: dup.status,
+      checkoutUrl: dup.status === 'PENDING_PAYMENT' && String(dup.whopTipId || '').startsWith('ch_')
+        ? `https://whop.com/checkout/${dup.whopTipId}/` : null,
       recipientHandle: dup.recipientHandle, recipientSubaccountId: dup.recipientSubaccountId,
       amountCents: dup.amountCents, platformCutCents: dup.platformCutCents, netCents: dup.netCents,
-      priority: !!dup.payerUserId });
+      priority: !!dup.payerUserId && dup.status === 'PAID' });
   }
   const recipient = await db.user.findUnique({ where: { handle: String(handle || '').toLowerCase() } });
   if (!recipient || recipient.status === 'DELETED') return NextResponse.json({ error: 'Recipient not found.' }, { status: 404 });
@@ -35,31 +44,55 @@ export async function POST(req) {
   if (user && recipient.id === user.id) return NextResponse.json({ error: 'You cannot tip yourself.' }, { status: 400 });
   const amt = Math.round(Number(amountCents));
   if (!amt || amt < 100 || amt > 50000) return NextResponse.json({ error: 'Tip must be between $1 and $500.' }, { status: 400 });
-  if (!payerName?.trim()) return NextResponse.json({ error: 'Enter the name on the payment method.' }, { status: 400 });
-  if (!/^\d{4}$/.test(String(cardLast4 || ''))) return NextResponse.json({ error: 'Enter the last 4 digits (mock checkout).' }, { status: 400 });
-  const t = await createTip({ payerLabel: participant.displayName, recipient, amountCents: amt });
+
+  const tipId = crypto.randomUUID();
+  const t = await createTip({
+    payerLabel: participant.displayName, payerUserId: user?.id || null,
+    recipient, amountCents: amt, referenceId: tipId,
+    idempotencyKey: idem ? `cuteyea-tip-${idem}` : `cuteyea-tip-${tipId}`,
+  });
+  const live = !t.mock && !!t.checkoutUrl;
   const tip = await db.tip.create({ data: {
+    id: tipId,
     idempotencyKey: idem, currency: 'USD', chatId: typeof chatId === 'string' ? chatId.slice(0, 64) : (participant.currentChatId || null),
     payerParticipantId: participant.id, payerUserId: user?.id || null, payerLabel: participant.displayName,
     recipientUserId: recipient.id, recipientHandle: recipient.handle,
     recipientSubaccountId: t.recipientSubaccountId, amountCents: t.amountCents,
-    platformCutCents: t.platformCutCents, netCents: t.netCents, whopTipId: t.tipId, status: 'PAID',
+    platformCutCents: t.platformCutCents, netCents: t.netCents, whopTipId: t.tipId,
+    status: live ? 'PENDING_PAYMENT' : 'PAID',
   } });
+  if (t.recipientSubaccountId) {
+    await db.user.update({ where: { id: recipient.id }, data: { whopSubaccountId: t.recipientSubaccountId } }).catch(() => {});
+  }
+  if (live) {
+    // Paid state, ledger, priority and the recipient notification all
+    // wait for the signature-verified payment.succeeded webhook.
+    return NextResponse.json({ ok: true, mock: false, status: 'PENDING_PAYMENT',
+      anonToken: anonToken || null, tipId: tip.id, whopTipId: t.tipId, checkoutUrl: t.checkoutUrl,
+      recipientHandle: recipient.handle, recipientSubaccountId: t.recipientSubaccountId,
+      amountCents: t.amountCents, platformCutCents: t.platformCutCents, netCents: t.netCents,
+      priority: false,
+      message: 'Continue to Whop checkout to pay this tip. It counts once Whop confirms payment.' });
+  }
   await triggerLazyOnboarding(recipient, 'first-tip');
   await recordLedger({ type: 'TIP', sourceId: tip.id,
     payerUserId: user?.id || null, payerHandle: user?.handle || null, payerLabel: participant.displayName,
     recipientUserId: recipient.id, recipientHandle: recipient.handle,
     recipientSubaccountId: t.recipientSubaccountId, amountCents: t.amountCents,
-    platformCutCents: t.platformCutCents, netCents: t.netCents, status: 'PAID',
+    platformCutCents: t.platformCutCents, netCents: t.netCents, status: 'PAID', mock: true,
     whopRef: t.tipId, chatId: tip.chatId, idempotencyKey: idem ? `tip:${idem}` : null }).catch(() => {});
-  // Registered payer earns priority matching to this CAF next login.
   const credit = user ? await grantTipPriority({ payer: user, caf: recipient, tipId: tip.id }).catch(() => null) : null;
   await notify(recipient.id, { type:'TIP_RECEIVED',
     title:`You received a $${(t.amountCents/100).toFixed(2)} tip`,
-    body:`From ${participant.displayName} — you receive $${(t.netCents/100).toFixed(2)} after the platform cut (mock checkout).`,
+    body:`From ${participant.displayName} — you receive $${(t.netCents/100).toFixed(2)} after the platform cut (mock checkout — no real charge or payout).`,
     actorHandle: user?.handle || null, link:'#/subscriptions' });
-  return NextResponse.json({ ok: true, mock: true, anonToken: anonToken || null, tipId: tip.id, whopTipId: t.tipId,
+  return NextResponse.json({ ok: true, mock: true, status: 'PAID',
+    whopBlocked: !!t.whopBlocked, reason: t.reason || null,
+    anonToken: anonToken || null, tipId: tip.id, whopTipId: t.tipId, checkoutUrl: null,
     recipientHandle: recipient.handle, recipientSubaccountId: t.recipientSubaccountId,
     amountCents: t.amountCents, platformCutCents: t.platformCutCents, netCents: t.netCents,
-    priority: !!credit, priorityCreditId: credit?.id || null });
+    priority: !!credit, priorityCreditId: credit?.id || null,
+    message: t.whopBlocked
+      ? 'Whop checkout is unavailable right now, so this tip was recorded as mock — no real charge or payout.'
+      : 'Tip recorded (mock checkout — no real charge or payout).' });
 }
