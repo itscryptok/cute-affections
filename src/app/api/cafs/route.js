@@ -21,7 +21,7 @@ export async function GET(req) {
   const style = (sp.get('style') || '').toLowerCase();
   const avail = sp.get('availability') || sp.get('avail') || '';
   const onlineOnly = ['1', 'true', 'yes'].includes((sp.get('online') || '').toLowerCase());
-  // Sample CAF placeholders auto-hide once real signups reach 20.
+  // Sample CAF placeholders auto-hide once total accounts reach 50.
   const phState = await placeholderState(db).catch(() => null);
   let cafs = await db.user.findMany({ where: { role: 'CAF', status: 'ACTIVE' },
     include: { subsAsCaf: { where: { status: 'ACTIVE' }, select: { id: true } } },
