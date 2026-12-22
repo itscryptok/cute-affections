@@ -684,12 +684,12 @@ button.danger:hover{background:#fee2e2}
 .gate-screen .home-intro-wrap{max-width:100%}
 @media(max-width:600px){.home-intro-wrap{width:min(364px,calc(100vw - 16px))}}
 
-/* Headline stylish + readable (owner Dec 21): bold sans line 1,
-   elegant serif-italic lilac gradient line 2, generous line-height. */
-.home-headline{line-height:1.12;text-align:center}
-.home-headline .headline-line{display:block}
+/* Headline stylish + readable (owner Dec 21; one line Dec 22): bold sans
+   + elegant serif-italic lilac gradient, reduced size, never wraps. */
+.home-headline{display:flex;flex-wrap:nowrap;justify-content:center;align-items:baseline;gap:.28em;white-space:nowrap;max-width:100%;line-height:1.12;text-align:center;font-size:clamp(13px,4.35vw,27px)}
+.home-headline .headline-line{display:inline;white-space:nowrap}
 .home-headline .headline-line--one{font-weight:850;letter-spacing:-.025em;color:#fff;text-shadow:0 2px 18px rgba(0,0,0,.25)}
-.home-headline .headline-line--two{font-family:Georgia,'Times New Roman',serif;font-style:italic;font-weight:700;letter-spacing:.005em;margin-top:2px;background:linear-gradient(92deg,#e9e2ff 0%,#c9b8ff 55%,#a78bfa 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:#d9ccff}
+.home-headline .headline-line--two{font-family:Georgia,'Times New Roman',serif;font-style:italic;font-weight:700;letter-spacing:.005em;background:linear-gradient(92deg,#e9e2ff 0%,#c9b8ff 55%,#a78bfa 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:#d9ccff}
 
 /* Sample reviews carousel (owner Dec 21 2026): taller breathing space
    below the start card; horizontal swipe cards + dots. White cards
