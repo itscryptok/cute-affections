@@ -36,6 +36,8 @@ export async function POST(req) {
       handled = await settleTip(meta, data, req.headers.get('webhook-id'));
     } else if (kind === 'PAYMENT_SUCCEEDED' && meta.cuteyea_kind === 'subscription' && meta.cuteyea_subscription_id) {
       handled = await settleSubscription(meta, data, req.headers.get('webhook-id'));
+    } else if (kind === 'REFUND') {
+      handled = await reconcileRefund(data);
     } else if (kind === 'SUBSCRIPTION_ENDED') {
       handled = await endSubscription(data);
     } else if (kind === 'KYC_UPDATE') {
@@ -131,4 +133,22 @@ async function noteKyc(data, meta) {
   if (!user || ['VERIFIED', 'PAYOUT_READY'].includes(user.kycStatus)) return 'ignored';
   await db.user.update({ where: { id: user.id }, data: { kycStatus: 'ONBOARDING_PENDING' } }).catch(() => {});
   return 'kyc-noted';
+}
+
+// Refund issued in Whop dashboard (or by /addy): reconcile locally.
+async function reconcileRefund(data) {
+  const paymentId = data.payment_id || data.payment?.id || null;
+  if (!paymentId) return 'ignored';
+  const ledger = await db.paymentLedger.findFirst({ where: { whopRef: String(paymentId) } }).catch(() => null);
+  if (!ledger || ledger.status === 'REFUNDED') return ledger ? 'duplicate' : 'payment-not-found';
+  await db.paymentLedger.update({ where: { id: ledger.id }, data: { status: 'REFUNDED' } });
+  if (ledger.type === 'TIP' && ledger.sourceId) {
+    await db.tip.updateMany({ where: { id: ledger.sourceId }, data: { status: 'REFUNDED' } }).catch(() => {});
+    await db.priorityCredit.updateMany({ where: { sourceType: 'TIP', sourceId: ledger.sourceId, status: 'PENDING' }, data: { status: 'REVOKED' } }).catch(() => {});
+  }
+  if (ledger.type === 'SUBSCRIPTION' && ledger.subscriptionId) {
+    await db.subscription.updateMany({ where: { id: ledger.subscriptionId },
+      data: { status: 'CANCELLED', cancelledAt: new Date(), currentPeriodEnd: new Date(), cancelAtPeriodEnd: false } }).catch(() => {});
+  }
+  return 'refund-reconciled';
 }
