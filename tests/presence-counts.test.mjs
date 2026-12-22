@@ -46,3 +46,14 @@ test('logged-in self excluded by userId', () => {
   assert.deepEqual(r.online, { total: 1, caf: 0, friend: 1, guest: 0, host: 0 });
   assert.equal(r.waiting.total, 0);
 });
+
+test('activeChats counts distinct live chats, self chat via partner', () => {
+  const a = P({ userId: 'a', currentChatId: 'chat1', user: { handle: 'a', role: 'CLIENT', status: 'ACTIVE' } });
+  const b = P({ userId: 'b', currentChatId: 'chat1', user: { handle: 'b_caf', role: 'CAF', status: 'ACTIVE' } });
+  const c = P({ kind: 'ANON', userId: null, anonId: 'g1', currentChatId: 'chat2', user: null });
+  const host = P({ userId: 'h', currentChatId: 'chat2', user: { handle: 'cuteyea_host', role: 'CAF', status: 'ACTIVE' } });
+  const idle = P({ userId: 'i', currentChatId: null, user: { handle: 'idle', role: 'CLIENT', status: 'ACTIVE' } });
+  assert.equal(countPresence([a, b, c, host, idle], now).activeChats, 2);
+  assert.equal(countPresence([a, b], now, { userId: 'a' }).activeChats, 1);
+  assert.equal(countPresence([idle], now).activeChats, 0);
+});
