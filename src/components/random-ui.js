@@ -19,18 +19,31 @@ const money = (c) => `$${(c / 100).toFixed(2)}`;
 
 export function StartChat() {
   const router = useRouter();
-  const [adult, setAdult] = useState(false);
   const [err, setErr] = useState('');
+  const [x, setX] = useState(0);
+  const [done, setDone] = useState(false);
+  const trackRef = useRef(null);
+  const drag = useRef(null);
+  const maxX = () => Math.max(0, (trackRef.current?.clientWidth || 0) - 60);
   async function start() {
-    if (!adult) { setErr('Please attest you are 18 or older first.'); return; }
+    if (done) return; setDone(true); setX(maxX());
     try { await post('/api/random', { action: 'start' }); router.push('/chat'); }
-    catch (e) { setErr(e.message); }
+    catch (e) { setErr(e.message); setDone(false); setX(0); }
   }
   return <div className="card form" style={{ maxWidth: 520 }}>
-    <label className="radio"><input type="checkbox" checked={adult} onChange={e => setAdult(e.target.checked)} />
-      <span>I am 18 or older. I understand this is platonic friendship only — no romance, dating or therapy — and admins can read messages for safety.</span></label>
+    <p><span>I am 18 or older. I understand this is platonic friendship only — no romance, dating or therapy — and admins can read messages for safety.</span></p>
     {err && <p className="error">{err}</p>}
-    <button onClick={start} style={{ fontSize: 19, padding: '14px 22px' }}>Start chatting — no signup needed</button>
+    <div ref={trackRef} style={{ position: 'relative', height: 60, borderRadius: 18, background: '#e9e2fb', overflow: 'hidden', touchAction: 'none', userSelect: 'none' }}>
+      <span aria-hidden="true" style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: x + 60, background: 'linear-gradient(135deg,#7c5cd6,#5b3bb8)', borderRadius: 18 }} />
+      <span aria-hidden="true" style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', paddingLeft: done ? 0 : 44, fontSize: 18, fontWeight: 800, color: done ? '#fff' : '#452a96', pointerEvents: 'none' }}>{done ? 'Connecting…' : 'Slide to start chatting'}</span>
+      <button type="button" disabled={done} aria-label="Slide to start chatting. By sliding to the end you confirm the statement above."
+        style={{ position: 'absolute', left: 4, top: 4, width: 52, height: 52, border: 0, borderRadius: 14, background: 'linear-gradient(135deg,#7c5cd6,#5b3bb8)', color: '#fff', fontSize: 26, cursor: 'grab', touchAction: 'none', transform: `translateX(${x}px)`, zIndex: 2 }}
+        onPointerDown={e => { drag.current = { startX: e.clientX, startPos: x }; e.currentTarget.setPointerCapture(e.pointerId); }}
+        onPointerMove={e => { if (!drag.current || done) return; const nx = Math.min(maxX(), Math.max(0, drag.current.startPos + e.clientX - drag.current.startX)); setX(nx); if (nx >= maxX() - 2) { drag.current = null; start(); } }}
+        onPointerUp={() => { if (!drag.current) return; drag.current = null; if (x >= maxX() * 0.92) start(); else setX(0); }}
+        onPointerCancel={() => { drag.current = null; setX(0); }}
+        onKeyDown={e => { if (e.key === 'End' || e.key === 'Enter' || e.key === ' ') { e.preventDefault(); start(); } else if (e.key === 'ArrowRight') { const nx = Math.min(maxX(), x + Math.max(24, maxX() / 5)); setX(nx); if (nx >= maxX() - 2) start(); } else if (e.key === 'ArrowLeft') setX(Math.max(0, x - Math.max(24, maxX() / 5))); }}>→</button>
+    </div>
     <p className="muted">You will be paired with a random person. Enter as a Guest. Subscription and tip priority come first, then an available CAF, then a logged-in Friend.</p>
   </div>;
 }
