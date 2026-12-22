@@ -18,7 +18,7 @@
 // — it is never lost, just delivered late. A real scheduler/cron is the
 // upgrade path when the app leaves the free tier.
 import { db } from './db';
-import { logError } from './monitoring';
+import { logError } from './monitoring.js';
 import { notify } from './notify';
 import { flagCheck } from './filter';
 
