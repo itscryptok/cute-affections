@@ -1,7 +1,7 @@
 import { cookies, headers } from 'next/headers';
 import { db } from './db';
 import { onboardingChecklist } from './onboarding';
-import { logError } from './monitoring';
+import { logError } from './monitoring.js';
 import {
   makeToken, verifyToken, revocationHash, SESSION_TTL_SECONDS, REFRESH_AFTER_SECONDS,
 } from './session-token';
