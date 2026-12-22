@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { ensureParticipant, participantState, endChat, tryMatchAll, claimChatSession, chatSessionOwner, releaseChatSession, consumePartnerLeftNotice, expireIdleChats } from '@/lib/random';
+import { ensureParticipant, participantState, endChat, tryMatchAll, claimChatSession, chatSessionOwner, releaseChatSession, consumePartnerLeftNotice, expireIdleChats, hostChatGate } from '@/lib/random';
 import { checkContact, flagCheck, crisisCheck, CRISIS_REASON, DELETED_NOTICE } from '@/lib/filter';
 import { createSubscription } from '@/lib/whop';
 import { notify } from '@/lib/notify';
@@ -115,6 +115,21 @@ export async function POST(req) {
     if (limited) return limited;
   }
 
+  if ((action === 'start' || action === 'next' || action === 'skip-priority')
+      && user?.handle === 'cuteyea_host' && !(await hostChatGate()).allowed) {
+    // Host cutoff at 500 total accounts: no new Host chat involvement.
+    if (participant.currentChatId && action !== 'start') {
+      await endChat(participant.currentChatId, 'left', participant.id);
+    }
+    await db.participant.update({ where: { id: participant.id },
+      data: { state: participant.currentChatId && action === 'start' ? 'CHATTING' : 'OFFLINE',
+        wantsChat: false, available: false, queueSince: null,
+        currentChatId: action === 'start' ? participant.currentChatId : null } }).catch(() => {});
+    await db.user.update({ where: { id: user.id }, data: { availableForRandom: false } }).catch(() => {});
+    const st = attachNotice(await participantState(
+      await db.participant.findUnique({ where: { id: participant.id } }) || participant), participant.id);
+    return NextResponse.json({ ...shape(st, user, anonToken), hostRetired: true });
+  }
   if (action === 'start') {
     const claim = claimChatSession(participant.id, clientId);
     if (claim.replacedClientId && participant.currentChatId) {

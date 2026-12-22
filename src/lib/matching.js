@@ -33,7 +33,11 @@ export function isAnotherSeeker(p, now = Date.now()) {
   return !!(p?.avoidId && p.avoidUntil && new Date(p.avoidUntil).getTime() > now &&
     new Date(p.avoidUntil).getTime() - now <= 150000);
 }
-export function pairScore(a, b, subs, credits, now = Date.now()) {
+export function pairScore(a, b, subs, credits, now = Date.now(), options = {}) {
+  // Host cutoff: at 500 total accounts the Host joins no new chat at
+  // all — not even via subscription/tip priority.
+  if (options.hostChatAllowed === false
+      && (isHostParticipant(a) || isHostParticipant(b))) return null;
   // lower = higher priority; null = not allowed
   const pr = priorityOf(a, b, subs, credits);
   if (pr) return pr.rank; // 0 subscription, 1 tip credit — above all general

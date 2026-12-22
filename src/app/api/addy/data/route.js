@@ -4,6 +4,7 @@ import { addySession } from '@/lib/addy';
 import { listActivity } from '@/lib/activity';
 import { listReviewsForAdmin } from '@/lib/reviews';
 import { listContactMessagesForAdmin } from '@/lib/contact';
+import { buildFlaggedReports } from '@/lib/reports';
 
 export const dynamic = 'force-dynamic';
 const guestLabel = (label) => String(label || '').replace(/^Stranger\b/, 'Guest');
@@ -61,65 +62,16 @@ export async function GET(req) {
     };
   };
 
-  /* ---- flagged conversations, one unified list ---- */
-  const flagged = [];
-  for (const r of randomReports) {
-    flagged.push({
-      id: `randomReport:${r.id}`, type: 'random', source: 'report',
-      reason: r.reason, status: r.status || 'OPEN', adminNote: r.adminNote,
-      createdAt: r.createdAt, chatId: r.chatId,
-      reporter: participantPerson(participantById.get(r.reporterParticipantId)),
-      reported: participantPerson(participantById.get(r.reportedParticipantId)),
-      reportKind: 'randomReport', reportId: r.id,
-    });
-  }
-  for (const r of reports) {
-    flagged.push({
-      id: `report:${r.id}`, type: 'dm', source: 'report',
-      reason: r.reason, status: r.status || 'OPEN', adminNote: r.adminNote,
-      createdAt: r.createdAt, chatId: null,
-      reporter: person(r.reporter), reported: person(r.reported),
-      dmPair: [r.reporter.handle, r.reported.handle],
-      reportKind: 'report', reportId: r.id,
-    });
-  }
-  const seenChats = new Set(flagged.filter((f) => f.chatId).map((f) => f.chatId));
-  for (const m of flaggedRandom) {
-    if (seenChats.has(m.chatId)) continue;
-    seenChats.add(m.chatId);
-    flagged.push({
-      id: `flaggedRandom:${m.chatId}`, type: 'random', source: 'flag',
-      reason: m.flagReason || 'Flagged message', status: 'OPEN', adminNote: null,
-      createdAt: m.createdAt, chatId: m.chatId,
-      reporter: null, reported: participantPerson(m.sender),
-      preview: m.body, messageId: m.id,
-    });
-  }
-  const seenDmPairs = new Set();
-  for (const m of flaggedDms) {
-    const pair = [m.sender.handle, m.receiver.handle].sort().join('|');
-    if (seenDmPairs.has(pair)) continue;
-    seenDmPairs.add(pair);
-    flagged.push({
-      id: `flaggedDm:${pair}`, type: 'dm', source: 'flag',
-      reason: m.flagReason || 'Flagged message', status: 'OPEN', adminNote: null,
-      createdAt: m.createdAt, chatId: null,
-      reporter: null, reported: person(m.sender),
-      dmPair: [m.sender.handle, m.receiver.handle],
-      preview: m.body, messageId: m.id,
-    });
-  }
-  for (const p of flaggedPosts) {
-    flagged.push({
-      id: `post:${p.id}`, type: 'post', source: p.flagged ? 'flag' : 'moderated',
-      reason: p.flagReason || `Post ${String(p.moderationStatus || '').toLowerCase()}`,
-      status: p.moderationStatus === 'VISIBLE' ? 'OPEN' : p.moderationStatus,
-      adminNote: null, createdAt: p.createdAt, chatId: null,
-      reporter: null, reported: person(p.author),
-      preview: p.body, postId: p.id, moderationStatus: p.moderationStatus,
-    });
-  }
-  flagged.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+  /* ---- flagged conversations, one unified list (shared with /host) ---- */
+  const flagged = buildFlaggedReports({
+    reports,
+    randomReports: randomReports.map((r) => ({
+      ...r,
+      reporterParticipant: participantById.get(r.reporterParticipantId),
+      reportedParticipant: participantById.get(r.reportedParticipantId),
+    })),
+    flaggedDms, flaggedRandom, flaggedPosts, person, participantPerson,
+  });
 
   /* ---- registered users + ledger summary ---- */
   const ledgerByUser = new Map();
@@ -196,6 +148,7 @@ export async function GET(req) {
         count: phState.placeholderCount, hidden: phState.hidden,
         hiddenAt: phState.hiddenAt, realSignups: phState.realCount, totalAccounts: phState.totalCount,
         threshold: phState.threshold,
+        hostChatAllowed: phState.hostChatAllowed, hostChatLimit: phState.hostChatLimit,
       } : null,
       activeSubscriptions: activeSubs.length,
       pendingReviews: reviews.filter((r) => r.status === 'PENDING').length,

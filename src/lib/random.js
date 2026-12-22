@@ -5,6 +5,7 @@ import { currentUser } from './auth';
 import { sessionSecret } from './session-token';
 import { pairScore, priorityOf, isAnotherSeeker, isHostParticipant, notePartnerLeft, CHAT_IDLE_MS, chatIdleDeadline, isChatIdle } from './matching';
 import { recordActivity } from './activity';
+import { placeholderState, HOST_CHAT_TOTAL_ACCOUNT_LIMIT } from './placeholder';
 export { pairScore, anotherTier, isAnotherSeeker, isHostParticipant, HOST_HANDLE, claimChatSession, chatSessionOwner, releaseChatSession, consumePartnerLeft, consumePartnerLeftNotice, CHAT_IDLE_MS, chatIdleDeadline, isChatIdle } from './matching';
 
 // Anon token/IP hashing uses the same env-only secret rule as sessions
@@ -180,11 +181,42 @@ async function pendingCredits() {
   // Most recent tip first (Dec 19 owner order).
   return db.priorityCredit.findMany({ where: { status: 'PENDING' }, orderBy: { createdAt: 'desc' } }).catch(() => []);
 }
+// Host chat cutoff (owner Dec 22 2026): no new Host chat once total
+// accounts (real humans + placeholders) reach 500. Count cached 30s —
+// tryMatchAll runs on polls. On gate failure (DB hiccup) allow Host:
+// a transient error must not silently retire coverage.
+const hostGateCache = globalThis.__caHostGate || (globalThis.__caHostGate = { at: 0, allowed: true, total: null });
+export async function hostChatGate() {
+  if (Date.now() - hostGateCache.at < 30000) return hostGateCache;
+  const st = await placeholderState(db).catch(() => null);
+  if (st) {
+    hostGateCache.at = Date.now();
+    hostGateCache.allowed = st.hostChatAllowed;
+    hostGateCache.total = st.totalCount;
+  }
+  return hostGateCache;
+}
+export { HOST_CHAT_TOTAL_ACCOUNT_LIMIT };
+
 export async function tryMatchAll() {
   await expireIdleChats();
   await expireStale();
   const subs = await activeSubs();
   const credits = await pendingCredits();
+  const gate = await hostChatGate();
+  if (!gate.allowed) {
+    // Retire Host from the queue: availability off, never matched again.
+    // A Host chat already active when the count crossed may finish
+    // (3:30 cap); no new Host involvement starts.
+    const hosts = await db.participant.findMany({
+      where: { handle: 'cuteyea_host', state: 'WAITING' } }).catch(() => []);
+    for (const h of hosts) {
+      await db.participant.update({ where: { id: h.id },
+        data: { state: 'OFFLINE', wantsChat: false, available: false, queueSince: null } }).catch(() => {});
+      if (h.userId) await db.user.update({ where: { id: h.userId },
+        data: { availableForRandom: false } }).catch(() => {});
+    }
+  }
   for (let iter = 0; iter < 20; iter++) {
     const waiting = await db.participant.findMany({
       where: { state: 'WAITING', wantsChat: true, lastSeenAt: { gt: new Date(Date.now() - FRESH_MS) } },
@@ -236,7 +268,7 @@ export async function tryMatchAll() {
       const a = waiting[i], b = waiting[j];
       if (blockedPair(a, b)) continue;
       if (avoidBlocks(a, b) || avoidBlocks(b, a)) continue;
-      const score = pairScore(a, b, subs, credits);
+      const score = pairScore(a, b, subs, credits, Date.now(), { hostChatAllowed: gate.allowed });
       if (score === null) continue;
       const pr = priorityOf(a, b, subs, credits);
       if (!pr && (heldForPriority(a) || heldForPriority(b))) continue;

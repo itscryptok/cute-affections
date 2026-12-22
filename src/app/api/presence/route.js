@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { currentUser, refreshedToken } from '@/lib/auth';
-import { ensureParticipant, tryMatchAll } from '@/lib/random';
+import { ensureParticipant, tryMatchAll, hostChatGate } from '@/lib/random';
 import { badgeCounts } from '@/lib/notify';
 import { processDueCheckins } from '@/lib/checkins';
 import { recordActivity } from '@/lib/activity';
@@ -20,6 +20,16 @@ export async function POST(req) {
   if (u.placeholder) return NextResponse.json({ error: 'Sample CAF profiles are not available for chat.' }, { status: 403 });
   const { available, heartbeat } = await req.json().catch(() => ({}));
   const { participant } = await ensureParticipant();
+  // Host cutoff at 500 total accounts: Host cannot go available again.
+  if (u.handle === 'cuteyea_host' && !(await hostChatGate()).allowed) {
+    await db.user.update({ where: { id: u.id }, data: { availableForRandom: false } }).catch(() => {});
+    if (!participant.currentChatId) {
+      await db.participant.update({ where: { id: participant.id },
+        data: { state: 'OFFLINE', wantsChat: false, available: false, queueSince: null } }).catch(() => {});
+    }
+    return NextResponse.json({ available: false, state: participant.currentChatId ? 'CHATTING' : 'OFFLINE',
+      currentChatId: participant.currentChatId, hostRetired: true });
+  }
   if (heartbeat) {
     if (u.availableForRandom && participant.state === 'OFFLINE') {
       await db.participant.update({ where: { id: participant.id },

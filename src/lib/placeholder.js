@@ -10,6 +10,14 @@
 // keeping QA during testing cannot trigger the hide early.
 export const PLACEHOLDER_LIMIT = 10;
 export const TOTAL_ACCOUNT_HIDE_THRESHOLD = 50;
+// Host AI chat cutoff (owner Dec 22 2026, corrected same day): the Host
+// stops joining chats once TOTAL accounts reach 500, using the same
+// total definition as placeholder hide (real humans + placeholders;
+// QA/demo/host/admin excluded). Placeholder hide remains 50 — do not
+// conflate the two thresholds.
+export const HOST_CHAT_TOTAL_ACCOUNT_LIMIT = 500;
+export const hostChatAllowed = (totalCount) =>
+  Number(totalCount || 0) < HOST_CHAT_TOTAL_ACCOUNT_LIMIT;
 
 // Account classification: placeholder vs host/demo/QA/admin vs real human.
 // QA patterns cover every test-account naming scheme used so far
@@ -78,6 +86,8 @@ export async function placeholderState(db) {
     hidden: placeholdersShouldHide(totalCount, alreadyHidden),
     hiddenAt,
     threshold: TOTAL_ACCOUNT_HIDE_THRESHOLD,
+    hostChatAllowed: hostChatAllowed(totalCount),
+    hostChatLimit: HOST_CHAT_TOTAL_ACCOUNT_LIMIT,
   };
 }
 

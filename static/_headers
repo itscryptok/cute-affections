@@ -17,3 +17,10 @@
 
 /manifest.webmanifest
   Content-Type: application/manifest+json
+
+/host/*
+  X-Robots-Tag: noindex, nofollow, noarchive
+  Cache-Control: no-store
+
+/addy/*
+  X-Robots-Tag: noindex, nofollow, noarchive
