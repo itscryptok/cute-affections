@@ -1342,8 +1342,13 @@
       var list = data.favorites || [];
       favHandles = {}; list.forEach(function (c) { favHandles[c.handle] = true; });
       document.getElementById('fav-body').innerHTML = list.length
-        ? '<div class="grid">' + list.map(function (c) { return cafCard(c, true); }).join('') + '</div>'
-        : '<p class="card">No favorites yet. Tap ☆ beside a Friend or CAF username in chat or on their profile, or beside a CAF in the <a href="#/cafs">CAF directory</a>. When you join chat, favorite CAFs are matched to you first.</p>';
+        ? '<div class="grid">' + list.map(function (c) {
+            return '<div>' + cafCard(c, true) +
+              '<p><button type="button" class="' + (c.notifyOnline ? '' : 'ghost') + '" data-action="favorite-notify" data-handle="' + esc(c.handle) + '" aria-pressed="' + !!c.notifyOnline + '">' +
+              (c.notifyOnline ? '🔔 On — we will notify you when @' + esc(c.handle) + ' comes online' : '🔕 Notify me when @' + esc(c.handle) + ' comes online') +
+              '</button></p></div>';
+          }).join('') + '</div>'
+        : '<p class="card">No favorites yet. Tap ☆ beside a Friend or CAF username in chat or on their profile, or beside a CAF in the <a href="#/cafs">CAF directory</a>. When you join chat, favorite CAFs are matched to you first. You can also turn on “Notify me when they come online” for any favorite.</p>';
     }).catch(function (e) { if (seq === routeSeq) document.getElementById('fav-body').innerHTML = errorCard(e.message); });
   }
   /* ---------- feed ---------- */
@@ -2699,6 +2704,9 @@
 
   function startRandomChat(seq, root, paymentReturn) {
     var st = null, renderedKey = '', lastMsgSig = '', failures = 0, stopped = false, returnEnded = false;
+    var lastPartnerHandle = null, endedPartnerHandle = null; // Guest chat-end signup prompt (Dec 23)
+    try { var lp = JSON.parse(store.get('ca_last_partner') || 'null');
+      if (lp && lp.handle && Date.now() - (lp.at || 0) < 60 * 60000) lastPartnerHandle = lp.handle; } catch (e) {}
     root.innerHTML = '<div class="waiting-screen">' +
       '<h2>Connecting...</h2><p>Finding someone to connect you to</p>' +
       '<div class="waiting-heart" aria-hidden="true">💜</div>' +
@@ -2716,8 +2724,18 @@
       else if (text) setNotice(text, true);
     }
 
+    // Guest chat-end prompt (owner Dec 23 2026): a Guest who just had
+    // a chat with a registered Friend/CAF is offered signup to
+    // favorite that partner and reconnect; the pending favorite is
+    // added on signup (same store as the in-chat ☆ flow).
+    function guestEndedPrompt() {
+      if (me || !endedPartnerHandle) return '';
+      return '<div class="card"><p><b>Enjoyed that chat?</b> Sign up free to add @' + esc(endedPartnerHandle) +
+        ' to your favorites, so you can reconnect with them in the future — favorites are matched to you first when you join chat.</p>' +
+        '<a class="button" href="#/signup" data-ended-signup="' + esc(endedPartnerHandle) + '">Sign up free to favorite @' + esc(endedPartnerHandle) + '</a></div>';
+    }
     function renderWaiting(priority) {
-      renderedKey = 'waiting:' + (priority ? priority.type : ''); lastMsgSig = '';
+      renderedKey = 'waiting:' + (priority ? priority.type : '') + ':' + (endedPartnerHandle || ''); lastMsgSig = '';
       root.innerHTML = '<div class="waiting-screen">' +
         '<h2>Connecting...</h2>' +
         '<p>' + (priority
@@ -2729,10 +2747,11 @@
         '<p class="error status-line" id="chat-error"></p><p class="ok" id="chat-notice"></p>' +
         (priority ? '<button data-chat-action="skip-priority" style="min-width:220px">Skip priority — match me generally</button>' +
           '<p class="muted">Your tip priority is kept if you skip; it is used only when you are actually matched to that CAF.</p>' : '') +
-        '<button class="ghost" data-chat-action="leave" style="min-width:180px">Stop waiting</button></div>';
+        '<button class="ghost" data-chat-action="leave" style="min-width:180px">Stop waiting</button>' + guestEndedPrompt() + '</div>';
     }
     function renderIdleEnded(reason) {
-      renderedKey = 'idle-ended:' + (reason || ''); lastMsgSig = '';
+      if (!me && lastPartnerHandle) endedPartnerHandle = lastPartnerHandle;
+      renderedKey = 'idle-ended:' + (reason || '') + ':' + (endedPartnerHandle || ''); lastMsgSig = '';
       root.innerHTML = '<div class="waiting-screen">' +
         '<h2>Chat ended</h2>' +
         '<p>' + (paymentReturn
@@ -2743,7 +2762,7 @@
         '<div class="waiting-heart" aria-hidden="true">💜</div>' +
         '<p class="error status-line" id="chat-error"></p><p class="ok" id="chat-notice"></p>' +
         '<button data-chat-action="requeue" style="min-width:220px">Find someone new</button>' +
-        '<button class="ghost" data-chat-action="leave" style="min-width:180px">Leave</button></div>';
+        '<button class="ghost" data-chat-action="leave" style="min-width:180px">Leave</button>' + guestEndedPrompt() + '</div>';
     }
     function partnerActions(p, myRole) {
       // Suggest is the CAF's own action; tip/subscribe icons for the
@@ -2812,12 +2831,19 @@
       st = d; failures = 0;
       if (d.chatId) store.set('ca_chat_id', d.chatId); else if (d.status === 'idle') store.set('ca_chat_id', null);
       if (d.status === 'idle') {
-        var ikey = 'idle-ended:' + (d.endReason || d.partnerLeftReason || '');
+        var ikey = 'idle-ended:' + (d.endReason || d.partnerLeftReason || '') + ':' + (lastPartnerHandle || '');
         if (renderedKey !== ikey) renderIdleEnded(d.endReason || d.partnerLeftReason);
       } else if (d.status === 'waiting') {
-        var wkey = 'waiting:' + (d.priority ? d.priority.type : '');
+        if (d.partnerLeft && !me && lastPartnerHandle) endedPartnerHandle = lastPartnerHandle;
+        var wkey = 'waiting:' + (d.priority ? d.priority.type : '') + ':' + (endedPartnerHandle || '');
         if (renderedKey !== wkey) renderWaiting(d.priority);
       } else if (d.status === 'chatting' && d.partner) {
+        // Remember a registered partner (never the Host) for the
+        // Guest chat-end favorite prompt.
+        if (d.partner.handle && d.partner.handle !== 'cuteyea_host') {
+          lastPartnerHandle = d.partner.handle;
+          store.set('ca_last_partner', JSON.stringify({ handle: lastPartnerHandle, at: Date.now() }));
+        } else if (!d.partner.handle) { lastPartnerHandle = null; store.set('ca_last_partner', null); }
         var key = 'chat:' + (d.chatId || '') + ':' + (d.partner.handle || d.partner.displayName);
         if (key !== renderedKey) renderChat(d.partner);
         var idleEl = document.getElementById('chat-idle-warning');
@@ -2922,6 +2948,12 @@
       });
     }
     root.addEventListener('click', function (e) {
+      var signupLink = e.target.closest('[data-ended-signup]');
+      if (signupLink) {
+        store.set('ca_pending_favorite', JSON.stringify({
+          handle: signupLink.getAttribute('data-ended-signup'), returnChat: false, at: Date.now() }));
+        return;
+      }
       var btn = e.target.closest('[data-chat-action]');
       if (!btn || !st) return;
       var action = btn.getAttribute('data-chat-action');
@@ -2930,7 +2962,7 @@
         post('/api/random', { action: 'leave' }, { timeout: 8000, noWake: true }).catch(function () {})
           .then(function () { location.hash = '#/'; });
       } else if (action === 'requeue') {
-        returnEnded = false; setNotice(''); act('start');
+        returnEnded = false; endedPartnerHandle = null; setNotice(''); act('start');
       } else if (action === 'next') {
         setNotice(''); act('next');
       } else if (action === 'skip-priority') {
@@ -3606,7 +3638,7 @@
       '<p><b>What a CAF subscription gives you:</b> a private diary DM with that CAF, priority matching to them first next time you log on (when they are available), and surprise check-ins &amp; jokes in your diary DM (on by default, turn off anytime). Cancel anytime — access continues to the end of the paid period and cancelling can be undone before then.</p>' +
       '<p>CAF access is always free. A CAF may optionally set a preferred suggested amount, or suggest one while chatting for the Friend to accept or decline. Every tip/subscription is tracked to the recipient CAF account in their earnings ledger: gross amount, <b>20% platform cut</b>, and the CAF 80% before WHOP merchant fees (Whop then deducts its merchant fees, so the Whop balance after fees is lower). Minimum tip is $2. The CAF does not see who tipped them. If a refund is requested, Cuteyea Admin messages the CAF in their one-on-one admin thread in the app so they know why their balance changed, and the CAF can reply there. A payment stays pending until Whop confirms it; pending money is not available to withdraw. No payout form at CAF signup — Whop subaccount setup starts only when a CAF first earns or taps Withdraw, and identity/bank/PayPal/card details are entered on Whop, never in cuteyea. Payments run through Whop checkout (20% platform cut; card details are entered on Whop, never in cuteyea). If Whop checkout is unavailable, no charge is made, nothing unlocks and no payout is recorded — please try again shortly.</p></div>' +
       '<div class="card"><h3 style="margin-top:0">Sample CAFs</h3><p><b>Sample CAFs</b> are clearly labelled placeholder profiles, not real people — they never come online, chat, or receive tips/subscriptions, and they hide away once total accounts reach 50.</p></div>' +
-      '<div class="card"><h3 style="margin-top:0">Reviews, favorites, share &amp; issues</h3><p>Homepage <b>Reviews</b> are sample-labelled until approved real reviews replace them; you can write a review for admin approval. Registered users can favorite a Friend or CAF with ☆/★ (Guests must sign up first, and a Guest partner must register as a Friend or CAF before they can be favorited — only CAFs can be tipped). When a Friend joins chat they are connected first to a favorite CAF, then a CAF they have tipped before, then any CAF, then a favorite Friend, then any Friend, then a Guest. <b>Share this app</b> and <b>Report an issue</b> are below Reviews on the homepage and in the menu; reported app issues go to admins separately from reports about a user.</p></div>' +
+      '<div class="card"><h3 style="margin-top:0">Reviews, favorites, share &amp; issues</h3><p>Homepage <b>Reviews</b> are sample-labelled until approved real reviews replace them; you can write a review for admin approval. Registered users can favorite a Friend or CAF with ☆/★ (Guests must sign up first, and a Guest partner must register as a Friend or CAF before they can be favorited — only CAFs can be tipped). When a Friend joins chat they are connected first to a favorite CAF, then a CAF they have tipped before, then any CAF, then a favorite Friend, then any Friend, then a Guest. When a CAF joins chat they are connected first to a subscriber, then someone who tipped or favorited them, then any Friend, then a favorite CAF, then any CAF, then a Guest. On your Favorites page you can turn on “Notify me when they come online” for any favorite. <b>Share this app</b> and <b>Report an issue</b> are below Reviews on the homepage and in the menu; reported app issues go to admins separately from reports about a user.</p></div>' +
       '<div class="card"><p style="margin:0">New here? <a href="#/about"><b>About cuteyea</b></a> · <a href="#/cafs"><b>Meet the CAFs</b></a> · <a href="#/chat"><b>Start chatting</b></a></p></div>',
     rules: "<h1>Rules \u2014 Spontaneous chats, platonic companions</h1><div class=\"card\">" +
       "<p><b>Platonic friendship only.</b> No romance, flirting, dating, sexual content, photos for attraction, meetings, or contact outside Cute Affections.</p>" +
@@ -3703,6 +3735,18 @@
         btn.setAttribute('data-liked', d.liked ? '1' : '');
         btn.textContent = (d.liked ? '♥ ' : '♡ ') + count;
       }).catch(function () { location.hash = '#/login'; });
+    } else if (action === 'favorite-notify') {
+      if (!me) { showFavGuestMsg(handle); return; }
+      var turningOn = btn.getAttribute('aria-pressed') !== 'true';
+      btn.disabled = true;
+      post('/api/favorites', { handle: handle, notifyOnline: turningOn }).then(function (d) {
+        btn.disabled = false;
+        btn.setAttribute('aria-pressed', !!d.notifyOnline);
+        btn.className = d.notifyOnline ? '' : 'ghost';
+        btn.textContent = d.notifyOnline
+          ? (d.online ? '🔔 On — @' + handle + ' is online now' : '🔔 On — we will notify you when @' + handle + ' comes online')
+          : '🔕 Notify me when @' + handle + ' comes online';
+      }).catch(function () { btn.disabled = false; });
     } else if (action === 'favorite-guest') {
       showFavGuestPartnerMsg();
     } else if (action === 'favorite') {
