@@ -139,21 +139,21 @@ test('reconciliation wired into earnings + admin, webhook child events repaired 
 });
 
 import { MIN_TIP_CENTS, MAX_TIP_CENTS, whopBalanceCents } from '../src/lib/whop.js';
-test('$3 minimum tip + 80% before WHOP merchant fees display (Dec 23)', async () => {
-  assert.equal(MIN_TIP_CENTS, 300);
+test('$2 minimum tip + 80% before WHOP merchant fees display (Dec 23)', async () => {
+  assert.equal(MIN_TIP_CENTS, 200);
   assert.equal(MAX_TIP_CENTS, 50000);
   const { readFileSync } = await import('node:fs');
   const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
   const route = read('src/app/api/tip/route.js');
   assert.ok(route.includes('amt < MIN_TIP_CENTS'));
-  assert.ok(route.includes("'Tip must be between $3 and $500.'"));
+  assert.ok(route.includes("'Tip must be between $2 and $500.'"));
   const app = read('static/app.js');
   assert.ok(app.includes('Your 80% before WHOP merchant fees'));
   assert.ok(app.includes('Whop balance after WHOP merchant fees'));
-  assert.ok(app.includes('min="3" max="500"'));
-  assert.ok(app.includes('amount < 300'));
+  assert.ok(app.includes('min="2" max="500"'));
+  assert.ok(app.includes('amount < 200'));
   assert.ok(!app.includes('Net withdrawable'));
-  assert.ok(read('src/components/random-ui.js').includes('min="3"'));
+  assert.ok(read('src/components/random-ui.js').includes('min="2"'));
   assert.ok(read('src/lib/earnings.js').includes('beforeWhopFeesCents'));
   assert.ok(read('src/lib/earnings.js').includes('getWhopAccountBalance'));
 });
