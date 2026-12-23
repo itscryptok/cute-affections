@@ -367,7 +367,7 @@ received or Withdraw/Set-up-payouts tap flips onboarding to pending;
 identity + bank/PayPal/card are entered on Whop hosted pages, never in
 cuteyea. Platform cut is fixed **20%** in `src/lib/whop.js` (old env
 values cannot override). Subs tab shows CAF earnings: gross tips/subs,
-20% cut, net withdrawable, available now, pending, ledger, withdrawal
+20% cut, CAF 80% before WHOP merchant fees, Whop balance after WHOP merchant fees (read back from Whop when available), available now, pending, ledger, withdrawal
 requests (`PayoutRequest`, lazy DDL). API: `GET/POST /api/earnings`
 (setup-payouts|withdraw), webhook stub `POST /api/webhooks/whop`
 (untrusted until signature verification wired). **Mock until owner
@@ -427,3 +427,15 @@ cuteyea-shell-v53, precache + network-first core include splash.js.
 Guard: `tests/pwa-static.test.mjs` (no inline executable scripts in
 static pages, splash 3s, manifest/icons, SW precache, viewport,
 canonical/OG, earn line, reviews carousel, active-chats line).
+
+
+## Earnings display + $3 minimum tip (Dec 23 2026)
+Owner-approved: minimum tip is **$3** (server `MIN_TIP_CENTS=300` in
+`src/lib/whop.js`, static + Next tip modals). Local `netCents` is only
+the CAF **80% before WHOP merchant fees** and is labelled exactly that
+in earnings, ledger, tips received/sent, notifications and admin —
+never "net withdrawable". `earningsFor` also reads the CAF Whop
+subaccount balance (`getWhopAccountBalance`, current breakdown +
+legacy shapes) and shows the after-fee total/available/pending when
+Whop answers; otherwise a dash, no invented amount. (Dec 22 Host:
+$1+$2 tips = $2.40 before WHOP merchant fees, $1.55 after fees.)
