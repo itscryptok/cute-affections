@@ -4,7 +4,7 @@ import { addySession } from '@/lib/addy';
 import { listActivity } from '@/lib/activity';
 import { listReviewsForAdmin } from '@/lib/reviews';
 import { listContactMessagesForAdmin } from '@/lib/contact';
-import { buildFlaggedReports } from '@/lib/reports';
+import { buildFlaggedReports, getEmailUsage } from '@/lib/reports';
 import { reconcileAllPending } from '@/lib/whop-reconcile';
 
 export const dynamic = 'force-dynamic';
@@ -109,6 +109,7 @@ export async function GET(req) {
 
   const kinds = { human: 0, demo: 0, qa: 0, host: 0, admin: 0, placeholder: 0 };
   const phState = await placeholderState(db).catch(() => null);
+  const emailUsage = await getEmailUsage(db).catch(() => null);
   for (const u of userRows) kinds[u.kind] = (kinds[u.kind] || 0) + 1;
   const humanCafs = userRows.filter((u) => u.kind === 'human' && u.role === 'CAF' && u.status !== 'DELETED').length;
 
@@ -156,6 +157,7 @@ export async function GET(req) {
       pendingReviews: reviews.filter((r) => r.status === 'PENDING').length,
       contactMessages: contactMessages.length,
       newContactMessages: contactMessages.filter((m) => m.status === 'NEW').length,
+      emailUsage,
     },
     reviews,
     contactMessages,
