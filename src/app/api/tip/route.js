@@ -47,7 +47,7 @@ export async function POST(req) {
   if (!isCaf(recipient)) return NextResponse.json({ error: 'Tips go to a registered CAF only.' }, { status: 403 });
   if (user && recipient.id === user.id) return NextResponse.json({ error: 'You cannot tip yourself.' }, { status: 400 });
   const amt = Math.round(Number(amountCents));
-  if (!amt || amt < MIN_TIP_CENTS || amt > MAX_TIP_CENTS) return NextResponse.json({ error: 'Tip must be between $3 and $500.' }, { status: 400 });
+  if (!amt || amt < MIN_TIP_CENTS || amt > MAX_TIP_CENTS) return NextResponse.json({ error: 'Tip must be between $2 and $500.' }, { status: 400 });
 
   const tipId = crypto.randomUUID();
   const inChat = !!(chatId || participant.currentChatId);
