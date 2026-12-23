@@ -436,3 +436,67 @@ export function classifyWhopEvent(event = {}) {
   if (/payment|charge|tip/i.test(type)) return 'PAYMENT';
   return 'UNKNOWN';
 }
+
+// --- Payment reconciliation (Dec 22 2026) ---
+// Direct charges land on the CAF subaccount, so a platform webhook
+// without child_resource_events=true never sees payment.succeeded
+// (the $1 Host tip charged but stayed PENDING_PAYMENT). Reconciliation
+// reads the subaccount's payments back from Whop and settles matches;
+// ensureWhopWebhookChildEvents repairs the webhook for future events.
+const moneyCents = (v) => {
+  if (v == null) return null;
+  const n = typeof v === 'object' ? Number(v.amount) : Number(v);
+  return Number.isFinite(n) ? Math.round(Math.abs(n) * 100) : null;
+};
+export function whopPaymentAmountCents(p = {}) {
+  return moneyCents(p.total) ?? moneyCents(p.subtotal) ?? moneyCents(p.amount_charged) ?? moneyCents(p.amount);
+}
+export function whopPaymentMetadata(p = {}) {
+  return p.metadata || p.checkout_configuration?.metadata || {};
+}
+export function isWhopPaymentSucceeded(p = {}) {
+  const status = String(p.status || '').toLowerCase();
+  const sub = String(p.substatus || '').toLowerCase();
+  if (/refund|fail|cancel|void|dispute/.test(sub) || /refund|void/.test(status)) return false;
+  return status === 'paid' || sub === 'succeeded';
+}
+// Pure matcher (unit-tested): a Whop payment settles a pending local
+// row only on exact metadata reference or checkout id, exact amount,
+// and succeeded state. Account must match when both sides name it.
+export function whopPaymentMatches(p, { kind, referenceId, checkoutId, amountCents, accountId } = {}) {
+  if (!p || !isWhopPaymentSucceeded(p) || !/^pay_/.test(String(p.id || ''))) return false;
+  if (accountId && p.account_id && String(p.account_id) !== String(accountId)) return false;
+  if (amountCents != null && whopPaymentAmountCents(p) !== Number(amountCents)) return false;
+  const meta = whopPaymentMetadata(p);
+  const metaRef = kind === 'tip' ? meta.cuteyea_tip_id : meta.cuteyea_subscription_id;
+  if (referenceId && metaRef && String(metaRef) === String(referenceId)) return true;
+  const pCheckout = p.checkout_configuration_id || p.checkout_configuration?.id || null;
+  return !!(checkoutId && pCheckout && String(pCheckout) === String(checkoutId));
+}
+export async function listWhopPayments(accountId) {
+  if (whopMode() === 'mock' || !isWhopAccountId(accountId)) return [];
+  const data = await whopFetch(`/payments?account_id=${encodeURIComponent(accountId)}`, { method: 'GET' });
+  return Array.isArray(data?.data) ? data.data : Array.isArray(data) ? data : [];
+}
+let webhookRepair = null;
+export function ensureWhopWebhookChildEvents() {
+  if (whopMode() === 'mock') return Promise.resolve({ ok: false, reason: 'mock' });
+  if (!webhookRepair) {
+    webhookRepair = (async () => {
+      const data = await whopFetch('/webhooks', { method: 'GET' });
+      const hooks = Array.isArray(data?.data) ? data.data : Array.isArray(data) ? data : [];
+      const ours = hooks.filter((h) => String(h.url || '').includes('/api/webhooks/whop'));
+      let repaired = 0;
+      for (const h of ours) {
+        if (h.child_resource_events === true && h.enabled !== false) continue;
+        await whopFetch(`/webhooks/${encodeURIComponent(h.id)}`, {
+          method: 'PATCH',
+          body: { child_resource_events: true, enabled: true, api_version_date: apiVersionDate() },
+        });
+        repaired += 1;
+      }
+      return { ok: true, found: ours.length, repaired };
+    })().catch((e) => { webhookRepair = null; return { ok: false, reason: blockReason(e) }; });
+  }
+  return webhookRepair;
+}
