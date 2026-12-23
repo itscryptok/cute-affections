@@ -113,7 +113,7 @@ export async function POST(req) {
     await audit(me, 'PAYMENT_REFUND', 'PAYMENT', r.ledgerId, {
       targetHandle: r.recipientHandle || null,
       detail: r.duplicate ? 'Refund already recorded (duplicate request, no second refund)'
-        : `Refunded $${((r.amountCents||0)/100).toFixed(2)} ${r.type} to payer via ${r.mock ? 'mock' : 'Whop'}; CAF net $${((r.netCents||0)/100).toFixed(2)} and platform cut $${((r.platformCutCents||0)/100).toFixed(2)} reversed in ledger/earnings`,
+        : `Refunded $${((r.amountCents||0)/100).toFixed(2)} ${r.type} to payer via ${r.mock ? 'mock' : 'Whop'}; CAF 80% before WHOP merchant fees $${((r.netCents||0)/100).toFixed(2)} and platform cut $${((r.platformCutCents||0)/100).toFixed(2)} reversed in ledger/earnings`,
       note: cleanNote,
     });
     return NextResponse.json(r);
