@@ -6,6 +6,7 @@ import { listReviewsForAdmin } from '@/lib/reviews';
 import { listContactMessagesForAdmin } from '@/lib/contact';
 import { buildFlaggedReports, getEmailUsage } from '@/lib/reports';
 import { reconcileAllPending } from '@/lib/whop-reconcile';
+import { adminChatUnreadTotal } from '@/lib/admin-chat';
 
 export const dynamic = 'force-dynamic';
 const guestLabel = (label) => String(label || '').replace(/^Stranger\b/, 'Guest');
@@ -110,6 +111,7 @@ export async function GET(req) {
   const kinds = { human: 0, demo: 0, qa: 0, host: 0, admin: 0, placeholder: 0 };
   const phState = await placeholderState(db).catch(() => null);
   const emailUsage = await getEmailUsage(db).catch(() => null);
+  const adminChatUnread = await adminChatUnreadTotal().catch(() => 0);
   for (const u of userRows) kinds[u.kind] = (kinds[u.kind] || 0) + 1;
   const humanCafs = userRows.filter((u) => u.kind === 'human' && u.role === 'CAF' && u.status !== 'DELETED').length;
 
@@ -158,6 +160,7 @@ export async function GET(req) {
       contactMessages: contactMessages.length,
       newContactMessages: contactMessages.filter((m) => m.status === 'NEW').length,
       emailUsage,
+      adminChatUnread,
     },
     reviews,
     contactMessages,
