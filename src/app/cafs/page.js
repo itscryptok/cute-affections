@@ -3,7 +3,7 @@ import { Badge, Avatar } from '@/components/ui';
 import { isOnlineNow } from '@/lib/presence-online';
 import { placeholderState, visibleInDirectory } from '@/lib/placeholder';
 import { sortOnlineFirst } from '@/lib/presence-counts';
-export const metadata={title:'CAF — registered Cute Affection Friends',description:'Browse and filter registered Cute Affection Friends (CAFs) by timezone, language and who is online now. Platonic diary companionship — connect without cheating.'};
+export const metadata={title:'CAF — registered Cute Affection Friends',description:'Browse and filter registered Cute Affection Friends (CAFs) by timezone, language and who is online now. Spontaneous chats intended for platonic companionship.'};
 export const dynamic='force-dynamic';
 export default async function Cafs({searchParams}){
   const sp = await searchParams;
