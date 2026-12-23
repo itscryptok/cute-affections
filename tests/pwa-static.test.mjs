@@ -122,6 +122,7 @@ test('homepage read more expand: chat-buddy text hidden on landing, fancy box on
     assert.ok(!src.includes('Guest, Friend or CAF?'));
     assert.ok(src.includes('home-desc-box'));
     assert.ok(src.includes('You can build the right chat-buddy companionship'));
+    assert.ok(src.includes('through healthy, platonic conversations, without the expectation of a date or romantic involvement.'));
     assert.ok(src.includes('Some folks that you\'ll meet here on this app are gifted with the special ability to share true uplifting words, exhilarating jokes and on-point life perspectives. You can build the right chat-buddy companionship and learn'));
   }
   assert.ok(read('static/index.html').includes('id="home-intro" hidden'));
