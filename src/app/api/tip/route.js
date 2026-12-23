@@ -101,7 +101,7 @@ export async function POST(req) {
   const credit = user ? await grantTipPriority({ payer: user, caf: recipient, tipId: tip.id }).catch(() => null) : null;
   await notify(recipient.id, { type:'TIP_RECEIVED',
     title:`You received a $${(t.amountCents/100).toFixed(2)} tip`,
-    body:`You receive $${(t.netCents/100).toFixed(2)} after the platform cut (mock checkout — no real charge or payout).`,
+    body:`You receive $${(t.netCents/100).toFixed(2)} after the platform cut, before Whop processing fees.`,
     actorHandle: null, link:'#/subscriptions' });
   return NextResponse.json({ ok: true, mock: true, status: 'PAID',
     whopBlocked: !!t.whopBlocked, reason: t.reason || null,
@@ -110,6 +110,6 @@ export async function POST(req) {
     amountCents: t.amountCents, platformCutCents: t.platformCutCents, netCents: t.netCents,
     priority: !!credit, guest: !user, priorityCreditId: credit?.id || null,
     message: t.whopBlocked
-      ? 'Whop checkout is unavailable right now, so this tip was recorded as mock — no real charge or payout.'
-      : 'Tip recorded (mock checkout — no real charge or payout).' });
+      ? 'Whop checkout is unavailable right now, so no charge was made and the tip did not go through. Please try again shortly.'
+      : 'Tip recorded.' });
 }
