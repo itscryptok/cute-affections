@@ -2,7 +2,7 @@
 // Recipient is always derived server-side from the CAF account row; the
 // client only names a handle/amount. Payments are MOCK until the Whop
 // payout/cut-% human loop closes — ledger rows say so (mock=true).
-import { db } from './db';
+import { db } from './db.js';
 
 // Placeholder Sample CAFs never receive tips/subscriptions.
 export const isCaf = (u) => !!u && u.role === 'CAF' && u.status === 'ACTIVE' && !u.placeholder;
