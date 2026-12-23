@@ -7,6 +7,7 @@
 import crypto from 'crypto';
 import { db } from './db.js';
 import { payoutState, ensureLazySubaccount, requestWithdrawal } from './whop.js';
+import { reconcilePendingForRecipient } from './whop-reconcile.js';
 
 let tableReady = null;
 export function ensurePayoutTable() {
@@ -74,6 +75,8 @@ export async function listWithdrawals(userId) {
 }
 
 export async function earningsFor(user) {
+  // Settle any Whop-paid rows whose webhook never arrived first.
+  await reconcilePendingForRecipient(user).catch(() => {});
   const [rows, withdrawals, pendingTips] = await Promise.all([
     db.paymentLedger.findMany({ where: { recipientUserId: user.id }, orderBy: { createdAt: 'desc' }, take: 500 }).catch(() => []),
     listWithdrawals(user.id).catch(() => []),
