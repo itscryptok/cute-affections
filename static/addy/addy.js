@@ -233,7 +233,13 @@
       '<div class="stat"><b>' + o.friends + '</b><span>Friends</span></div>' +
       '<div class="stat"><b>' + o.activeGuestSessions + '</b><span>guests active (10 min)</span></div>' +
       '<div class="stat"><b>' + o.activeSubscriptions + '</b><span>active subscriptions</span></div>' +
+      (o.emailUsage && o.emailUsage.today
+        ? '<div class="stat"><b>' + o.emailUsage.today.total + ' / ' + o.emailUsage.dailyLimit + '</b><span>Resend emails today (' +
+          o.emailUsage.today.verification + ' verification)' + (o.emailUsage.alert ? ' — ALERT' : '') + '</span></div>'
+        : '') +
       '</div>' +
+      (o.emailUsage && o.emailUsage.alert
+        ? '<p class="muted"><b>' + esc(o.emailUsage.message) + '</b></p>' : '') +
       '<p class="muted">Accounts: ' + o.kinds.human + ' human · ' + o.kinds.demo + ' demo · ' +
       o.kinds.qa + ' QA · ' + o.kinds.host + ' host · ' + o.kinds.admin + ' admin' +
       (o.placeholders ? ' · ' + o.placeholders.count + ' sample CAF placeholders (' +
