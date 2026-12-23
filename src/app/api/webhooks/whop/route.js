@@ -29,7 +29,7 @@ export async function POST(req) {
   try { event = JSON.parse(rawBody || '{}'); } catch { /* verified but unparseable: ack, no-op */ }
   const kind = classifyWhopEvent(event);
   const data = event.data || event;
-  const meta = data.metadata || event.metadata || {};
+  const meta = data.metadata || data.checkout_configuration?.metadata || event.metadata || {};
   let handled = 'ignored';
   try {
     if (kind === 'PAYMENT_SUCCEEDED' && meta.cuteyea_kind === 'tip' && meta.cuteyea_tip_id) {
