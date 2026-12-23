@@ -2003,7 +2003,7 @@
   function viewMessages(seq) {
     if (!requireLogin()) return;
     app.innerHTML = '<div class="screen-head"><h1>Messages</h1>' +
-      '<p>Diary DMs unlock with an active subscription. Admins can read messages for safety. Contact details are blocked.</p>' +
+      '<p>Diary DMs unlock with an active subscription. Messages from Cuteyea Admin (including refund updates) open here too — no subscription needed to reply. Admins can read messages for safety. Contact details are blocked.</p>' +
       '<p style="margin-top:10px"><a class="button ghost-link" href="#/conversations">Conversations by username</a></p></div>' +
       '<div id="threads-body">' + connectingCard('your messages') + '</div>';
     reloadView = function () { viewMessages(seq); };
@@ -2021,7 +2021,7 @@
         var other = t.other || t.user || t.partner || t.caf || t.client || {};
         var sub = t.subscription || t.sub || {};
         var status = sub.status || t.subscriptionStatus || t.status || '';
-        var active = status === 'ACTIVE' || t.subscribed === true || t.active === true || t.dmUnlocked === true;
+        var active = status === 'ACTIVE' || t.subscribed === true || t.active === true || t.dmUnlocked === true || t.isAdminPartner === true;
         return '<div class="card row">' + avatar(other) + '<div style="flex:1">' +
           '<a href="#/messages/' + encodeURIComponent(other.handle || '') + '"><b>' + esc(other.displayName) + '</b></a>' + badge(other.role) +
           '<div class="muted">@' + esc(other.handle) + (status ? ' · subscription ' + esc(status) : '') + '</div>' +
@@ -2044,7 +2044,8 @@
     if (!messages.length) return '<div class="chat-empty"><img src="logo.png" alt=""><p>No messages yet — write your first diary entry.</p></div>';
     return messages.map(function (m) {
       var chip = m.kind === 'CHECKIN' ? '<div class="msg-kind">☀ Surprise check-in</div>'
-        : m.kind === 'JOKE' ? '<div class="msg-kind">😊 A little joke for you</div>' : '';
+        : m.kind === 'JOKE' ? '<div class="msg-kind">😊 A little joke for you</div>'
+        : m.kind === 'ADMIN' ? '<div class="msg-kind">Cuteyea Admin</div>' : '';
       return '<div class="msg ' + (dmMine(m) ? 'mine' : '') + '">' + chip + '<div>' + esc(m.body) + '</div>' +
         '<div class="msg-time">' + esc(fmtDate(m.createdAt || m.at)) + '</div></div>';
     }).join('');
@@ -2087,9 +2088,12 @@
             ? '<div class="gate-screen"><div class="card"><b>🔒 Diary DM locked.</b><p>Private DMs open only with an active subscription' +
               ((sub || data.subscriptionStatus) ? ' (yours is cancelled)' : '') + '.</p>' +
               '<a class="button" href="' + profileHref(other.handle) + '">Go to profile to subscribe</a></div></div>'
-            : '<div class="chat-messages" id="dm-list">' + dmHtml(messages) + '</div>' +
+            : (data.isAdminPartner === true
+              ? '<p class="chat-safety">This is your official one-on-one thread with <b>Cuteyea Admin</b>. We use it for account and payment updates — including telling you when a refund is requested — and you can reply here anytime. No subscription is needed.</p>'
+              : '') +
+              '<div class="chat-messages" id="dm-list">' + dmHtml(messages) + '</div>' +
               '<form class="composer" id="dm-form"><p class="error status-line" data-form-error></p>' +
-              '<div class="composer-row"><textarea name="body" rows="1" placeholder="Write your diary entry…" aria-label="Diary message"></textarea>' +
+              '<div class="composer-row"><textarea name="body" rows="1" placeholder="' + (data.isAdminPartner === true ? 'Reply to Cuteyea Admin…' : 'Write your diary entry…') + '" aria-label="Diary message"></textarea>' +
               '<button class="send-btn" aria-label="Send diary entry">➤</button></div></form>');
         wireMoneyIcons(el.querySelector('[data-money-icons]'), other, {
           subscribed: data.subscribedToPartner === true,
@@ -2171,12 +2175,12 @@
         var handle = c.handle || other.handle || '';
         var subscribed = c.subscribed === true;
         var partnerDeleted = c.partnerDeleted === true || other.status === 'DELETED';
-        var href = (subscribed || partnerDeleted) ? '#/messages/' + encodeURIComponent(handle) : profileHref(handle);
+        var href = (subscribed || partnerDeleted || c.isAdminPartner === true || c.dmUnlocked === true) ? '#/messages/' + encodeURIComponent(handle) : profileHref(handle);
         var preview = c.lastBody
           ? (c.lastMine ? 'You: ' : '') + c.lastBody
           : 'Say hello again…';
         var source = (c.sources || []).map(function (s) {
-          return s === 'dm' ? 'Diary DM' : s === 'random' ? 'Random chat' : s;
+          return s === 'dm' ? 'Diary DM' : s === 'random' ? 'Random chat' : s === 'admin' ? 'Admin chat' : s;
         }).join(' · ');
         return '<a class="card conv-card' + (c.unreadCount ? ' has-unread' : '') + '" href="' + href + '">' + avatar(other, 52) +
           '<span class="conv-main">' +
@@ -2187,6 +2191,7 @@
           '<span class="conv-preview">' + esc(preview) + '</span>' +
           '<span class="conv-status ' + (subscribed ? 'is-sub' : '') + '">' +
           (partnerDeleted ? 'Deleted user — tap to view thread history'
+            : c.isAdminPartner === true ? 'Cuteyea Admin — tap to open your admin chat'
             : subscribed ? 'Subscribed — priority matching next login · tap to open diary DM'
             : c.priority === 'TIP' ? 'Tip priority pending — matched to this CAF first next login'
             : 'Tap to view profile') +
@@ -2366,12 +2371,13 @@
   }
   var NOTIF_ICONS = {
     NEW_DM: '✉', NEW_SUBSCRIBER: '★', OFFER_SUGGESTED: '♥',
-    OFFER_ACCEPTED: '✓', OFFER_DECLINED: '○', TIP_RECEIVED: '💜', CHECKIN_RECEIVED: '☀'
+    OFFER_ACCEPTED: '✓', OFFER_DECLINED: '○', TIP_RECEIVED: '💜', CHECKIN_RECEIVED: '☀',
+    ADMIN_MESSAGE: '🛡', REFUND_NOTICE: '↩'
   };
   function viewNotifications(seq) {
     if (!requireLogin()) return;
     app.innerHTML = '<div class="screen-head"><h1>Notifications</h1>' +
-      '<p>New diary messages, subscribers, offers, tips and surprise check-ins. ' +
+      '<p>New diary messages, subscribers, offers, tips, surprise check-ins and messages from Cuteyea Admin (including refund updates). ' +
       'In-app only for now — no push or email yet.</p></div>' +
       '<div class="row" style="margin-bottom:10px"><button type="button" class="ghost" id="notif-read-all">Mark all read</button>' +
       '<span class="muted" id="notif-count" aria-live="polite"></span></div>' +
@@ -3556,7 +3562,7 @@
       '<div class="card"><h3 style="margin-top:0">Diary, subscribe &amp; tip</h3>' +
       '<p>Chat is free. A subscription unlocks a private diary DM with that CAF plus priority matching; a registered Friend\'s tip earns priority matching (Guests can tip via Whop guest checkout, with no diary, priority or subscription). <b>Amounts are never thrown in your face:</b> you only see a CAF\'s amount after you click <b>Subscribe</b> on their profile page, or tap the subscribe/tip icon below their username in chat (first tap shows the tooltip, tap again to open payment). Only a registered CAF shows those icons — never a Guest, ordinary Friend, Sample CAF, or yourself.</p>' +
       '<p><b>What a CAF subscription gives you:</b> a private diary DM with that CAF, priority matching to them first next time you log on (when they are available), and surprise check-ins &amp; jokes in your diary DM (on by default, turn off anytime). Cancel anytime — access continues to the end of the paid period and cancelling can be undone before then.</p>' +
-      '<p>CAF access is always free. A CAF may optionally set a preferred suggested amount, or suggest one while chatting for the Friend to accept or decline. Every tip/subscription is tracked to the recipient CAF account in their earnings ledger: gross amount, <b>20% platform cut</b>, and the CAF 80% before WHOP merchant fees (Whop then deducts its merchant fees, so the Whop balance after fees is lower). Minimum tip is $3. The CAF does not see who tipped them. A payment stays pending until Whop confirms it; pending money is not available to withdraw. No payout form at CAF signup — Whop subaccount setup starts only when a CAF first earns or taps Withdraw, and identity/bank/PayPal/card details are entered on Whop, never in cuteyea. Payments run through Whop checkout (20% platform cut; card details are entered on Whop, never in cuteyea). If Whop checkout is unavailable, no charge is made, nothing unlocks and no payout is recorded — please try again shortly.</p></div>' +
+      '<p>CAF access is always free. A CAF may optionally set a preferred suggested amount, or suggest one while chatting for the Friend to accept or decline. Every tip/subscription is tracked to the recipient CAF account in their earnings ledger: gross amount, <b>20% platform cut</b>, and the CAF 80% before WHOP merchant fees (Whop then deducts its merchant fees, so the Whop balance after fees is lower). Minimum tip is $3. The CAF does not see who tipped them. If a refund is requested, Cuteyea Admin messages the CAF in their one-on-one admin thread in the app so they know why their balance changed, and the CAF can reply there. A payment stays pending until Whop confirms it; pending money is not available to withdraw. No payout form at CAF signup — Whop subaccount setup starts only when a CAF first earns or taps Withdraw, and identity/bank/PayPal/card details are entered on Whop, never in cuteyea. Payments run through Whop checkout (20% platform cut; card details are entered on Whop, never in cuteyea). If Whop checkout is unavailable, no charge is made, nothing unlocks and no payout is recorded — please try again shortly.</p></div>' +
       '<div class="card"><h3 style="margin-top:0">Sample CAFs</h3><p><b>Sample CAFs</b> are clearly labelled placeholder profiles, not real people — they never come online, chat, or receive tips/subscriptions, and they hide away once total accounts reach 50.</p></div>' +
       '<div class="card"><h3 style="margin-top:0">Reviews, favorites, share &amp; issues</h3><p>Homepage <b>Reviews</b> are sample-labelled until approved real reviews replace them; you can write a review for admin approval. Registered users can favorite a CAF with ☆/★. <b>Share this app</b> and <b>Report an issue</b> are below Reviews on the homepage and in the menu; reported app issues go to admins separately from reports about a user.</p></div>' +
       '<div class="card"><p style="margin:0">New here? <a href="#/about"><b>About cuteyea</b></a> · <a href="#/cafs"><b>Meet the CAFs</b></a> · <a href="#/chat"><b>Start chatting</b></a></p></div>',
