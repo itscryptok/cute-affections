@@ -3,6 +3,7 @@ import { db } from '@/lib/db';
 import { verifyWhopWebhook, classifyWhopEvent, platformCutCentsFor } from '@/lib/whop';
 import { recordLedger, grantTipPriority } from '@/lib/payments';
 import { notify } from '@/lib/notify';
+import { notifyCafOfRefund } from '@/lib/admin-chat';
 export const dynamic = 'force-dynamic';
 
 // Whop webhook (live wiring Dec 21 2026). Standard Webhooks signature
@@ -150,5 +151,8 @@ async function reconcileRefund(data) {
     await db.subscription.updateMany({ where: { id: ledger.subscriptionId },
       data: { status: 'CANCELLED', cancelledAt: new Date(), currentPeriodEnd: new Date(), cancelAtPeriodEnd: false } }).catch(() => {});
   }
+  // Refund awareness: tell the CAF in their admin thread (deduped by
+  // refund reference, so an /addy refund + this webhook send one).
+  await notifyCafOfRefund(ledger).catch(() => null);
   return 'refund-reconciled';
 }
