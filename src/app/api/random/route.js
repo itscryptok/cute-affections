@@ -262,7 +262,7 @@ export async function POST(req) {
         if (!blocked) await db.randomMessage.update({ where: { id: offer.id }, data: { offerStatus: 'ACCEPTED' } });
         if (!live && !blocked) await notify(cafUser.id, { type:'OFFER_ACCEPTED',
           title:`${user.displayName} accepted your $${offer.offerPriceCents/100}/month suggestion`,
-          body:'They are now your subscriber — your diary DM with them is open. (Mock checkout — no real charge or payout.)',
+          body:'They are now your subscriber — your diary DM with them is open. ',
           actorHandle: user.handle, link:`#/messages/${user.handle}` });
       }
     }
