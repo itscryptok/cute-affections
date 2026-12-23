@@ -106,3 +106,79 @@ test('server gate wired: random, presence, matcher, host helper', () => {
   assert.ok(read('host-caf/host_caf.py').includes('hostRetired'));
   assert.ok(read('static/app.js').includes('stops joining chats once total accounts reach 500'));
 });
+
+/* Resend email usage alert at 80/day (owner Dec 23 2026) */
+const { buildEmailUsage, getEmailUsage, EMAIL_ALERT_AT, EMAIL_DAILY_LIMIT } =
+  await import('../src/lib/reports.js');
+
+test('email usage: counts verification + reset + contact; alert at 80/day', () => {
+  assert.equal(EMAIL_ALERT_AT, 80);
+  assert.equal(EMAIL_DAILY_LIMIT, 100);
+  const ok = buildEmailUsage({ verificationToday: 79 });
+  assert.equal(ok.today.total, 79);
+  assert.equal(ok.today.verification, 79);
+  assert.equal(ok.alert, false);
+  assert.equal(ok.level, 'ok');
+  assert.equal(ok.remainingToday, 21);
+  const warn = buildEmailUsage({
+    verificationToday: 70, passwordResetToday: 6, contactToday: 4,
+    verificationMonth: 900, passwordResetMonth: 50, contactMonth: 25,
+  });
+  assert.equal(warn.today.total, 80);
+  assert.equal(warn.alert, true);
+  assert.equal(warn.level, 'warning');
+  assert.equal(warn.month.total, 975);
+  assert.match(warn.message, /80 of 100/);
+  assert.match(warn.message, /70 verification/);
+  const crit = buildEmailUsage({ verificationToday: 100 });
+  assert.equal(crit.alert, true);
+  assert.equal(crit.level, 'critical');
+  assert.equal(crit.remainingToday, 0);
+  assert.match(crit.message, /may be blocked/);
+});
+
+test('email usage: getEmailUsage counts AuthToken verification rows (UTC day/month)', async () => {
+  const calls = [];
+  const fakeDb = {
+    authToken: { count: async ({ where }) => {
+      calls.push(where);
+      if (where.purpose === 'VERIFY_EMAIL') {
+        return where.createdAt.gte.getUTCDate() === 1 ? 300 : 85;
+      }
+      return 2;
+    } },
+    contactMessage: { count: async () => 1 },
+  };
+  const usage = await getEmailUsage(fakeDb, new Date('2026-12-23T12:00:00Z'));
+  assert.equal(usage.today.verification, 85);
+  assert.equal(usage.today.total, 88);
+  assert.equal(usage.alert, true);
+  assert.equal(usage.month.verification, 300);
+  assert.ok(calls.some((w) => w.purpose === 'VERIFY_EMAIL'
+    && w.createdAt.gte.toISOString() === '2026-12-23T00:00:00.000Z'));
+  assert.ok(calls.some((w) => w.purpose === 'VERIFY_EMAIL'
+    && w.createdAt.gte.toISOString() === '2026-12-01T00:00:00.000Z'));
+  // DB failure fails soft to zero, never breaks /host or /addy.
+  const broken = { authToken: { count: async () => { throw new Error('db down'); } } };
+  const zero = await getEmailUsage(broken, new Date('2026-12-23T12:00:00Z'));
+  assert.equal(zero.today.total, 0);
+  assert.equal(zero.alert, false);
+});
+
+test('email usage wired into /host payload + page and /addy overview', () => {
+  const payload = hostReportsPayload({
+    contactMessages: [], flagged: [], gate: null,
+    emailUsage: buildEmailUsage({ verificationToday: 81 }),
+  });
+  assert.equal(payload.emailUsage.alert, true);
+  assert.equal(payload.counts.emailToday, 81);
+  assert.equal(payload.counts.emailVerificationToday, 81);
+  assert.equal(payload.counts.emailAlert, true);
+  assert.ok(!/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i.test(JSON.stringify(payload.emailUsage)), 'no addresses in usage payload');
+  const hostJs = read('static/host/host.js');
+  assert.ok(hostJs.includes('Email (Resend)'));
+  assert.ok(hostJs.includes('verification today'));
+  assert.ok(read('src/app/api/host/reports/route.js').includes('getEmailUsage'));
+  assert.ok(read('src/app/api/addy/data/route.js').includes('emailUsage'));
+  assert.ok(read('static/addy/addy.js').includes('Resend emails today'));
+});
