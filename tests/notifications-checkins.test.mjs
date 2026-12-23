@@ -41,9 +41,10 @@ test('parseScheduledFor: empty = send now, future ok, past/too-far/invalid rejec
   assert.match(parseScheduledFor('not-a-date', now).error, /not a valid/);
 });
 
-test('notification types cover the Batch 4 list', () => {
+test('notification types cover Batch 4 + admin chat/refund (Dec 23)', () => {
   assert.deepEqual([...NOTIFICATION_TYPES].sort(), [
-    'CHECKIN_RECEIVED', 'NEW_DM', 'NEW_SUBSCRIBER', 'OFFER_ACCEPTED',
-    'OFFER_DECLINED', 'OFFER_SUGGESTED', 'TIP_RECEIVED',
+    'ADMIN_MESSAGE', 'CHECKIN_RECEIVED', 'NEW_DM', 'NEW_SUBSCRIBER',
+    'OFFER_ACCEPTED', 'OFFER_DECLINED', 'OFFER_SUGGESTED', 'REFUND_NOTICE',
+    'TIP_RECEIVED',
   ]);
 });
