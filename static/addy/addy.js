@@ -275,14 +275,14 @@
     var body = document.getElementById('tab-body');
     var rows = data.payments || [];
     body.innerHTML = '<div class="card"><h3>Payments &amp; refunds</h3>' +
-      '<p class="muted">Refund/release returns the full amount to the payer through Whop and reverses the CAF net + 20% platform cut in earnings. ' +
+      '<p class="muted">Refund/release returns the full amount to the payer through Whop and reverses the CAF 80% before WHOP merchant fees + 20% platform cut in earnings. ' +
       'Pending payments cannot be refunded until Whop settles them. Payer details here are admin-only — CAFs never see who paid.</p>' +
       (rows.length ? rows.map(function (r) {
         return '<div class="flag-item"><div class="row">' +
           '<span class="badge' + (r.status === 'REFUNDED' ? ' banned' : r.refundable ? ' open' : '') + '">' + esc(r.status) + '</span>' +
           '<span class="badge">' + esc(r.type) + (r.mock ? ' · mock' : '') + '</span>' +
           '<b>' + money(r.amountCents) + '</b><span class="muted">cut ' + money(r.platformCutCents) +
-          ' · CAF net ' + money(r.netCents) + '</span>' +
+          ' · CAF 80% before WHOP merchant fees ' + money(r.netCents) + '</span>' +
           '<span class="muted">' + esc(fmt(r.createdAt)) + '</span></div>' +
           '<p style="margin:6px 0">From ' + esc(r.payerLabel || 'Guest') + ' to @' + esc(r.recipientHandle || '') + '</p>' +
           (r.refundNote ? '<p class="muted">' + esc(r.refundNote) + '</p>' : '') +
@@ -298,7 +298,7 @@
         var amount = b.getAttribute('data-refund-amount');
         var typed = prompt('Refund ' + amount +
           ' to the payer? This reverses the CAF (@' + b.getAttribute('data-refund-to') +
-          ') net and the platform cut. Type REFUND (in uppercase) to confirm:');
+          ') CAF 80% before WHOP merchant fees and the platform cut. Type REFUND (in uppercase) to confirm:');
         if (typed === null) return;
         if (typed !== 'REFUND') {
           alert('Refund not processed. Type REFUND (in uppercase) to confirm — lowercase will not go through.');
