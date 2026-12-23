@@ -3,10 +3,11 @@ import { cookies, headers } from 'next/headers';
 import { db } from './db';
 import { currentUser } from './auth';
 import { sessionSecret } from './session-token';
-import { pairScore, priorityOf, isAnotherSeeker, isHostParticipant, notePartnerLeft, CHAT_IDLE_MS, chatIdleDeadline, isChatIdle } from './matching';
+import { pairScore, priorityOf, isAnotherSeeker, isHostParticipant, isFriendParticipant, notePartnerLeft, CHAT_IDLE_MS, chatIdleDeadline, isChatIdle } from './matching';
+import { ensureFavoriteTable } from './favorites';
 import { recordActivity } from './activity';
 import { placeholderState, HOST_CHAT_TOTAL_ACCOUNT_LIMIT } from './placeholder';
-export { pairScore, anotherTier, isAnotherSeeker, isHostParticipant, HOST_HANDLE, claimChatSession, chatSessionOwner, releaseChatSession, consumePartnerLeft, consumePartnerLeftNotice, CHAT_IDLE_MS, chatIdleDeadline, isChatIdle } from './matching';
+export { pairScore, anotherTier, friendTier, isFriendParticipant, isAnotherSeeker, isHostParticipant, HOST_HANDLE, claimChatSession, chatSessionOwner, releaseChatSession, consumePartnerLeft, consumePartnerLeftNotice, CHAT_IDLE_MS, chatIdleDeadline, isChatIdle } from './matching';
 
 // Anon token/IP hashing uses the same env-only secret rule as sessions
 // (Batch 5): no dev-secret fallback in production. If the secret is missing
@@ -223,6 +224,15 @@ export async function tryMatchAll() {
       orderBy: { queueSince: 'asc' } });
     if (waiting.length < 2) return;
     const waitingUserIds = waiting.map(w => w.userId).filter(Boolean);
+    // Friend matching order (Dec 23): favorite CAF -> tipped CAF -> any
+    // CAF -> favorite Friend -> any Friend -> Guest. Load both relation
+    // sets for the waiting users only; failures degrade to no preference.
+    await ensureFavoriteTable().catch(() => {});
+    const [favorites, tipped] = waitingUserIds.length ? await Promise.all([
+      db.favorite.findMany({ where: { userId: { in: waitingUserIds } }, select: { userId: true, cafId: true } }).catch(() => []),
+      db.tip.findMany({ where: { payerUserId: { in: waitingUserIds }, status: 'PAID' },
+        select: { payerUserId: true, recipientUserId: true } }).catch(() => []),
+    ]) : [[], []];
     const blocks = waitingUserIds.length > 1
       ? await db.block.findMany({ where: { blockerId: { in: waitingUserIds }, blockedId: { in: waitingUserIds } } })
       : [];
@@ -244,6 +254,14 @@ export async function tryMatchAll() {
     const heldForPriority = (w) => {
       const targets = targetsOf(w);
       if (!targets.length) return false;
+      // A waiting favorite CAF releases the hold (favorite CAF is
+      // matched before a tipped CAF in the Dec 23 Friend order).
+      if (isFriendParticipant(w) && favorites.some(f => f.userId === w.userId && (() => {
+        const t = byUserId.get(f.cafId);
+        return t && t.role === 'CAF' && !isHostParticipant(t) && !blockedPair(w, t) &&
+          !(w.avoidId === t.id && w.avoidUntil && w.avoidUntil > new Date()) &&
+          !(t.avoidId === w.id && t.avoidUntil && t.avoidUntil > new Date());
+      })())) return false;
       if (w.priorityBypassUntil && w.priorityBypassUntil > new Date()) return false;
       // Held unless every target is present-but-blocked/avoided.
       return targets.some(tid => {
@@ -268,7 +286,7 @@ export async function tryMatchAll() {
       const a = waiting[i], b = waiting[j];
       if (blockedPair(a, b)) continue;
       if (avoidBlocks(a, b) || avoidBlocks(b, a)) continue;
-      const score = pairScore(a, b, subs, credits, Date.now(), { hostChatAllowed: gate.allowed });
+      const score = pairScore(a, b, subs, credits, Date.now(), { hostChatAllowed: gate.allowed, favorites, tipped });
       if (score === null) continue;
       const pr = priorityOf(a, b, subs, credits);
       if (!pr && (heldForPriority(a) || heldForPriority(b))) continue;
@@ -283,7 +301,7 @@ export async function tryMatchAll() {
       // Seeker tiers map to 1.2-1.5: below subscription (0) / tip (1)
       // priority, above every general pair (>= 1.5 after released boost,
       // and tier order 2<3<4<5 is preserved inside the mapping).
-      const effScore = pr ? score
+      const effScore = (pr || score < 2) ? score
         : seekerPair ? 1 + score / 10
         : score - ((released(a) || released(b)) ? 0.5 : 0);
       if (!seekerPair && score === 4 && waiting.some(w => w.kind === 'USER' && !isHostParticipant(w) && !heldForPriority(w))) continue;
