@@ -67,3 +67,10 @@ test('crisis flag takes precedence in flagCheck', () => {
   assert.equal(flagCheck('I want to die, kiss me'), CRISIS_REASON);
   assert.equal(flagCheck('hello friend'), null);
 });
+
+test('hotel flag needs invitation context (Dec 22 false positive)', () => {
+  for (const t of ['Staying in the hotel', 'I am staying at a hotel tonight', 'The hotel breakfast was lovely', 'I work at a hotel', 'hotel wifi is slow'])
+    assert.equal(flagCheck(t), null, `should NOT flag: ${t}`);
+  for (const t of ['come to my hotel', 'meet me at the hotel', 'my hotel room is 204', 'book a hotel for us', 'hotel tonight?', 'kiss me'])
+    assert.equal(flagCheck(t), 'romantic/sexual language', `should flag: ${t}`);
+});
