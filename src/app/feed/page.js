@@ -2,7 +2,7 @@ import { db } from '@/lib/db';
 import { currentUser } from '@/lib/auth';
 import { Badge, Avatar, Composer, LikeButton } from '@/components/ui';
 import { placeholderState, visibleInDirectory } from '@/lib/placeholder';
-export const metadata={title:'Feed',description:'Public posts from CAFs and friends — encouragement, small wins and kind words. Connect without cheating.'};
+export const metadata={title:'Feed',description:'Public posts from CAFs and friends — encouragement, small wins and kind words. Spontaneous chats. Platonic companions.'};
 export const dynamic='force-dynamic';
 export default async function Feed(){
   const u = await currentUser().catch(()=>null);
