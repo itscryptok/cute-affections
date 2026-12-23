@@ -207,6 +207,9 @@ model Favorite {
   id        String   @id @default(cuid())
   userId    String
   cafId     String
+  // Dec 23 2026: "notify me when this favorite comes online" toggle.
+  notifyOnline          Boolean   @default(false)
+  lastNotifiedOnlineAt  DateTime?
   createdAt DateTime @default(now())
   @@unique([userId, cafId])
   @@index([userId, createdAt])
