@@ -85,17 +85,17 @@ function TipModal({ partner, onClose }) {
   }
   return <div className="modal-backdrop" onClick={onClose}><div className="modal card" onClick={e => e.stopPropagation()}>
     <h3 style={{ marginTop: 0 }}>Tip my time — @{partner.handle}</h3>
-    {done ? <><p className="ok">{done.message || 'Tip recorded.'} {money(done.amountCents)} to @{done.recipientHandle} via their Whop subaccount; platform cut {money(done.platformCutCents)}, they receive {money(done.netCents)}.</p>
+    {done ? <><p className="ok">{done.message || 'Tip recorded.'} {money(done.amountCents)} to @{done.recipientHandle} via their Whop subaccount; platform cut {money(done.platformCutCents)}, their 80% is {money(done.netCents)} before WHOP merchant fees.</p>
       <button onClick={onClose}>Done</button></>
     : <form onSubmit={submit} className="form">
       <div className="row">{[300, 500, 1000, 2000].map(a =>
         <button type="button" key={a} className={amount === a ? '' : 'ghost'} onClick={() => setAmount(a)}>{money(a)}</button>)}</div>
-      <label>Custom amount (USD)<input type="number" min="1" max="500" step="1" value={amount / 100}
+      <label>Custom amount (USD, minimum $3)<input type="number" min="3" max="500" step="1" value={amount / 100}
         onChange={e => setAmount(Math.round(Number(e.target.value) * 100))} /></label>
       {err && <p className="error">{err}</p>}
       <div className="row"><button>Pay tip {money(amount)}</button>
       <button type="button" className="ghost" onClick={onClose}>Cancel</button></div>
-      <p className="muted">Continue to Whop checkout to pay @{partner.handle}&rsquo;s Whop subaccount, minus the 20% platform cut. Card details are entered on Whop, never here; if Whop checkout is unavailable, no charge is made and the tip does not go through.</p>
+      <p className="muted">Continue to Whop checkout to pay @{partner.handle}&rsquo;s Whop subaccount, the platform keeps 20% and the CAF keeps 80% before WHOP merchant fees. Minimum tip $3. Card details are entered on Whop, never here; if Whop checkout is unavailable, no charge is made and the tip does not go through.</p>
     </form>}
   </div></div>;
 }
@@ -121,6 +121,7 @@ export function RandomChat() {
 
   async function act(action, extra = {}) {
     setErr('');
+    if (amount < 300 || amount > 50000) { setErr('Tip must be between $3 and $500.'); return; }
     try { const d = await post('/api/random', { action, ...extra }); if (d.status) setSt(d); }
     catch (e) { setErr(e.message); }
   }
