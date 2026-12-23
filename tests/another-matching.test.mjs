@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-const { pairScore, anotherTier, friendTier, isAnotherSeeker } = await import('../src/lib/matching.js');
+const { pairScore, anotherTier, friendTier, cafTier, isAnotherSeeker } = await import('../src/lib/matching.js');
 
 const now = Date.now();
 const seeker = (over = {}) => ({
@@ -28,10 +28,10 @@ test('Another tiers: CAF 2 < Friend 3 < Guest 4 < Host 5', () => {
   assert.equal(pairScore(s, host, [], [], now), 5);
 });
 
-test('CAF seeker: another CAF beats Friend beats Guest beats Host', () => {
+test('CAF seeker (Dec 23 order): Friend beats another CAF beats Guest beats Host', () => {
   const s = seeker({ kind: 'USER', role: 'CAF', handle: 'qa_seeker', userId: 'u-seeker' });
-  assert.ok(pairScore(s, caf, [], [], now) < pairScore(s, friend, [], [], now));
-  assert.ok(pairScore(s, friend, [], [], now) < pairScore(s, guest, [], [], now));
+  assert.ok(pairScore(s, friend, [], [], now) < pairScore(s, caf, [], [], now));
+  assert.ok(pairScore(s, caf, [], [], now) < pairScore(s, guest, [], [], now));
   assert.ok(pairScore(s, guest, [], [], now) < pairScore(s, host, [], [], now));
 });
 
@@ -43,7 +43,7 @@ test('Friend seeker: any CAF (2.4) before any Friend (3.2)', () => {
 
 test('general matching: Host last, Friend-Friend allowed as any Friend', () => {
   const g = { ...guest, avoidId: null, avoidUntil: null };
-  assert.equal(pairScore(g, caf, [], [], now), 2);
+  assert.equal(pairScore(g, caf, [], [], now), 3.4); // CAF ranks Guest after any CAF (Dec 23), still ahead of Guest-Friend
   assert.equal(pairScore(g, friend, [], [], now), 4); // Friend ranks Guest last (Dec 23); guest-guest guard still prefers this pair
   assert.equal(pairScore(g, { ...guest, id: 'g2' }, [], [], now), 4);
   assert.equal(pairScore(g, host, [], [], now), 5);
@@ -74,7 +74,7 @@ test('Friend joining order: fav CAF > tipped CAF > any CAF > fav Friend > any Fr
     tipped: [{ payerUserId: 'u-me', recipientUserId: 'u-tipcaf' }] };
   const scores = [favCaf, tipCaf, caf, favFri, friend, guest, host]
     .map(c => pairScore(me, c, [], [], now, opts));
-  assert.deepEqual(scores, [0.5, 2.2, 2.4, 3, 3.2, 4, 5]);
+  assert.deepEqual(scores, [0.5, 2.1, 2.4, 3, 3.2, 4, 5]); // tipped CAF pair = CAF tipper tier 2.1
   for (let i = 1; i < scores.length; i++) assert.ok(scores[i - 1] < scores[i]);
   // Directional tiers agree; favorite CAF also beats a pending tip credit.
   assert.equal(friendTier(me, favCaf, opts.favorites, opts.tipped), 2);
@@ -84,4 +84,27 @@ test('Friend joining order: fav CAF > tipped CAF > any CAF > fav Friend > any Fr
   const seek = { ...me, avoidId: 'x', avoidUntil: new Date(now + 120000) };
   assert.ok(pairScore(seek, favFri, [], [], now, opts) < pairScore(seek, friend, [], [], now, opts));
   assert.ok(pairScore(seek, friend, [], [], now, opts) < pairScore(seek, guest, [], [], now, opts));
+});
+
+test('CAF joining order: subscriber > tipper/favorite-r > any Friend > favorite CAF > any CAF > Guest > Host', () => {
+  const me = { id: 'me', kind: 'USER', role: 'CAF', handle: 'qa_me', userId: 'u-me' };
+  const subscriber = { ...friend, id: 'sub', userId: 'u-sub', handle: 'qa_sub' };
+  const tipper = { ...friend, id: 'tip', userId: 'u-tipper', handle: 'qa_tipper' };
+  const favoriter = { ...friend, id: 'fvr', userId: 'u-favoriter', handle: 'qa_favoriter' };
+  const favCaf = { ...caf, id: 'fc', userId: 'u-favcaf', handle: 'qa_favcaf' };
+  const opts = { favorites: [{ userId: 'u-favoriter', cafId: 'u-me' }, { userId: 'u-me', cafId: 'u-favcaf' }],
+    tipped: [{ payerUserId: 'u-tipper', recipientUserId: 'u-me' }] };
+  const subs = [{ clientId: 'u-sub', cafId: 'u-me' }];
+  const scores = [subscriber, tipper, favoriter, friend, favCaf, caf, guest, host]
+    .map(c => pairScore(me, c, subs, [], now, opts));
+  assert.deepEqual(scores, [0, 2.1, 0.5, 2.4, 2.8, 3, 3.4, 5]);
+  // Directional CAF tiers strictly follow the owner order.
+  const tiers = [tipper, favoriter, friend, favCaf, caf, guest, host]
+    .map(c => cafTier(me, c, opts.favorites, opts.tipped));
+  assert.deepEqual(tiers, [2.1, 2.1, 2.6, 2.8, 3, 3.4, 5]);
+  for (let i = 2; i < tiers.length; i++) assert.ok(tiers[i - 1] < tiers[i]);
+  // CAF New-chat seeker follows the same order.
+  const seek = { ...me, avoidId: 'x', avoidUntil: new Date(now + 120000) };
+  assert.ok(pairScore(seek, friend, [], [], now, opts) < pairScore(seek, caf, [], [], now, opts));
+  assert.ok(pairScore(seek, caf, [], [], now, opts) < pairScore(seek, guest, [], [], now, opts));
 });
