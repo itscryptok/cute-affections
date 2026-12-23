@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { listContactMessagesForAdmin } from '@/lib/contact';
-import { buildFlaggedReports, hostPerson, hostReportsPayload } from '@/lib/reports';
+import { buildFlaggedReports, hostPerson, hostReportsPayload, getEmailUsage } from '@/lib/reports';
 import { classifyAccount, placeholderState } from '@/lib/placeholder';
 
 export const dynamic = 'force-dynamic';
@@ -25,6 +25,7 @@ export async function GET() {
   ]);
   const contactMessages = await listContactMessagesForAdmin(200).catch(() => []);
   const phState = await placeholderState(db).catch(() => null);
+  const emailUsage = await getEmailUsage(db).catch(() => null);
 
   const userById = new Map(users.map((u) => [u.id, u]));
   const participantById = new Map(participants.map((p) => [p.id, p]));
@@ -52,6 +53,7 @@ export async function GET() {
   const payload = hostReportsPayload({
     contactMessages,
     flagged,
+    emailUsage,
     gate: phState ? {
       totalAccounts: phState.totalCount,
       realSignups: phState.realCount,
