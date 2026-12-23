@@ -106,7 +106,7 @@ export async function POST(req) {
   /* ---- payment refund/release (Dec 22 2026) ---- */
   if (action === 'payment-refund') {
     if (String(confirm || '') !== 'REFUND') {
-      return NextResponse.json({ error: 'Type REFUND to confirm this refund to the payer.' }, { status: 400 });
+      return NextResponse.json({ error: 'Type REFUND (in uppercase) to confirm this refund to the payer — lowercase will not go through.' }, { status: 400 });
     }
     const r = await adminRefundPayment({ ledgerId: id, tipId: kind === 'tip' ? id : null });
     if (!r.ok) return NextResponse.json({ error: r.error }, { status: r.status || 400 });
