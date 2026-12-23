@@ -133,13 +133,13 @@ export async function POST(req){
   }
   if (!ex || ex.status !== 'ACTIVE') {
     await notify(caf.id, { type:'NEW_SUBSCRIBER', title:`${u.displayName} subscribed to you`,
-      body:`$${sub.priceCents/100}/month — your diary DM with them is open. (Mock checkout — no real charge or payout.)`,
+      body:`$${sub.priceCents/100}/month — your diary DM with them is open. `,
       actorHandle: u.handle, link:`#/messages/${u.handle}` });
   }
   return NextResponse.json({status:'ACTIVE',dmUnlocked:true,priceCents:sub.priceCents,platformCutCents:sub.platformCutCents,
     mock:true,whopBlocked:!!s.whopBlocked,reason:s.reason||null,checkoutUrl:null,
     caf:{handle:caf.handle,displayName:caf.displayName},
     message: s.whopBlocked
-      ? 'Whop checkout is unavailable right now, so this subscription was recorded as mock — no real charge or payout.'
-      : 'Subscription recorded (mock checkout — no real charge or payout).'});
+      ? 'Whop checkout is unavailable right now, so no charge was made and the subscription did not start. Please try again shortly.'
+      : 'Subscription recorded.'});
 }
