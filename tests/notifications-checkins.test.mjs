@@ -43,7 +43,7 @@ test('parseScheduledFor: empty = send now, future ok, past/too-far/invalid rejec
 
 test('notification types cover Batch 4 + admin chat/refund (Dec 23)', () => {
   assert.deepEqual([...NOTIFICATION_TYPES].sort(), [
-    'ADMIN_MESSAGE', 'CHECKIN_RECEIVED', 'NEW_DM', 'NEW_SUBSCRIBER',
+    'ADMIN_MESSAGE', 'CHECKIN_RECEIVED', 'FAVORITE_ONLINE', 'NEW_DM', 'NEW_SUBSCRIBER',
     'OFFER_ACCEPTED', 'OFFER_DECLINED', 'OFFER_SUGGESTED', 'REFUND_NOTICE',
     'TIP_RECEIVED',
   ]);
