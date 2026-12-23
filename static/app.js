@@ -2234,13 +2234,15 @@
         var earn = data.earnings || {};
         var es = earn.summary || {};
         var estate = earn.state || {};
+        var wb = es.whopBalance || null;
         html += '<h2>CAF earnings</h2><div class="card earnings-card">' +
           '<div class="stat-grid">' +
           '<div class="card"><b>' + money(es.grossCents) + '</b><div class="muted">Gross tips + subscriptions</div></div>' +
           '<div class="card"><b>' + money(es.platformCutCents) + '</b><div class="muted">Platform cut (20%)</div></div>' +
-          '<div class="card"><b>' + money(es.netWithdrawableCents) + '</b><div class="muted">Net withdrawable</div></div>' +
-          '<div class="card"><b>' + money(es.availableCents) + '</b><div class="muted">Available now</div></div>' +
-          '<div class="card"><b>' + money(es.pendingCents) + '</b><div class="muted">Pending payout setup</div></div>' +
+          '<div class="card"><b>' + money(es.beforeWhopFeesCents != null ? es.beforeWhopFeesCents : es.netCents) + '</b><div class="muted">Your 80% before WHOP merchant fees</div></div>' +
+          '<div class="card"><b>' + (wb ? money(wb.afterFeesCents) : '—') + '</b><div class="muted">Whop balance after WHOP merchant fees' + (wb ? '' : ' (shown by Whop once available)') + '</div></div>' +
+          '<div class="card"><b>' + (wb ? money(wb.availableCents) : money(es.availableCents)) + '</b><div class="muted">Available now' + (wb ? ' (after WHOP merchant fees)' : '') + '</div></div>' +
+          '<div class="card"><b>' + (wb ? money((wb.pendingCents || 0) + (wb.reserveCents || 0)) : money(es.pendingCents)) + '</b><div class="muted">' + (wb ? 'Pending settlement (after WHOP merchant fees)' : 'Pending payout setup (before WHOP merchant fees)') + '</div></div>' +
           '<div class="card"><b>' + money(es.grossTipsCents) + ' / ' + money(es.grossSubscriptionsCents) + '</b><div class="muted">Tips / subscriptions gross</div></div>' +
           '</div>' +
           '<p class="muted">No payout form at signup. Your Whop subaccount setup starts only when you first earn or tap Withdraw — identity and bank/PayPal/card details are entered on Whop, never in cuteyea. ' +
@@ -2253,7 +2255,7 @@
           ((es.netWithdrawableCents || 0) > 0 ? ''
             : '<p class="muted">Withdraw is unavailable at $0.00 — ' +
               ((es.pendingPaymentCents || 0) > 0
-                ? money(es.pendingPaymentCents) + ' net is pending Whop settlement and becomes withdrawable once Whop confirms payment.'
+                ? money(es.pendingPaymentCents) + ' (80% before WHOP merchant fees) is pending Whop settlement.'
                 : 'earnings appear here after a tip or subscription settles.') + '</p>') +
           '<p class="status-line" data-earnings-status aria-live="polite"></p>' +
           ((earn.withdrawals || []).length ? '<h3>Withdrawal requests</h3>' + earn.withdrawals.map(function (w) {
@@ -2276,7 +2278,7 @@
         html += '<h2>Tips you received</h2>' + (tipsReceived.length
           ? tipsReceived.map(function (t) {
               return '<div class="card">Tip ' + money(t.amountCents) +
-                ' · you received ' + money(t.netCents) + ' · ' + esc(fmtDate(t.createdAt)) + '</div>';
+                ' · your 80% ' + money(t.netCents) + ' before WHOP merchant fees · ' + esc(fmtDate(t.createdAt)) + '</div>';
             }).join('')
           : '<p class="muted">No tips received yet.</p>');
       }
@@ -2300,14 +2302,14 @@
       if (ledgerReceived.length) {
         html += '<h2>Payments you received (recipient ledger)</h2>' + ledgerReceived.map(function (l) {
           return '<div class="card">' + esc(l.type === 'TIP' ? 'Tip' : 'Subscription') + ' ' + money(l.amountCents) +
-            ' · you receive ' + money(l.netCents) +
+            ' · your 80% ' + money(l.netCents) + ' before WHOP merchant fees' +
             ' · ' + esc(l.status) + (l.mock ? ' · mock' : '') + ' · ' + esc(fmtDate(l.createdAt)) + '</div>';
         }).join('');
       }
       if (ledgerSent.length) {
         html += '<h2>Payments you sent</h2>' + ledgerSent.map(function (l) {
           return '<div class="card">' + esc(l.type === 'TIP' ? 'Tip' : 'Subscription') + ' ' + money(l.amountCents) +
-            ' to @' + esc(l.recipientHandle) + ' · they receive ' + money(l.netCents) +
+            ' to @' + esc(l.recipientHandle) + ' · their 80% ' + money(l.netCents) + ' before WHOP merchant fees' +
             ' · ' + esc(l.status) + (l.mock ? ' · mock' : '') + ' · ' + esc(fmtDate(l.createdAt)) + '</div>';
         }).join('');
       }
@@ -2315,7 +2317,7 @@
       html += tips.length
         ? tips.map(function (t) {
             return '<div class="card">' + money(t.amountCents) + ' to @' + esc(t.recipientHandle) +
-              ' · they received ' + money(t.netCents) + ' · ' + esc(fmtDate(t.createdAt)) + '</div>';
+              ' · their 80% ' + money(t.netCents) + ' before WHOP merchant fees · ' + esc(fmtDate(t.createdAt)) + '</div>';
           }).join('')
         : '<p class="muted">No tips yet.</p>';
       document.getElementById('subs-body').innerHTML = html;
@@ -3177,12 +3179,12 @@
       [300, 500, 1000, 2000].map(function (a) {
         return '<button type="button" class="' + (a === amount ? '' : 'ghost') + '" data-tip-amount="' + a + '" aria-pressed="' + (a === amount) + '">' + money(a) + '</button>';
       }).join('') + '</div>' +
-      '<label>Custom amount (USD)<input type="number" name="custom" min="1" max="500" step="1" value="5"></label>' +
+      '<label>Custom amount (USD, minimum $3)<input type="number" name="custom" min="3" max="500" step="1" value="5"></label>' +
       '' +
       '<p class="error status-line" data-tip-error></p>' +
       '<div class="row"><button data-tip-pay>Pay tip ' + money(amount) + '</button>' +
       '<button type="button" class="ghost" data-tip-cancel>Cancel</button></div>' +
-      '<p class="muted">You will continue to Whop checkout to pay — card details are entered on Whop, never in cuteyea. The 20% platform cut comes out before @' + esc(partner.handle) + ' is paid. If Whop checkout is unavailable, no charge is made and the tip does not go through — please try again shortly.</p></form></div></div>';
+      '<p class="muted">You will continue to Whop checkout to pay — card details are entered on Whop, never in cuteyea. The platform keeps 20%; @' + esc(partner.handle) + ' keeps 80% before WHOP merchant fees. Minimum tip $3. If Whop checkout is unavailable, no charge is made and the tip does not go through — please try again shortly.</p></form></div></div>';
     document.body.appendChild(tipBackdrop);
     var form = tipBackdrop.querySelector('[data-tip-form]');
     var payBtn = tipBackdrop.querySelector('[data-tip-pay]');
@@ -3208,6 +3210,7 @@
       e.preventDefault();
       var f = new FormData(form);
       var errEl = form.querySelector('[data-tip-error]');
+      if (amount < 300 || amount > 50000) { errEl.textContent = 'Tip must be between $3 and $500.'; return; }
       errEl.textContent = ''; payBtn.disabled = true;
       post('/api/tip', {
         handle: partner.handle, amountCents: amount, chatId: chatId || null,
@@ -3217,7 +3220,7 @@
         tipBackdrop.querySelector('[data-tip-body]').innerHTML =
           '<p class="ok">' + esc(d.message || 'Tip recorded.') + ' ' + money(d.amountCents) + ' to @' + esc(d.recipientHandle) +
           '; platform cut ' + money(d.platformCutCents) +
-          ', they receive ' + money(d.netCents) + '.' + (d.priority ? ' Priority matching to @' + esc(d.recipientHandle) + ' is saved for your next login.' : '') + '</p><button data-tip-cancel>Done</button>';
+          ', their 80% is ' + money(d.netCents) + ' before WHOP merchant fees.' + (d.priority ? ' Priority matching to @' + esc(d.recipientHandle) + ' is saved for your next login.' : '') + '</p><button data-tip-cancel>Done</button>';
       }).catch(function (err) { payBtn.disabled = false; errEl.textContent = err.message; });
     });
   }
@@ -3419,13 +3422,13 @@
             (m.flagged ? '<div class="error">' + esc(m.flagReason || '') + '</div>' : '') + '</td></tr>';
         }));
 
-        html += '<h2>Payment recipient ledger</h2>' + table(['When', 'Type', 'Payer → Recipient CAF', 'Amount / cut / net', 'Status'], ledger.map(function (l) {
+        html += '<h2>Payment recipient ledger</h2>' + table(['When', 'Type', 'Payer → Recipient CAF', 'Amount / cut / 80% before WHOP merchant fees', 'Status'], ledger.map(function (l) {
           return '<tr><td>' + esc(fmtDate(l.createdAt)) + '</td><td>' + esc(l.type) + '</td><td>' +
             esc(l.payerHandle ? '@' + l.payerHandle : (l.payerLabel || 'Guest')) + ' → @' + esc(l.recipientHandle) +
             '</td><td>' + money(l.amountCents) + ' / ' + money(l.platformCutCents) + ' / ' + money(l.netCents) +
             '</td><td>' + esc(l.status) + (l.mock ? ' · mock' : '') + '</td></tr>';
         }));
-        html += '<h2>Tips</h2>' + table(['When', 'Payer → Recipient', 'Amount / cut / net', 'Subaccount'], tips.map(function (t) {
+        html += '<h2>Tips</h2>' + table(['When', 'Payer → Recipient', 'Amount / cut / 80% before WHOP merchant fees', 'Subaccount'], tips.map(function (t) {
           return '<tr><td>' + esc(fmtDate(t.createdAt)) + '</td><td>' + esc(t.payerLabel || '') + ' → @' + esc(t.recipientHandle) +
             '</td><td>' + money(t.amountCents) + ' / ' + money(t.platformCutCents) + ' / ' + money(t.netCents) +
             '</td><td class="muted">' + esc(t.recipientSubaccountId || '') + '</td></tr>';
@@ -3553,7 +3556,7 @@
       '<div class="card"><h3 style="margin-top:0">Diary, subscribe &amp; tip</h3>' +
       '<p>Chat is free. A subscription unlocks a private diary DM with that CAF plus priority matching; a registered Friend\'s tip earns priority matching (Guests can tip via Whop guest checkout, with no diary, priority or subscription). <b>Amounts are never thrown in your face:</b> you only see a CAF\'s amount after you click <b>Subscribe</b> on their profile page, or tap the subscribe/tip icon below their username in chat (first tap shows the tooltip, tap again to open payment). Only a registered CAF shows those icons — never a Guest, ordinary Friend, Sample CAF, or yourself.</p>' +
       '<p><b>What a CAF subscription gives you:</b> a private diary DM with that CAF, priority matching to them first next time you log on (when they are available), and surprise check-ins &amp; jokes in your diary DM (on by default, turn off anytime). Cancel anytime — access continues to the end of the paid period and cancelling can be undone before then.</p>' +
-      '<p>CAF access is always free. A CAF may optionally set a preferred suggested amount, or suggest one while chatting for the Friend to accept or decline. Every tip/subscription is tracked to the recipient CAF account in their earnings ledger: gross amount, <b>20% platform cut</b>, and net to the CAF. The CAF does not see who tipped them. A payment stays pending until Whop confirms it; pending money is not available to withdraw. No payout form at CAF signup — Whop subaccount setup starts only when a CAF first earns or taps Withdraw, and identity/bank/PayPal/card details are entered on Whop, never in cuteyea. Payments run through Whop checkout (20% platform cut; card details are entered on Whop, never in cuteyea). If Whop checkout is unavailable, no charge is made, nothing unlocks and no payout is recorded — please try again shortly.</p></div>' +
+      '<p>CAF access is always free. A CAF may optionally set a preferred suggested amount, or suggest one while chatting for the Friend to accept or decline. Every tip/subscription is tracked to the recipient CAF account in their earnings ledger: gross amount, <b>20% platform cut</b>, and the CAF 80% before WHOP merchant fees (Whop then deducts its merchant fees, so the Whop balance after fees is lower). Minimum tip is $3. The CAF does not see who tipped them. A payment stays pending until Whop confirms it; pending money is not available to withdraw. No payout form at CAF signup — Whop subaccount setup starts only when a CAF first earns or taps Withdraw, and identity/bank/PayPal/card details are entered on Whop, never in cuteyea. Payments run through Whop checkout (20% platform cut; card details are entered on Whop, never in cuteyea). If Whop checkout is unavailable, no charge is made, nothing unlocks and no payout is recorded — please try again shortly.</p></div>' +
       '<div class="card"><h3 style="margin-top:0">Sample CAFs</h3><p><b>Sample CAFs</b> are clearly labelled placeholder profiles, not real people — they never come online, chat, or receive tips/subscriptions, and they hide away once total accounts reach 50.</p></div>' +
       '<div class="card"><h3 style="margin-top:0">Reviews, favorites, share &amp; issues</h3><p>Homepage <b>Reviews</b> are sample-labelled until approved real reviews replace them; you can write a review for admin approval. Registered users can favorite a CAF with ☆/★. <b>Share this app</b> and <b>Report an issue</b> are below Reviews on the homepage and in the menu; reported app issues go to admins separately from reports about a user.</p></div>' +
       '<div class="card"><p style="margin:0">New here? <a href="#/about"><b>About cuteyea</b></a> · <a href="#/cafs"><b>Meet the CAFs</b></a> · <a href="#/chat"><b>Start chatting</b></a></p></div>',
@@ -3579,7 +3582,7 @@
       "<h3>Safety, admins and the contact filter</h3>" +
       "<p><b>Admins can read all messages</b> \u2014 diary DMs, random chats and posts \u2014 for safety and moderation. Messages are stored on our server and are not end-to-end encrypted, and are not private from the platform. Phone numbers (digits, spaced or spelled out), emails, social handles, links and mentions of other platforms are blocked: blocked text is deleted, never delivered and never stored as a message, and the attempt is logged (context, reason and time) for admins. Content may also be flagged for admin review, and posts may be hidden or removed by admins. If your words suggest you may harm yourself, we show you a 988/emergency support card; the message itself is still delivered unless the contact filter deletes it.</p>" +
       "<h3>Subscriptions and tips \u2014 paid through Whop</h3>" +
-      "<p>A CAF may suggest a subscription of $10, $20, $30 or $40 per month while chatting, or set a preferred suggested amount on their profile; the friend accepts or declines. An accepted subscription unlocks the private diary DM with that CAF and priority pairing next time the Friend logs on. A tip earns a priority credit for that CAF, used only when that priority match actually happens. Only registered CAFs can receive tips or subscriptions; nobody may tip or subscribe to themselves. Each payment is tracked in a recipient ledger with payer, recipient CAF account, amount, platform cut, net and status.</p>" +
+      "<p>A CAF may suggest a subscription of $10, $20, $30 or $40 per month while chatting, or set a preferred suggested amount on their profile; the friend accepts or declines. An accepted subscription unlocks the private diary DM with that CAF and priority pairing next time the Friend logs on. A tip earns a priority credit for that CAF, used only when that priority match actually happens. Only registered CAFs can receive tips or subscriptions; nobody may tip or subscribe to themselves. Each payment is tracked in a recipient ledger with payer, recipient CAF account, amount, platform cut, CAF 80% before WHOP merchant fees and status. Minimum tip is $3.</p>" +
       "<p><b>Checkout runs on Whop:</b> you pay on Whop&rsquo;s hosted checkout, the charge lands on the CAF&rsquo;s Whop subaccount with a 20% platform application fee, subscriptions renew monthly until cancelled, and the CAF withdraws through Whop after identity/payout setup there. A subscription or tip only counts once Whop confirms payment. <b>If Whop checkout is unavailable, no charge is made and the subscription or tip does not go through</b> — nothing unlocks and no CAF is paid out for a failed checkout. We do not store card or bank details, and you should never enter a full card number in cuteyea.</p>" +
       "<p><b>Cancelling:</b> cancel anytime from the CAF&rsquo;s profile or in <a href=\"#/subscriptions\">Subscriptions</a>. Access and priority pairing continue until the end of the current period, cancelling can be undone before then, and access locks when the period ends. Deleting your account cancels subscriptions immediately instead (see below). See <a href=\"#/refund\">Refunds &amp; cancellation</a>.</p>" +
       "<h3>Check-ins, posts and your content</h3>" +
