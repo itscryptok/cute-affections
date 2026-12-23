@@ -82,7 +82,20 @@ export const ledgerRow = (l, { redactPayer = false } = {}) => ({
 // mock) success. Earnings exclude REFUNDED rows (summarizeEarnings
 // counts PAID/ACTIVE only), so gross/cut/net drop automatically.
 // Pending (unsettled) tips have no pay_ id and cannot be refunded.
-import { refundWhopPayment, isWhopPaymentId } from './whop.js';
+import { refundWhopPayment, isWhopPaymentId, getWhopPayment, whopRefundedCents } from './whop.js';
+async function markLedgerRefunded(ledger) {
+  await db.paymentLedger.update({ where: { id: ledger.id }, data: { status: 'REFUNDED' } });
+  if (ledger.type === 'TIP' && ledger.sourceId) {
+    await db.tip.updateMany({ where: { id: ledger.sourceId }, data: { status: 'REFUNDED' } }).catch(() => {});
+    await db.priorityCredit.updateMany({
+      where: { sourceType: 'TIP', sourceId: ledger.sourceId, status: 'PENDING' },
+      data: { status: 'REVOKED' } }).catch(() => {});
+  }
+  if (ledger.type === 'SUBSCRIPTION' && ledger.subscriptionId) {
+    await db.subscription.updateMany({ where: { id: ledger.subscriptionId },
+      data: { status: 'CANCELLED', cancelledAt: new Date(), currentPeriodEnd: new Date(), cancelAtPeriodEnd: false } }).catch(() => {});
+  }
+}
 export async function adminRefundPayment({ ledgerId, tipId } = {}) {
   let ledger = ledgerId
     ? await db.paymentLedger.findUnique({ where: { id: String(ledgerId) } }).catch(() => null) : null;
@@ -105,22 +118,30 @@ export async function adminRefundPayment({ ledgerId, tipId } = {}) {
       return { ok: false, status: 409,
         error: 'No Whop payment id (pay_) stored for this settled payment — refund it in the Whop dashboard, then it will reconcile by webhook.' };
     }
+    // Pre-check Whop first: if a prior attempt already refunded on
+    // Whop but the response/local update was lost, self-heal locally
+    // and report duplicate — never refund twice. A failed read does
+    // not block: the refund call below carries a stable idempotency
+    // key, so Whop itself dedupes a repeat.
+    const existing = await getWhopPayment(ledger.whopRef).catch(() => ({ ok: false }));
+    if (existing.ok) {
+      const p = existing.payment || {};
+      const refundedCents = whopRefundedCents(p);
+      if (refundedCents >= ledger.amountCents || /refund/i.test(String(p.substatus || ''))) {
+        await markLedgerRefunded(ledger);
+        return { ok: true, duplicate: true, alreadyRefundedOnWhop: true,
+          ledgerId: ledger.id, type: ledger.type, amountCents: ledger.amountCents,
+          netCents: ledger.netCents, platformCutCents: ledger.platformCutCents,
+          recipientHandle: ledger.recipientHandle, mock: false,
+          whopRef: ledger.whopRef, status: 'REFUNDED' };
+      }
+    }
     whop = await refundWhopPayment({ paymentId: ledger.whopRef,
       idempotencyKey: `cuteyea-refund-${ledger.id}` });
     if (!whop.ok) return { ok: false, status: 502,
       error: `Whop refund failed — no local change made. ${whop.reason || ''}`.trim() };
   }
-  await db.paymentLedger.update({ where: { id: ledger.id }, data: { status: 'REFUNDED' } });
-  if (ledger.type === 'TIP' && ledger.sourceId) {
-    await db.tip.updateMany({ where: { id: ledger.sourceId }, data: { status: 'REFUNDED' } }).catch(() => {});
-    await db.priorityCredit.updateMany({
-      where: { sourceType: 'TIP', sourceId: ledger.sourceId, status: 'PENDING' },
-      data: { status: 'REVOKED' } }).catch(() => {});
-  }
-  if (ledger.type === 'SUBSCRIPTION' && ledger.subscriptionId) {
-    await db.subscription.updateMany({ where: { id: ledger.subscriptionId },
-      data: { status: 'CANCELLED', cancelledAt: new Date(), currentPeriodEnd: new Date(), cancelAtPeriodEnd: false } }).catch(() => {});
-  }
+  await markLedgerRefunded(ledger);
   return { ok: true, ledgerId: ledger.id, type: ledger.type, amountCents: ledger.amountCents,
     platformCutCents: ledger.platformCutCents, netCents: ledger.netCents,
     recipientHandle: ledger.recipientHandle, mock: ledger.mock !== false,
