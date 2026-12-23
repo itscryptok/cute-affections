@@ -33,30 +33,63 @@ export function isAnotherSeeker(p, now = Date.now()) {
   return !!(p?.avoidId && p.avoidUntil && new Date(p.avoidUntil).getTime() > now &&
     new Date(p.avoidUntil).getTime() - now <= 150000);
 }
+// Friend joining chat (owner Dec 23 2026), in order: favorite CAF ->
+// CAF they have tipped before -> any CAF -> favorite Friend -> any
+// Friend -> Guest -> Host last. Directional: the joining Friend's own
+// favorites/tips decide. favorites = [{userId, cafId}] (cafId column
+// holds the favorited registered user's id, CAF or Friend);
+// tipped = [{payerUserId, recipientUserId}] paid tips.
+export const isFriendParticipant = (p) => p?.kind === 'USER' && p?.role === 'CLIENT';
+export function friendTier(seeker, candidate, favorites = [], tipped = []) {
+  if (!isFriendParticipant(seeker) || !candidate || seeker.userId === candidate.userId) return null;
+  if (isHostParticipant(candidate)) return 5;
+  const fav = candidate.userId && favorites.some(f => f.userId === seeker.userId && f.cafId === candidate.userId);
+  if (candidate.kind === 'USER' && candidate.role === 'CAF') {
+    if (fav) return 2;
+    if (tipped.some(t => t.payerUserId === seeker.userId && t.recipientUserId === candidate.userId)) return 2.2;
+    return 2.4;
+  }
+  if (candidate.kind === 'USER') return fav ? 3 : 3.2; // favorite Friend, then any Friend
+  return 4; // Guest
+}
 export function pairScore(a, b, subs, credits, now = Date.now(), options = {}) {
   // Host cutoff: at 500 total accounts the Host joins no new chat at
   // all — not even via subscription/tip priority.
   if (options.hostChatAllowed === false
       && (isHostParticipant(a) || isHostParticipant(b))) return null;
+  const favorites = options.favorites || [], tipped = options.tipped || [];
   // lower = higher priority; null = not allowed
   const pr = priorityOf(a, b, subs, credits);
-  if (pr) return pr.rank; // 0 subscription, 1 tip credit — above all general
+  if (pr && pr.rank === 0) return 0; // subscription — above all general
+  // A Friend's favorite CAF comes before a pending tip-credit CAF
+  // (owner order: favorite CAF first, tipped CAF second).
+  const favCaf = [friendTier(a, b, favorites, tipped), friendTier(b, a, favorites, tipped)]
+    .some(t => t === 2);
+  if (favCaf) return 0.5; // below subscription (0), above tip credit (1)
+  if (pr) return pr.rank; // 1 tip credit — above all general
   const aSeeks = isAnotherSeeker(a, now), bSeeks = isAnotherSeeker(b, now);
   if (aSeeks || bSeeks) {
-    // Directional: the clicker's sequence decides (CAF -> Friend -> Guest
-    // -> Host). Both clicked: the worse directional tier governs so
+    // Directional: the clicker's sequence decides. A Friend clicker
+    // uses the Dec 23 order above; anyone else CAF -> Friend -> Guest
+    // -> Host. Both clicked: the worse directional tier governs so
     // neither clicker is jumped ahead of their own sequence.
-    if (aSeeks && bSeeks) return Math.max(anotherTier(b), anotherTier(a));
-    return aSeeks ? anotherTier(b) : anotherTier(a);
+    const dir = (seeker, cand) => isFriendParticipant(seeker)
+      ? friendTier(seeker, cand, favorites, tipped) : anotherTier(cand);
+    if (aSeeks && bSeeks) return Math.max(dir(a, b), dir(b, a));
+    return aSeeks ? dir(a, b) : dir(b, a);
   }
-  // General matching: Host is last resort here too, so a Guest starting
-  // fresh also reaches a waiting CAF/Friend/Guest before the Host.
+  // General matching: when a Friend is in the pair, the Friend's
+  // Dec 23 order governs the pair score (Guest = 4, Host = 5 for that
+  // Friend; the tryMatchAll guest-guest guard still stops two Guests
+  // pairing while a registered user waits). No Friend: Guest/CAF
+  // sequence CAF -> Friend -> Guest -> Host, Host last resort.
+  const ft = [friendTier(a, b, favorites, tipped), friendTier(b, a, favorites, tipped)]
+    .filter(t => t !== null);
+  if (ft.length) return Math.min(...ft);
   if (isHostParticipant(a) || isHostParticipant(b)) return 5;
   if (a.kind === 'ANON' && b.kind === 'USER') return b.role === 'CAF' ? 2 : 3;
   if (b.kind === 'ANON' && a.kind === 'USER') return a.role === 'CAF' ? 2 : 3;
   if (a.kind === 'ANON' && b.kind === 'ANON') return 4;
-  // Logged-in pairs: at least one CAF (dual role Dec 19 — a CAF is also a
-  // Friend who may chat with, tip and subscribe to another CAF).
   if (a.kind === 'USER' && b.kind === 'USER' && (a.role === 'CAF' || b.role === 'CAF')) return 3;
   return null;
 }
