@@ -78,8 +78,9 @@ export async function placeholderState(db) {
     june_sunny: 'Sunny check-ins and jokes, honest encouragement, zero judgement. Spontaneous chats. Platonic companions.',
     ruth_calm: 'Calm evening reflections and steady friendship for busy people and parents.',
     david_kind: 'Encouragement and genuinely kind words — career talk, family talk, and a joke when you need one.',
+    cuteyea_host: 'Official cuteyea host account. I am an AI-assisted host here while human CAFs join - not a human CAF. Platonic conversation and encouragement. Spontaneous chats. Platonic companions.',
   };
-  for (const u of placeholders) {
+  for (const u of users) {
     const bio = BIO_FIXES[u.handle];
     if (bio && u.bio !== bio && db.user.update) {
       await db.user.update({ where: { id: u.id }, data: { bio } }).catch(() => {});
