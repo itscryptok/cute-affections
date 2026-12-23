@@ -5,6 +5,7 @@ import { audit } from '@/lib/audit';
 import { deleteAccount } from '@/lib/account-data';
 import { moderateReview } from '@/lib/reviews';
 import { adminRefundPayment } from '@/lib/payments';
+import { notifyCafOfRefund } from '@/lib/admin-chat';
 
 export const dynamic = 'force-dynamic';
 
@@ -110,10 +111,22 @@ export async function POST(req) {
     }
     const r = await adminRefundPayment({ ledgerId: id, tipId: kind === 'tip' ? id : null });
     if (!r.ok) return NextResponse.json({ error: r.error }, { status: r.status || 400 });
+    // Refund awareness (Dec 23 2026): message the CAF in their admin
+    // thread so the changed balance is never a surprise. Deduped by
+    // refund reference; a notice failure never undoes the refund.
+    let cafNotified = false;
+    try {
+      const ledger = await db.paymentLedger.findUnique({ where: { id: String(r.ledgerId || '') } }).catch(() => null);
+      if (ledger) {
+        const notice = await notifyCafOfRefund(ledger);
+        cafNotified = !!notice.ok;
+      }
+    } catch { cafNotified = false; }
+    r.cafNotified = cafNotified;
     await audit(me, 'PAYMENT_REFUND', 'PAYMENT', r.ledgerId, {
       targetHandle: r.recipientHandle || null,
-      detail: r.duplicate ? 'Refund already recorded (duplicate request, no second refund)'
-        : `Refunded $${((r.amountCents||0)/100).toFixed(2)} ${r.type} to payer via ${r.mock ? 'mock' : 'Whop'}; CAF 80% before WHOP merchant fees $${((r.netCents||0)/100).toFixed(2)} and platform cut $${((r.platformCutCents||0)/100).toFixed(2)} reversed in ledger/earnings`,
+      detail: (r.cafNotified ? 'CAF notified in admin chat. ' : 'CAF refund notice not sent. ') + (r.duplicate ? 'Refund already recorded (duplicate request, no second refund)'
+        : `Refunded $${((r.amountCents||0)/100).toFixed(2)} ${r.type} to payer via ${r.mock ? 'mock' : 'Whop'}; CAF 80% before WHOP merchant fees $${((r.netCents||0)/100).toFixed(2)} and platform cut $${((r.platformCutCents||0)/100).toFixed(2)} reversed in ledger/earnings`),
       note: cleanNote,
     });
     return NextResponse.json(r);
