@@ -64,11 +64,34 @@ export const isPlaceholderVisible = (u) => !!u && !!u.placeholder && !u.placehol
 // resolves to "not hidden" via the caller's catch.
 export async function placeholderState(db) {
   const users = await db.user.findMany({
-    select: { handle: true, email: true, role: true, status: true, placeholder: true, placeholderHiddenAt: true },
+    select: { id: true, handle: true, email: true, bio: true, role: true, status: true, placeholder: true, placeholderHiddenAt: true },
   });
   const realCount = countRealSignups(users);
   const totalCount = countTotalAccounts(users);
   const placeholders = users.filter((u) => u.placeholder);
+
+  // Copy-consistency sync (Dec 23 2026): Sample CAF bios/posts seeded with
+  // the old married/faithful positioning are rewritten to the current
+  // platonic homepage positioning, once, in place.
+  const BIO_FIXES = {
+    maya_warm: 'Warm chat buddy with genuinely kind words. I remember the small details and cheer your small wins.',
+    june_sunny: 'Sunny check-ins and jokes, honest encouragement, zero judgement. Spontaneous chats. Platonic companions.',
+    ruth_calm: 'Calm evening reflections and steady friendship for busy people and parents.',
+    david_kind: 'Encouragement and genuinely kind words — career talk, family talk, and a joke when you need one.',
+  };
+  for (const u of placeholders) {
+    const bio = BIO_FIXES[u.handle];
+    if (bio && u.bio !== bio && db.user.update) {
+      await db.user.update({ where: { id: u.id }, data: { bio } }).catch(() => {});
+      u.bio = bio;
+    }
+  }
+  if (db.post?.updateMany) {
+    await db.post.updateMany({
+      where: { body: 'Sample post: staying faithful and feeling noticed can live in the same house.' },
+      data: { body: 'Sample post: kind words and feeling noticed can brighten an ordinary day.' },
+    }).catch(() => {});
+  }
   const alreadyHidden = placeholders.some((u) => u.placeholderHiddenAt);
   let hiddenAt = placeholders.find((u) => u.placeholderHiddenAt)?.placeholderHiddenAt || null;
   if (placeholdersShouldHide(totalCount, alreadyHidden) && placeholders.length
