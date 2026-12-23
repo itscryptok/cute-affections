@@ -137,3 +137,34 @@ test('reconciliation wired into earnings + admin, webhook child events repaired 
   assert.ok(read('src/lib/whop.js').includes('child_resource_events: true'));
   assert.ok(read('src/app/api/webhooks/whop/route.js').includes('checkout_configuration?.metadata'));
 });
+
+import { MIN_TIP_CENTS, MAX_TIP_CENTS, whopBalanceCents } from '../src/lib/whop.js';
+test('$3 minimum tip + 80% before WHOP merchant fees display (Dec 23)', async () => {
+  assert.equal(MIN_TIP_CENTS, 300);
+  assert.equal(MAX_TIP_CENTS, 50000);
+  const { readFileSync } = await import('node:fs');
+  const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
+  const route = read('src/app/api/tip/route.js');
+  assert.ok(route.includes('amt < MIN_TIP_CENTS'));
+  assert.ok(route.includes("'Tip must be between $3 and $500.'"));
+  const app = read('static/app.js');
+  assert.ok(app.includes('Your 80% before WHOP merchant fees'));
+  assert.ok(app.includes('Whop balance after WHOP merchant fees'));
+  assert.ok(app.includes('min="3" max="500"'));
+  assert.ok(app.includes('amount < 300'));
+  assert.ok(!app.includes('Net withdrawable'));
+  assert.ok(read('src/components/random-ui.js').includes('min="3"'));
+  assert.ok(read('src/lib/earnings.js').includes('beforeWhopFeesCents'));
+  assert.ok(read('src/lib/earnings.js').includes('getWhopAccountBalance'));
+});
+test('Whop balance parser: after-fee available/pending from current + legacy shapes', () => {
+  // Host Dec 22: $1+$2 tips = $2.40 before fees, $1.55 after fees pending.
+  const current = whopBalanceCents({ balances: [{ currency: 'usd', balance: '1.55',
+    breakdown: { available: '0', pending: '1.55', reserve: '0' } }] });
+  assert.deepEqual(current, { availableCents: 0, pendingCents: 155, reserveCents: 0, afterFeesCents: 155, currency: 'USD' });
+  const legacy = whopBalanceCents({ balances: [{ currency: 'usd', balance: 0.39, pending_balance: 1.16, reserve_balance: 0 }] });
+  assert.equal(legacy.availableCents, 39);
+  assert.equal(legacy.afterFeesCents, 155);
+  assert.equal(whopBalanceCents({}), null);
+  assert.equal(whopBalanceCents({ balances: [] }), null);
+});
