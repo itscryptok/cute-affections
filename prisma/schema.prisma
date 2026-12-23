@@ -96,6 +96,7 @@ model ThreadRead {
 
 // In-app notifications (Batch 4). Types: NEW_DM | NEW_SUBSCRIBER |
 // OFFER_SUGGESTED | OFFER_ACCEPTED | OFFER_DECLINED | TIP_RECEIVED |
+// ADMIN_MESSAGE | REFUND_NOTICE (Dec 23 2026) |
 // CHECKIN_RECEIVED. `link` is a hash route in the static app. No push/email
 // yet (email provider is a pending human loop) — the client polls.
 model Notification {
@@ -238,7 +239,7 @@ model Message {
   receiverId String
   sender     User     @relation("sender", fields: [senderId], references: [id])
   receiver   User     @relation("receiver", fields: [receiverId], references: [id])
-  kind       String   @default("TEXT") // TEXT | CHECKIN | JOKE (Batch 4 surprise delivery)
+  kind       String   @default("TEXT") // TEXT | CHECKIN | JOKE | ADMIN (Dec 23 admin<->CAF chat, sender = system admin account)
   checkinId  String? // Checkin row that delivered this message, if any
   body       String
   flagged    Boolean  @default(false)
