@@ -39,7 +39,7 @@ export default async function RootLayout({children}){
         : <><a href="/login">Log in</a><a className="button" href="/signup">Sign up</a></>}
     </nav></header>
     <main>{children}</main>
-    <footer>Connect without cheating. You have only one life to live, and you deserve to live it happily.<br/>
+    <footer>Spontaneous chats. Platonic companions. You have one life to live — live it to the fullest through friendly, platonic conversation with other people across the globe.<br/>
       <a href="/rules">Rules</a> · <a href="/terms">Terms of Service</a> · <a href="/privacy">Privacy</a> · <a href="/refund">Refunds</a><br/>
       Platonic friendship only — not dating, romance, or therapy. In crisis call/text 988 (US) or emergency services.</footer>
   </body></html>;
