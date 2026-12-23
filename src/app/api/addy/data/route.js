@@ -5,6 +5,7 @@ import { listActivity } from '@/lib/activity';
 import { listReviewsForAdmin } from '@/lib/reviews';
 import { listContactMessagesForAdmin } from '@/lib/contact';
 import { buildFlaggedReports } from '@/lib/reports';
+import { reconcileAllPending } from '@/lib/whop-reconcile';
 
 export const dynamic = 'force-dynamic';
 const guestLabel = (label) => String(label || '').replace(/^Stranger\b/, 'Guest');
@@ -24,6 +25,7 @@ const person = (u) => u && ({
 export async function GET(req) {
   const session = await addySession(req).catch(() => null);
   if (!session) return NextResponse.json({ error: 'Log in first.' }, { status: 401 });
+  await reconcileAllPending().catch(() => {});
   const activityMinutes = Math.min(10080, Math.max(1,
     Number(new URL(req.url).searchParams.get('activityMinutes')) || 20));
 
