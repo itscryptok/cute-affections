@@ -82,7 +82,7 @@ export const ledgerRow = (l, { redactPayer = false } = {}) => ({
 // mock) success. Earnings exclude REFUNDED rows (summarizeEarnings
 // counts PAID/ACTIVE only), so gross/cut/net drop automatically.
 // Pending (unsettled) tips have no pay_ id and cannot be refunded.
-import { refundWhopPayment, isWhopPaymentId, getWhopPayment, whopRefundedCents } from './whop.js';
+import { refundWhopPayment, isWhopPaymentId, getWhopPayment, whopRefundedCents, refundFailureExplanation } from './whop.js';
 async function markLedgerRefunded(ledger) {
   await db.paymentLedger.update({ where: { id: ledger.id }, data: { status: 'REFUNDED' } });
   if (ledger.type === 'TIP' && ledger.sourceId) {
@@ -139,7 +139,7 @@ export async function adminRefundPayment({ ledgerId, tipId } = {}) {
     whop = await refundWhopPayment({ paymentId: ledger.whopRef,
       idempotencyKey: `cuteyea-refund-${ledger.id}` });
     if (!whop.ok) return { ok: false, status: 502,
-      error: `Whop refund failed — no local change made. ${whop.reason || ''}`.trim() };
+      error: `Whop refund failed — no local change made. ${whop.reason || ''} ${refundFailureExplanation(whop.reason)}`.trim() };
   }
   await markLedgerRefunded(ledger);
   return { ok: true, ledgerId: ledger.id, type: ledger.type, amountCents: ledger.amountCents,
