@@ -43,7 +43,7 @@ export default async function Admin(){
     </tbody></table>
     {randomReports.map(r=><div className="card" key={r.id}>RANDOM REPORT {r.reason} · chat {r.chatId} · {new Date(r.createdAt).toLocaleString()}</div>)}
     <h2>Tips</h2>
-    <table><thead><tr><th>When</th><th>Payer → Recipient</th><th>Amount / cut / net</th><th>Subaccount</th></tr></thead><tbody>
+    <table><thead><tr><th>When</th><th>Payer → Recipient</th><th>Amount / cut / 80% before WHOP merchant fees</th><th>Subaccount</th></tr></thead><tbody>
       {tips.map(t=><tr key={t.id}><td>{new Date(t.createdAt).toLocaleString()}</td>
         <td>{t.payerLabel} → @{t.recipientHandle}</td>
         <td>{money(t.amountCents)} / {money(t.platformCutCents)} / {money(t.netCents)}</td>
