@@ -243,20 +243,37 @@
     return [];
   }
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
-  /* Contact filter mirror (server is authoritative): any platform mention,
-     phone (digits/spaced/spelled/mixed), email, link or @handle is deleted
-     immediately — cleared from composer, never sent/rendered/stored. */
+  /* Contact filter mirror (server is authoritative; context audit Dec 22
+     2026): email, phone (digits/spaced/spelled/mixed), link, @handle and
+     distinctive platform names are clear and deleted immediately.
+     Ambiguous everyday words (snap, signal, zoom, threads, messenger,
+     discord, ig/fb/insta, beacons) need contact/platform context —
+     "traffic signal" / "messenger bag" / "zoom in" pass, "snap me" /
+     "on signal" / "zoom call" are deleted. Spaced spellings are evasion. */
   var DELETED_NOTICE = "Message deleted: contact details and other platforms aren't allowed here.";
   function checkContactClient(text) {
     var t = String(text || ''), lower = t.toLowerCase();
     if (/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i.test(t)) return true;
-    if (/(https?:\/\/|www\.|\b[a-z0-9-]+\.(com|net|org|io|me|co|app|link|gg)\b)/i.test(t)) return true;
+    var linkText = t.replace(/https?:\/\/(?:www\.)?cuteyea\.com\S*/gi, ' ')
+      .replace(/\b(?:www\.)?cuteyea\.com\b/gi, ' ');
+    if (/(https?:\/\/|www\.|\b[a-z0-9-]+\.(com|net|org|io|me|co|app|link|gg)\b)/i.test(linkText)) return true;
     if (/\bx\.com\b/i.test(lower)) return true;
-    if (/\b(whatsapp|telegram|signal|snapchat|snap|instagram|insta|ig|facebook|fb|messenger|tiktok|discord|kik|wechat|viber|imessage|facetime|zoom|skype|twitter|threads|youtube|twitch|reddit|pinterest|linkedin|cashapp|venmo|zelle|paypal|onlyfans|fansly|patreon|linktree|beacons)\b/i.test(lower)) return true;
+    if (/\b(whatsapp|telegram|snapchat|instagram|facebook|tiktok|kik|wechat|viber|imessage|facetime|skype|twitter|youtube|twitch|reddit|pinterest|linkedin|cashapp|venmo|zelle|paypal|onlyfans|fansly|patreon|linktree)\b/i.test(lower)) return true;
+    var AMB = 'snap|insta|ig|fb|signal|threads|zoom|messenger|discord|beacons';
+    var ambRe = new RegExp('\\b(?:on|via|through|add me on|message me on|msg me on|dm me on|find me on|join(?: me| us)? on|my|join my)\\s+(?:the\\s+)?(?:' + AMB + ')\\b' +
+      '|\\b(?:snap|signal|zoom)\\s+me\\b' +
+      '|\\b(?:' + AMB + ')\\s+(?:handle|username|account|link|page|server|profile)\\b' +
+      '|\\bzoom\\s+(?:call|meeting|link)\\b|\\bjoin\\s+(?:my\\s+)?discord\\b', 'i');
+    if (ambRe.test(lower)) return true;
+    var spaced = ['whatsapp','telegram','snapchat','instagram','facebook','tiktok','kik','wechat','viber','imessage','facetime','skype','twitter','youtube','twitch','reddit','pinterest','linkedin','cashapp','venmo','zelle','paypal','onlyfans','fansly','patreon','linktree','snap','signal','threads','zoom','messenger','discord','beacons'];
+    for (var i = 0; i < spaced.length; i++) {
+      if (new RegExp('\\b' + spaced[i].split('').join('[\\s._-]+') + '\\b', 'i').test(lower)) return true;
+    }
     var compact = lower.replace(/[^a-z]/g, '');
-    var names = ['whatsapp','telegram','instagram','snapchat','facebook','messenger','tiktok','discord','linktree','onlyfans','cashapp','facetime','imessage'];
-    for (var i = 0; i < names.length; i++) if (compact.indexOf(names[i]) >= 0) return true;
-    if (/(^|\s)@[a-z0-9_.]{3,}/i.test(t)) return true;
+    var names = ['whatsapp','telegram','instagram','snapchat','facebook','tiktok','linktree','onlyfans','cashapp','facetime','imessage'];
+    for (var k = 0; k < names.length; k++) if (compact.indexOf(names[k]) >= 0) return true;
+    var handle = t.match(/(?:^|\s)@([a-z0-9_.]{3,})/i);
+    if (handle && !/^(home|work|school|church|office|noon|night|once|last|first|all|the|you|me)$/i.test(handle[1])) return true;
     var runs = t.match(/\+?[\d][\d\s().-]{5,}\d/g) || [];
     for (var j = 0; j < runs.length; j++) if ((runs[j].match(/\d/g) || []).length >= 7) return true;
     var WORDS = {zero:1,oh:1,o:1,one:1,two:1,three:1,four:1,five:1,six:1,seven:1,eight:1,nine:1,ten:1};
@@ -267,22 +284,28 @@
     if (mixed.join(' ').split(/\s+/).filter(Boolean).length >= 10) return true;
     return false;
   }
-  /* Crisis card (Batch 1, Dec 18 2026): sender-only, gentle, dismissible.
-     Client patterns mirror src/lib/filter.js crisisCheck for instant display;
-     the server also returns crisis:true on send so the card shows even if
-     the lists ever differ. Message is still delivered; no diagnosis or
-     counselling — just 988 / local emergency. */
+  /* Crisis card (Batch 1, Dec 18 2026; context audit Dec 22): sender-only,
+     gentle, dismissible. Client patterns mirror src/lib/filter.js
+     crisisCheck for instant display; the server also returns crisis:true
+     on send so the card shows even if the lists ever differ. Message is
+     still delivered; no diagnosis or counselling — just 988 / local
+     emergency. Everyday phrases stay silent: "suicide prevention walk",
+     "can't go on vacation", "hurt myself at the gym". */
   var CRISIS_PATTERNS = [
     /\bkill(ing)? myself\b/, /\bend(ing)? my (own )?life\b/,
-    /\btak(e|ing) my own life\b/, /\bsuicid(e|al)\b/,
+    /\btak(e|ing) my own life\b/,
+    /\bsuicid(e|al)\b(?!\s+(prevention|awareness|education|walk|news|article|book|movie|song)\b)/,
     /\b(want|wishing|wish) (to die|i (was|were) dead)\b/,
     /\bwant(ed)? to die\b/, /\bwanna die\b/,
     /\bdon'?t want to (live|be alive)\b/, /\bdo not want to (live|be alive)\b/,
-    /\bhurt(ing)? myself\b/, /\bharm(ing)? myself\b/, /\bself[-\s]?harm(ing)?\b/,
+    /\bhurt(ing)? myself\b(?!\s+(at|in the|on the|on a|while|playing|lifting|running|working|by accident|accidentally)\b)/,
+    /\bharm(ing)? myself\b/,
+    /\bself[-\s]?harm(ing)?\b(?!\s+(prevention|awareness|education)\b)/,
     /\bno reason to live\b/, /\bnothing to live for\b/,
     /\bbetter off dead\b/, /\bbetter off without me\b/,
     /\bend(ing)? it all(?![-\w])/, /\bwant to end it\b/,
-    /\bcan'?t go on(?!\s+stage\b)/, /\bcan ?not go on(?!\s+stage\b)/
+    /\bcan'?t go on(?!\s+(stage|vacation|holiday|tour|the trip|a trip|the tour|the ride|the show|the programme|the program)\b)/,
+    /\bcan ?not go on(?!\s+(stage|vacation|holiday|tour|the trip|a trip|the tour|the ride|the show|the programme|the program)\b)/
   ];
   function checkCrisisClient(text) {
     var t = String(text || '').toLowerCase().replace(/[‘’ʼ]/g, "'").replace(/\s+/g, ' ');
