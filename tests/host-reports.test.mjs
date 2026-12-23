@@ -26,7 +26,7 @@ test('matching: Host pair blocked at cutoff, even with subscription priority', (
   assert.equal(pairScore(friend, host, [{ clientId: 'u-fri', cafId: 'u-host' }], [],
     Date.now(), { hostChatAllowed: false }), null);
   assert.equal(pairScore(guest, host, [], [], Date.now(), { hostChatAllowed: true }), 5);
-  assert.equal(pairScore(guest, friend, [], [], Date.now(), { hostChatAllowed: false }), 3);
+  assert.equal(pairScore(guest, friend, [], [], Date.now(), { hostChatAllowed: false }), 4); // Friend ranks Guest last (Dec 23 order)
 });
 
 test('redaction scrubs email, phone, link, handle', () => {
