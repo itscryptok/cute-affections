@@ -204,12 +204,18 @@ export async function getEmailUsage(db, now = new Date()) {
   const dayStart = new Date(Date.UTC(
     now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
   const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-  const tokenCount = (purpose, since) => db.authToken.count({
-    where: { purpose, createdAt: { gte: since } },
-  }).catch(() => 0);
-  const contactCount = (since) => (db.contactMessage
-    ? db.contactMessage.count({ where: { createdAt: { gte: since } } }).catch(() => 0)
-    : Promise.resolve(0));
+  const safeCount = async (fn, label) => {
+    try { return await fn(); } catch (err) {
+      console.error('[email-usage]', label, String(err && err.message ? err.message : err).slice(0, 200));
+      return 0;
+    }
+  };
+  const tokenCount = (purpose, since) => safeCount(
+    () => db.authToken.count({ where: { purpose, createdAt: { gte: since } } }),
+    `authToken ${purpose}`);
+  const contactCount = (since) => safeCount(
+    () => db.contactMessage.count({ where: { createdAt: { gte: since } } }),
+    'contactMessage');
   const [verificationToday, passwordResetToday, contactToday,
     verificationMonth, passwordResetMonth, contactMonth] = await Promise.all([
     tokenCount('VERIFY_EMAIL', dayStart),
