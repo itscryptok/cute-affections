@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-const { pairScore, anotherTier, isAnotherSeeker } = await import('../src/lib/matching.js');
+const { pairScore, anotherTier, friendTier, isAnotherSeeker } = await import('../src/lib/matching.js');
 
 const now = Date.now();
 const seeker = (over = {}) => ({
@@ -35,19 +35,19 @@ test('CAF seeker: another CAF beats Friend beats Guest beats Host', () => {
   assert.ok(pairScore(s, guest, [], [], now) < pairScore(s, host, [], [], now));
 });
 
-test('Friend seeker can match Friend (tier 3) after CAF', () => {
+test('Friend seeker: any CAF (2.4) before any Friend (3.2)', () => {
   const s = seeker({ kind: 'USER', role: 'CLIENT', handle: 'qa_seeker', userId: 'u-seeker' });
-  assert.equal(pairScore(s, caf, [], [], now), 2);
-  assert.equal(pairScore(s, friend, [], [], now), 3);
+  assert.equal(pairScore(s, caf, [], [], now), 2.4);
+  assert.equal(pairScore(s, friend, [], [], now), 3.2);
 });
 
-test('general matching: Host last, Friend-Friend still not general', () => {
+test('general matching: Host last, Friend-Friend allowed as any Friend', () => {
   const g = { ...guest, avoidId: null, avoidUntil: null };
   assert.equal(pairScore(g, caf, [], [], now), 2);
-  assert.equal(pairScore(g, friend, [], [], now), 3);
+  assert.equal(pairScore(g, friend, [], [], now), 4); // Friend ranks Guest last (Dec 23); guest-guest guard still prefers this pair
   assert.equal(pairScore(g, { ...guest, id: 'g2' }, [], [], now), 4);
   assert.equal(pairScore(g, host, [], [], now), 5);
-  assert.equal(pairScore(friend, { ...friend, id: 'f2', userId: 'u-f2' }, [], [], now), null);
+  assert.equal(pairScore(friend, { ...friend, id: 'f2', userId: 'u-f2' }, [], [], now), 3.2);
 });
 
 test('subscription/tip priority ranks above Another tiers', () => {
@@ -63,4 +63,25 @@ test('block avoid (24h) is not an Another seek', () => {
   assert.equal(isAnotherSeeker(blocked, now), false);
   assert.equal(isAnotherSeeker(seeker(), now), true);
   assert.equal(isAnotherSeeker({ avoidId: null, avoidUntil: null }, now), false);
+});
+
+test('Friend joining order: fav CAF > tipped CAF > any CAF > fav Friend > any Friend > Guest > Host', () => {
+  const me = { id: 'me', kind: 'USER', role: 'CLIENT', handle: 'qa_me', userId: 'u-me' };
+  const favCaf = { ...caf, id: 'fc', userId: 'u-favcaf', handle: 'qa_favcaf' };
+  const tipCaf = { ...caf, id: 'tc', userId: 'u-tipcaf', handle: 'qa_tipcaf' };
+  const favFri = { ...friend, id: 'ff', userId: 'u-favfri', handle: 'qa_favfri' };
+  const opts = { favorites: [{ userId: 'u-me', cafId: 'u-favcaf' }, { userId: 'u-me', cafId: 'u-favfri' }],
+    tipped: [{ payerUserId: 'u-me', recipientUserId: 'u-tipcaf' }] };
+  const scores = [favCaf, tipCaf, caf, favFri, friend, guest, host]
+    .map(c => pairScore(me, c, [], [], now, opts));
+  assert.deepEqual(scores, [0.5, 2.2, 2.4, 3, 3.2, 4, 5]);
+  for (let i = 1; i < scores.length; i++) assert.ok(scores[i - 1] < scores[i]);
+  // Directional tiers agree; favorite CAF also beats a pending tip credit.
+  assert.equal(friendTier(me, favCaf, opts.favorites, opts.tipped), 2);
+  const credits = [{ payerUserId: 'u-me', cafUserId: 'u-tipcaf', createdAt: new Date(now) }];
+  assert.ok(pairScore(me, favCaf, [], credits, now, opts) < pairScore(me, tipCaf, [], credits, now, opts));
+  // Friend New-chat seeker follows the same order.
+  const seek = { ...me, avoidId: 'x', avoidUntil: new Date(now + 120000) };
+  assert.ok(pairScore(seek, favFri, [], [], now, opts) < pairScore(seek, friend, [], [], now, opts));
+  assert.ok(pairScore(seek, friend, [], [], now, opts) < pairScore(seek, guest, [], [], now, opts));
 });
