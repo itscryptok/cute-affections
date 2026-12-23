@@ -22,6 +22,6 @@ export default async function Page(){
   </div>)}
   <h2>Tips you sent</h2>
   {tips.length===0 && <p className="muted">No tips yet.</p>}
-  {tips.map(t=><div className="card" key={t.id}>{money(t.amountCents)} to @{t.recipientHandle} · they received {money(t.netCents)} · {new Date(t.createdAt).toLocaleString()}</div>)}
+  {tips.map(t=><div className="card" key={t.id}>{money(t.amountCents)} to @{t.recipientHandle} · their 80% {money(t.netCents)} before WHOP merchant fees · {new Date(t.createdAt).toLocaleString()}</div>)}
   </>;
 }
