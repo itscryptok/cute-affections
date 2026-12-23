@@ -428,6 +428,19 @@ export async function refundWhopPayment({ paymentId, idempotencyKey } = {}) {
     return { ok: false, mock: false, whopBlocked: true, reason: blockReason(e) };
   }
 }
+// Plain-language explanation for a failed refund (Dec 22 2026, $1
+// Host tip): direct charges make the CAF subaccount responsible for
+// refunds, and Whop refunds the FULL gross from that subaccount's
+// AVAILABLE balance. A same-day payment may still be settling (card
+// settlement can take days, up to 14 business days per Whop docs),
+// and Whop fees + the 20% application fee mean the subaccount
+// balance is below gross even after settlement — so a lone small
+// payment can never cover its own full refund until more settled
+// funds arrive or the balance is topped up in Whop. Pure/tested.
+export function refundFailureExplanation(reason = '') {
+  if (!/enough funds available|insufficient/i.test(String(reason))) return '';
+  return 'This is a direct charge, so Whop takes the full refund amount from the CAF subaccount available balance — not from the platform account. That balance is below the full amount right now: a recent payment may still be settling (Whop card settlement can take several business days), and Whop fees plus the 20% platform cut leave the subaccount below the gross amount. Wait for funds to become available, or top up that subaccount balance in Whop (Dashboard > Balances > Top up), then refund again. No money moved and no local change was made.';
+}
 // Read one Whop payment back (refund pre-check / status). Sanitized
 // failure only; never throws.
 export async function getWhopPayment(paymentId) {
