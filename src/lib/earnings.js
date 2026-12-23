@@ -1,12 +1,14 @@
 // CAF earnings + lazy payout state (Dec 21 2026).
-// Ledger rows are the source of truth for gross / 20% cut / net.
+// Ledger rows are the source of truth for gross / 20% cut / CAF 80%
+// before WHOP merchant fees. Whop's own balance (after fees) is read
+// back separately in earningsFor when available.
 // Withdrawal requests persist in a lazily-created table (shared emus-db,
 // idempotent DDL, same pattern as PresenceActivity/AdminGate).
 // Mock mode: balances are display-only, available-now is $0 and every
 // withdrawal stays PENDING_PAYOUT_SETUP — no real money claim.
 import crypto from 'crypto';
 import { db } from './db.js';
-import { payoutState, ensureLazySubaccount, requestWithdrawal } from './whop.js';
+import { payoutState, ensureLazySubaccount, requestWithdrawal, getWhopAccountBalance } from './whop.js';
 import { reconcilePendingForRecipient } from './whop-reconcile.js';
 
 let tableReady = null;
@@ -60,6 +62,9 @@ export function summarizeEarnings(rows = [], withdrawals = [], state = {}) {
     grossTipsCents: sum(tips, (r) => r.amountCents),
     grossSubscriptionsCents: sum(subs, (r) => r.amountCents),
     grossCents, platformCutCents, netCents,
+    // netCents is the CAF 80% before WHOP merchant fees, never a
+    // promise of the after-fee Whop balance.
+    beforeWhopFeesCents: netCents,
     withdrawnCents, withdrawalPendingCents,
     netWithdrawableCents, availableCents,
     pendingCents: Math.max(0, netWithdrawableCents - availableCents),
@@ -87,6 +92,15 @@ export async function earningsFor(user) {
   // Tips at Whop checkout, not settled yet: shown so Withdraw can say why $0.
   summary.pendingPaymentCents = pendingTips.reduce((a, t) => a + (t.netCents || 0), 0);
   summary.pendingPaymentCount = pendingTips.length;
+  // Actual after-fee balance from Whop, when the subaccount exists
+  // and Whop answers. Null = not available yet; UI must then label
+  // local amounts as before WHOP merchant fees only.
+  summary.whopBalance = state.subaccountId
+    ? await getWhopAccountBalance(state.subaccountId).catch(() => null) : null;
+  if (summary.whopBalance) {
+    summary.availableCents = summary.whopBalance.availableCents;
+    summary.pendingCents = summary.whopBalance.pendingCents + summary.whopBalance.reserveCents;
+  }
   return { state, summary, withdrawals };
 }
 
@@ -113,7 +127,7 @@ export async function createWithdrawal(user, amountCents) {
   const { summary, state } = await earningsFor(user);
   const amount = amountCents == null ? summary.netWithdrawableCents : Math.round(Number(amountCents));
   if (!amount || amount <= 0) return { error: 'Nothing to withdraw yet — earnings appear here after a tip or subscription.', status: 400 };
-  if (amount > summary.netWithdrawableCents) return { error: 'Amount is more than your net withdrawable balance.', status: 400 };
+  if (amount > summary.netWithdrawableCents) return { error: 'Amount is more than your 80% balance before WHOP merchant fees. Whop shows the after-fee amount available to withdraw.', status: 400 };
   const setup = await triggerLazyOnboarding(user, 'withdraw');
   const fresh = await db.user.findUnique({ where: { id: user.id } }).catch(() => user);
   const result = setup && setup.onboardingUrl
