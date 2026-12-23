@@ -10,11 +10,11 @@
 // diary DMs from `other` after lastReadAt PLUS registered random-chat
 // messages from `other` after lastReadAt (Guests have no
 // username/thread and never count). Opening the diary thread marks read.
-import { db } from './db';
+import { db } from './db.js';
 import { logError } from './monitoring.js';
 
-export { NOTIFICATION_TYPES } from './notification-types';
-import { NOTIFICATION_TYPES } from './notification-types';
+export { NOTIFICATION_TYPES } from './notification-types.js';
+import { NOTIFICATION_TYPES } from './notification-types.js';
 
 export async function notify(userId, { type, title, body = '', actorHandle = null, link = null }) {
   if (!userId || !NOTIFICATION_TYPES.includes(type)) return null;
