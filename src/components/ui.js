@@ -70,7 +70,7 @@ export function SubscribeBox({handle,active,loggedIn}){
       <a className="button" href={`/messages/${handle}`}>Open diary DM</a>{' '}
       <button className="ghost" disabled={busy} onClick={()=>act('cancel')}>Cancel at period end</button>
       <span className="muted"> Access continues to period end; undo in <a href="/subscriptions">Subscriptions</a>.</span></>
-    : confirming ? (priceCents ? <><p><b>{money(priceCents)}/month</b> — unlock private diary DM once Whop checkout confirms payment (or a clearly labelled mock if Whop is unavailable). Cancel anytime.</p>
+    : confirming ? (priceCents ? <><p><b>{money(priceCents)}/month</b> — unlock private diary DM once Whop checkout confirms payment (if Whop checkout is unavailable, no charge is made). Cancel anytime.</p>
       <button disabled={busy} onClick={()=>act('subscribe')}>Confirm — subscribe {money(priceCents)}/month</button>{' '}
       <button className="ghost" disabled={busy} onClick={()=>setConfirming(false)}>Not now</button></>
       : <><p className="muted">This CAF has not suggested a subscription amount yet. Ask them to suggest one in chat.</p>
