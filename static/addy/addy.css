@@ -79,3 +79,8 @@ td, th { text-align: left; padding: 8px 6px; border-top: 1px solid var(--line); 
 .searchbar select { flex: 0 1 180px; }
 a { color: var(--accent-dark); }
 @media (max-width: 560px) { .screen { padding: 12px 10px 60px; } h1 { font-size: 22px; } }
+
+/* CAF chat (Dec 23 2026): admin messages right-aligned accent. */
+.caf-messages { max-height: 420px; overflow-y: auto; }
+.msg.mine { align-self: flex-end; background: var(--accent); color: #fff; }
+.msg.mine .who, .msg.mine .when { color: #efeaff; }
