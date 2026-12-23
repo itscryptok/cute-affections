@@ -65,9 +65,9 @@ const blockReason = (e) => {
   return `Whop ${status}: ${msg}`;
 };
 
-async function whopFetch(path, { method = 'POST', body, idempotencyKey } = {}) {
+async function whopFetch(path, { method = 'POST', body, idempotencyKey, timeoutMs = 12000 } = {}) {
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 12000);
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
     const res = await fetch(`${whopApiBase()}${path}`, {
       method,
@@ -417,11 +417,41 @@ export async function refundWhopPayment({ paymentId, idempotencyKey } = {}) {
   try {
     const data = await whopFetch(`/payments/${encodeURIComponent(paymentId)}/refund`, {
       body: {}, idempotencyKey: idempotencyKey || `cuteyea-refund-${paymentId}`,
+      timeoutMs: 20000,
     });
+    console.log('[whop-refund] ok', String(paymentId).slice(-6),
+      'status=' + (data?.status || ''), 'substatus=' + (data?.substatus || ''),
+      'refunded=' + JSON.stringify(data?.refunded_amount ?? null));
     return { ok: true, mock: false, paymentId, refundedAmount: data?.refunded_amount ?? null, status: data?.status || null };
   } catch (e) {
+    console.error('[whop-refund] failed', String(paymentId).slice(-6), blockReason(e));
     return { ok: false, mock: false, whopBlocked: true, reason: blockReason(e) };
   }
+}
+// Read one Whop payment back (refund pre-check / status). Sanitized
+// failure only; never throws.
+export async function getWhopPayment(paymentId) {
+  if (!/^pay_/.test(String(paymentId || '')) || whopMode() === 'mock') {
+    return { ok: false, reason: 'no pay_ id or mock mode' };
+  }
+  try {
+    const data = await whopFetch(`/payments/${encodeURIComponent(paymentId)}`, { method: 'GET' });
+    const payment = data?.data || data;
+    console.log('[whop-payment] read', String(paymentId).slice(-6),
+      'status=' + (payment?.status || ''), 'substatus=' + (payment?.substatus || ''),
+      'refunded=' + JSON.stringify(payment?.refunded_amount ?? null));
+    return { ok: true, payment };
+  } catch (e) {
+    console.error('[whop-payment] read failed', String(paymentId).slice(-6), blockReason(e));
+    return { ok: false, reason: blockReason(e) };
+  }
+}
+// Cumulative refunded cents on a Whop payment (Money object or number).
+export function whopRefundedCents(p = {}) {
+  const v = p?.refunded_amount;
+  if (v == null) return 0;
+  const n = typeof v === 'object' ? Number(v.amount) : Number(v);
+  return Number.isFinite(n) ? Math.round(Math.abs(n) * 100) : 0;
 }
 export const isWhopPaymentId = (id) => /^pay_/.test(String(id || ''));
 
