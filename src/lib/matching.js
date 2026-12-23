@@ -52,6 +52,27 @@ export function friendTier(seeker, candidate, favorites = [], tipped = []) {
   if (candidate.kind === 'USER') return fav ? 3 : 3.2; // favorite Friend, then any Friend
   return 4; // Guest
 }
+// CAF joining chat (owner Dec 23 2026), in order: subscriber ->
+// tipper / person who favorited this CAF -> any Friend -> favorite
+// CAF -> any CAF -> Guest -> Host last. Subscriber is priority rank 0
+// in pairScore (above every tier); the rest are directional tiers
+// here. Tipper = paid tip from candidate to this CAF; favorite-r =
+// candidate favorited this CAF (favorites row userId=candidate,
+// cafId=this CAF). Favorite CAF = this CAF favorited the candidate.
+export const isCafParticipant = (p) => p?.kind === 'USER' && p?.role === 'CAF' && !isHostParticipant(p);
+export function cafTier(seeker, candidate, favorites = [], tipped = []) {
+  if (!isCafParticipant(seeker) || !candidate || seeker.userId === candidate.userId) return null;
+  if (isHostParticipant(candidate)) return 5;
+  if (candidate.kind === 'USER' && candidate.role === 'CLIENT') {
+    const tipper = tipped.some(t => t.payerUserId === candidate.userId && t.recipientUserId === seeker.userId);
+    const favoriter = favorites.some(f => f.userId === candidate.userId && f.cafId === seeker.userId);
+    return (tipper || favoriter) ? 2.1 : 2.6; // tipper/favorite-r, then any Friend
+  }
+  if (candidate.kind === 'USER' && candidate.role === 'CAF') {
+    return favorites.some(f => f.userId === seeker.userId && f.cafId === candidate.userId) ? 2.8 : 3;
+  }
+  return 3.4; // Guest (still ahead of Guest-Friend 4 / Guest-Guest 4)
+}
 export function pairScore(a, b, subs, credits, now = Date.now(), options = {}) {
   // Host cutoff: at 500 total accounts the Host joins no new chat at
   // all — not even via subscription/tip priority.
@@ -74,7 +95,9 @@ export function pairScore(a, b, subs, credits, now = Date.now(), options = {}) {
     // -> Host. Both clicked: the worse directional tier governs so
     // neither clicker is jumped ahead of their own sequence.
     const dir = (seeker, cand) => isFriendParticipant(seeker)
-      ? friendTier(seeker, cand, favorites, tipped) : anotherTier(cand);
+      ? friendTier(seeker, cand, favorites, tipped)
+      : isCafParticipant(seeker) ? cafTier(seeker, cand, favorites, tipped)
+      : anotherTier(cand);
     if (aSeeks && bSeeks) return Math.max(dir(a, b), dir(b, a));
     return aSeeks ? dir(a, b) : dir(b, a);
   }
@@ -83,7 +106,8 @@ export function pairScore(a, b, subs, credits, now = Date.now(), options = {}) {
   // Friend; the tryMatchAll guest-guest guard still stops two Guests
   // pairing while a registered user waits). No Friend: Guest/CAF
   // sequence CAF -> Friend -> Guest -> Host, Host last resort.
-  const ft = [friendTier(a, b, favorites, tipped), friendTier(b, a, favorites, tipped)]
+  const ft = [friendTier(a, b, favorites, tipped), friendTier(b, a, favorites, tipped),
+    cafTier(a, b, favorites, tipped), cafTier(b, a, favorites, tipped)]
     .filter(t => t !== null);
   if (ft.length) return Math.min(...ft);
   if (isHostParticipant(a) || isHostParticipant(b)) return 5;
