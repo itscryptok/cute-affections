@@ -61,11 +61,11 @@ export async function GET() {
     where: { OR: [{ senderId: me.id }, { receiverId: me.id }] },
     orderBy: { createdAt: 'asc' },
     take: 2000,
-    select: { senderId: true, receiverId: true, body: true, createdAt: true },
+    select: { senderId: true, receiverId: true, body: true, createdAt: true, kind: true },
   }).catch(() => []);
   for (const m of dms) {
     const otherId = m.senderId === me.id ? m.receiverId : m.senderId;
-    note(otherId, 'dm', m.body, m.createdAt, m.senderId === me.id, 'TEXT');
+    note(otherId, m.kind === 'ADMIN' ? 'admin' : 'dm', m.body, m.createdAt, m.senderId === me.id, m.kind || 'TEXT');
   }
 
   // 2) Random chats with a registered partner.
@@ -145,6 +145,9 @@ export async function GET() {
       // Batch 6: deleted partner — thread history stays, anonymized.
       partnerDeleted: other.status === 'DELETED',
       readOnly: other.status === 'DELETED',
+      // Admin support thread opens without a subscription.
+      isAdminPartner: other.role === 'ADMIN',
+      dmUnlocked: subscribed || other.role === 'ADMIN',
       sources: [...e.sources],
       messageCount: e.messageCount,
       lastBody: e.lastBody,
