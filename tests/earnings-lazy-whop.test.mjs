@@ -113,3 +113,27 @@ test('Whop-blocked production checkout grants nothing (source guard)', async () 
   assert.ok(!app.includes('labelled mock'));
   assert.ok(!app.includes('Payments are mock right now'));
 });
+
+import { whopPaymentMatches, whopPaymentAmountCents } from '../src/lib/whop.js';
+test('reconciliation matcher: succeeded $1 payment settles pending tip by metadata or checkout id', () => {
+  const pay = { id: 'pay_abc', account_id: 'biz_host', status: 'paid', substatus: 'succeeded',
+    total: { amount: '1.00', currency: 'usd' }, checkout_configuration_id: 'ch_xyz',
+    metadata: { cuteyea_kind: 'tip', cuteyea_tip_id: 'tip1' } };
+  assert.equal(whopPaymentAmountCents(pay), 100);
+  assert.equal(whopPaymentMatches(pay, { kind: 'tip', referenceId: 'tip1', checkoutId: 'ch_xyz', amountCents: 100, accountId: 'biz_host' }), true);
+  assert.equal(whopPaymentMatches({ ...pay, metadata: {} }, { kind: 'tip', referenceId: 'tip1', checkoutId: 'ch_xyz', amountCents: 100, accountId: 'biz_host' }), true);
+  // Wrong amount / account / reference / refunded never settle.
+  assert.equal(whopPaymentMatches(pay, { kind: 'tip', referenceId: 'tip1', amountCents: 500, accountId: 'biz_host' }), false);
+  assert.equal(whopPaymentMatches(pay, { kind: 'tip', referenceId: 'tip1', amountCents: 100, accountId: 'biz_other' }), false);
+  assert.equal(whopPaymentMatches(pay, { kind: 'tip', referenceId: 'other', checkoutId: 'ch_no', amountCents: 100, accountId: 'biz_host' }), false);
+  assert.equal(whopPaymentMatches({ ...pay, substatus: 'refunded' }, { kind: 'tip', referenceId: 'tip1', amountCents: 100, accountId: 'biz_host' }), false);
+  assert.equal(whopPaymentMatches({ ...pay, status: 'pending', substatus: 'pending' }, { kind: 'tip', referenceId: 'tip1', amountCents: 100, accountId: 'biz_host' }), false);
+});
+test('reconciliation wired into earnings + admin, webhook child events repaired (source guard)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
+  assert.ok(read('src/lib/earnings.js').includes('reconcilePendingForRecipient(user)'));
+  assert.ok(read('src/app/api/addy/data/route.js').includes('reconcileAllPending()'));
+  assert.ok(read('src/lib/whop.js').includes('child_resource_events: true'));
+  assert.ok(read('src/app/api/webhooks/whop/route.js').includes('checkout_configuration?.metadata'));
+});
