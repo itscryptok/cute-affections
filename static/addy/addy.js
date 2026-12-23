@@ -70,14 +70,14 @@
   }
   function api(path, opts) {
     opts = opts || {};
-    var deadline = Date.now() + 90000;
+    var deadline = Date.now() + (opts.deadlineMs || 90000);
     function attempt() {
       var headers = {};
       if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
       if (token()) headers['x-addy-token'] = token();
       var ctrl = ('AbortController' in window) ? new AbortController() : null;
       var timer = ctrl ? setTimeout(function () { ctrl.abort(); },
-        Math.min(25000, Math.max(1000, deadline - Date.now()))) : null;
+        Math.min(opts.attemptTimeoutMs || 25000, Math.max(1000, deadline - Date.now()))) : null;
       return fetch(API + path, {
         method: opts.method || 'GET', headers: headers,
         body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
@@ -87,9 +87,15 @@
         return r.json().catch(function () { return {}; }).then(function (d) {
           if (r.ok) { apiAwakeAt = Date.now(); return d; }
           if (r.status === 502 || r.status === 503 || r.status === 504) {
-            apiAwakeAt = 0;
-            if (Date.now() < deadline) return retry();
-            throw gentleError();
+            // Retry GETs only. A POST 502 is a real server answer (e.g.
+            // Whop rejected a refund) — retrying it for 90s hid the
+            // exact error behind "Processing…" and re-sent a money
+            // action. Surface the server's message immediately.
+            if ((opts.method || 'GET') === 'GET') {
+              apiAwakeAt = 0;
+              if (Date.now() < deadline) return retry();
+              throw gentleError();
+            }
           }
           apiAwakeAt = Date.now();
           var err = new Error(d.error || ('Request failed (' + r.status + ')'));
@@ -117,7 +123,11 @@
       return attempt();
     });
   }
-  function post(path, body) { return api(path, { method: 'POST', body: body || {} }); }
+  function post(path, body, opts) {
+    var o = { method: 'POST', body: body || {} };
+    if (opts) { o.deadlineMs = opts.deadlineMs; o.attemptTimeoutMs = opts.attemptTimeoutMs; }
+    return api(path, o);
+  }
   ensureAwake(Date.now() + 90000).catch(function () {});
 
   /* ---------------- auth screens ---------------- */
@@ -290,15 +300,22 @@
         }
         b.disabled = true;
         b.textContent = 'Processing refund…';
+        var slowTimer = setTimeout(function () {
+          b.textContent = 'Still processing with Whop — do not click again…';
+        }, 10000);
+        // One attempt, bounded: no silent retries of a money action.
         post('/api/addy/action', { action: 'payment-refund', id: b.getAttribute('data-refund-id'),
-          kind: b.getAttribute('data-refund-kind'), confirm: typed })
+          kind: b.getAttribute('data-refund-kind'), confirm: typed },
+          { deadlineMs: 40000, attemptTimeoutMs: 38000 })
           .then(function (r) {
+            clearTimeout(slowTimer);
             alert(r && r.duplicate
               ? 'Refund already processed — no second refund was made.'
               : 'Refund processed: ' + amount + ' refunded to the payer.');
             loadDashboard();
           })
           .catch(function (e) {
+            clearTimeout(slowTimer);
             alert('Refund not processed: ' + e.message);
             b.disabled = false;
             b.textContent = 'Refund ' + amount + ' to payer';
