@@ -279,15 +279,30 @@
       }).join('') : '<p class="muted">No payments yet.</p>') + '</div>';
     body.querySelectorAll('[data-refund-id]').forEach(function (b) {
       b.addEventListener('click', function () {
-        var typed = prompt('Refund ' + b.getAttribute('data-refund-amount') +
+        var amount = b.getAttribute('data-refund-amount');
+        var typed = prompt('Refund ' + amount +
           ' to the payer? This reverses the CAF (@' + b.getAttribute('data-refund-to') +
-          ') net and the platform cut. Type REFUND to confirm:');
+          ') net and the platform cut. Type REFUND (in uppercase) to confirm:');
         if (typed === null) return;
+        if (typed !== 'REFUND') {
+          alert('Refund not processed. Type REFUND (in uppercase) to confirm — lowercase will not go through.');
+          return;
+        }
         b.disabled = true;
+        b.textContent = 'Processing refund…';
         post('/api/addy/action', { action: 'payment-refund', id: b.getAttribute('data-refund-id'),
           kind: b.getAttribute('data-refund-kind'), confirm: typed })
-          .then(loadDashboard)
-          .catch(function (e) { alert(e.message); b.disabled = false; });
+          .then(function (r) {
+            alert(r && r.duplicate
+              ? 'Refund already processed — no second refund was made.'
+              : 'Refund processed: ' + amount + ' refunded to the payer.');
+            loadDashboard();
+          })
+          .catch(function (e) {
+            alert('Refund not processed: ' + e.message);
+            b.disabled = false;
+            b.textContent = 'Refund ' + amount + ' to payer';
+          });
       });
     });
   }
