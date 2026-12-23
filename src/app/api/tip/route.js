@@ -2,7 +2,7 @@ import crypto from 'crypto';
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { ensureParticipant } from '@/lib/random';
-import { createTip } from '@/lib/whop';
+import { createTip, MIN_TIP_CENTS, MAX_TIP_CENTS } from '@/lib/whop';
 import { notify } from '@/lib/notify';
 import { isCaf, recordLedger, grantTipPriority, ensurePayerAnonColumns } from '@/lib/payments';
 import { triggerLazyOnboarding } from '@/lib/earnings';
@@ -47,7 +47,7 @@ export async function POST(req) {
   if (!isCaf(recipient)) return NextResponse.json({ error: 'Tips go to a registered CAF only.' }, { status: 403 });
   if (user && recipient.id === user.id) return NextResponse.json({ error: 'You cannot tip yourself.' }, { status: 400 });
   const amt = Math.round(Number(amountCents));
-  if (!amt || amt < 100 || amt > 50000) return NextResponse.json({ error: 'Tip must be between $1 and $500.' }, { status: 400 });
+  if (!amt || amt < MIN_TIP_CENTS || amt > MAX_TIP_CENTS) return NextResponse.json({ error: 'Tip must be between $3 and $500.' }, { status: 400 });
 
   const tipId = crypto.randomUUID();
   const inChat = !!(chatId || participant.currentChatId);
@@ -101,7 +101,7 @@ export async function POST(req) {
   const credit = user ? await grantTipPriority({ payer: user, caf: recipient, tipId: tip.id }).catch(() => null) : null;
   await notify(recipient.id, { type:'TIP_RECEIVED',
     title:`You received a $${(t.amountCents/100).toFixed(2)} tip`,
-    body:`You receive $${(t.netCents/100).toFixed(2)} after the platform cut, before Whop processing fees.`,
+    body:`Your 80% is $${(t.netCents/100).toFixed(2)} before WHOP merchant fees.`,
     actorHandle: null, link:'#/subscriptions' });
   return NextResponse.json({ ok: true, mock: true, status: 'PAID',
     whopBlocked: !!t.whopBlocked, reason: t.reason || null,
