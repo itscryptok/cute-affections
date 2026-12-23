@@ -1,6 +1,7 @@
 // Batch 6 legal-pages guard: Terms/Privacy/Refunds/Rules in the static app
 // and the Next mirrors must stay accurate to built features — no
-// "(prototype draft)", mock payments disclosed, admin-reads + filter-delete
+// "(prototype draft)" or stale mock-payment claims, real Whop payments
+// disclosed, admin-reads + filter-delete
 // + crisis 988 + platonic + self-registered/not-screened stated, export and
 // deletion described, and no invented operator/refund/governing-law details.
 // Run: node --test tests/legal-pages.test.mjs
@@ -19,12 +20,25 @@ test('no prototype-draft legal titles remain', () => {
   assert.ok(!all.includes('prototype draft'));
 });
 
-test('mock payments disclosed on terms, privacy, refund and rules', () => {
+test('real Whop payments disclosed; no stale mock-payment claims', () => {
   for (const [name, src] of [['static', app], ...Object.entries(pages)]) {
-    assert.match(src, /mock/i, name);
+    assert.match(src, /Whop checkout/i, name);
+    assert.ok(!/payments are (currently )?mock|mock payments|mock checkout|labelled mock|before real payments begin/i.test(src), name);
   }
-  assert.match(all, /no real card is charged/i);
   assert.match(all, /never enter a full card number/i);
+});
+
+test('no old cheating/faithful/married positioning anywhere user-facing', () => {
+  const files = ['static/app.js','static/index.html','static/about/index.html','static/how-it-works/index.html',
+    'src/app/page.js','src/app/layout.js','src/app/chat/page.js','src/app/cafs/page.js','src/app/feed/page.js',
+    'src/app/login/page.js','src/app/signup/page.js','src/app/u/[handle]/page.js',
+    'src/lib/checkin-templates.js','src/lib/auth-tokens.js','prisma/seed.mjs','prisma/apply-placeholder-schema.mjs'];
+  for (const f of files) {
+    const src = readFileSync(new URL('../' + f, import.meta.url), 'utf8');
+    assert.ok(!/cheating|faithful|married|spouse|emotionally distant/i.test(src), f);
+  }
+  assert.match(all, /Spontaneous chats/);
+  assert.match(all, /[Pp]latonic companions/);
 });
 
 test('core safety facts stated', () => {
@@ -54,7 +68,6 @@ test('cancellation behaviour matches built app', () => {
 
 test('no invented operator, refund or governing-law details', () => {
   assert.match(all, /being finalized/i);
-  assert.match(all, /before real payments begin/i);
   // No fabricated support email or governing-law jurisdiction.
   assert.ok(!/support@|hello@|legal@/i.test(all));
   assert.ok(!/governed by the laws of/i.test(all));
