@@ -66,8 +66,12 @@ export function crisisCheck(text) {
     .replace(/\s+/g, ' ');
   return CRISIS_PATTERNS.some((re) => re.test(t));
 }
+// "hotel" alone is everyday travel talk ("Staying in the hotel" was
+// false-flagged Dec 22 2026) — only flag it with invitation/meetup context:
+// come/meet/join me at a hotel, my hotel room, book a hotel for us, etc.
 const FLAG_PATTERNS = [
-  [/\b(sex|sexual|nude|naked|horny|kiss me|sleep with|affair with me|be my (girl|boy)friend|date me|meet me|hotel|come over)\b/i,'romantic/sexual language'],
+  [/\b(sex|sexual|nude|naked|horny|kiss me|sleep with|affair with me|be my (girl|boy)friend|date me|meet me|come over)\b/i,'romantic/sexual language'],
+  [/\b((come|meet|join|visit|see) (me |us )?(at|in|to) (the |my |a |this )?hotel|my hotel room|hotel room (tonight|with me|for us)|(book|get) (a |the )?hotel( room)? (for us|together|tonight)|spend the night (with me|at (the |my )?hotel)|hotel (with me|tonight(?=\?)))\b/i,'romantic/sexual language'],
   [/\b(therapy|therapist|counsell?ing|diagnos|depression treatment|mental health treatment|heal you|healing)\b/i,'therapy/healing claim'],
   [/\b(send money|gift card|wire transfer|crypto|bitcoin|investment opportunity|guaranteed returns)\b/i,'possible scam'],
 ];
