@@ -141,13 +141,42 @@
   function favBtn(handle, isFav) {
     if (!handle || (me && me.handle === handle)) return '';
     var on = isFav === true || favHandles[handle] === true;
-    return '<button type="button" class="money-icon fav-icon' + (on ? ' is-fav' : '') + '" data-action="favorite" data-handle="' + esc(handle) + '" aria-pressed="' + on + '" aria-label="' + (on ? 'Remove @' : 'Add @') + esc(handle) + (on ? ' from favorites' : ' to favorites') + '" title="Favorite CAF">' + (on ? '★' : '☆') + '</button>';
+    return '<button type="button" class="money-icon fav-icon' + (on ? ' is-fav' : '') + '" data-action="favorite" data-handle="' + esc(handle) + '" aria-pressed="' + on + '" aria-label="' + (on ? 'Remove @' : 'Add @') + esc(handle) + (on ? ' from favorites' : ' to favorites') + '" title="Favorite">' + (on ? '★' : '☆') + '</button>';
   }
-  function showFavGuestMsg() {
+  // Guest tapping ☆ on a registered Friend/CAF (owner Dec 23 2026):
+  // sign up first; warn signing up may lose the current chat session,
+  // but favoriting makes reconnecting easier. After signup they are
+  // returned to the chat window with this person added to favorites.
+  function showFavGuestMsg(handle) {
+    var inChat = (location.hash || '').indexOf('#/chat') === 0;
     var bd = document.createElement('div'); bd.className = 'modal-backdrop';
-    bd.innerHTML = '<div class="modal card" role="dialog" aria-modal="true"><h3 style="margin-top:0">Favorite CAF</h3><p>' + FAV_MSG + '</p><div class="row"><a class="button" href="#/signup">Sign up free</a><button type="button" class="ghost" data-fav-close>Close</button></div></div>';
+    bd.innerHTML = '<div class="modal card" role="dialog" aria-modal="true"><h3 style="margin-top:0">Add to favorites</h3><p>' + FAV_MSG + '</p>' +
+      (inChat
+        ? '<p>Before you sign up: you might lose this current chat session. Adding ' + (handle ? '@' + esc(handle) : 'this person') + ' to your favorites will make it easier to reconnect with them in the future. After signing up, you will be returned to the chat window.</p>'
+        : '<p>After signing up, ' + (handle ? '@' + esc(handle) : 'this person') + ' will be added to your favorites, so it is easier to reconnect with them in the future.</p>') +
+      '<div class="row"><a class="button" href="#/signup" data-fav-signup>Sign up free</a><button type="button" class="ghost" data-fav-close>' + (inChat ? 'Stay in chat' : 'Close') + '</button></div></div>';
     document.body.appendChild(bd);
-    bd.addEventListener('click', function (e) { if (e.target === bd || e.target.closest('[data-fav-close]') || e.target.closest('a')) bd.remove(); });
+    bd.addEventListener('click', function (e) {
+      if (e.target.closest('[data-fav-signup]')) {
+        store.set('ca_pending_favorite', JSON.stringify({ handle: handle || null, returnChat: inChat, at: Date.now() }));
+        bd.remove(); return;
+      }
+      if (e.target === bd || e.target.closest('[data-fav-close]')) bd.remove();
+    });
+  }
+  // Tapping ☆ on a Guest partner: a Guest cannot be favorited or
+  // tipped — they need to register as a Friend or CAF first, and only
+  // CAFs can be tipped (owner Dec 23 2026).
+  function favBtnGuest() {
+    return '<button type="button" class="money-icon fav-icon" data-action="favorite-guest" aria-label="Add this Guest to favorites" title="Favorite">☆</button>';
+  }
+  function showFavGuestPartnerMsg() {
+    var bd = document.createElement('div'); bd.className = 'modal-backdrop';
+    bd.innerHTML = '<div class="modal card" role="dialog" aria-modal="true"><h3 style="margin-top:0">Add to favorites</h3>' +
+      '<p>This person is chatting as a Guest, so they cannot be added to your favorite list yet. Tell them to register as a Friend or a CAF so they can be added as a favorite — and only CAFs can be tipped.</p>' +
+      '<div class="row"><button type="button" data-fav-close>Back to chat</button></div></div>';
+    document.body.appendChild(bd);
+    bd.addEventListener('click', function (e) { if (e.target === bd || e.target.closest('[data-fav-close]')) bd.remove(); });
   }
   function loadFavHandles() {
     if (!me) { favHandles = {}; return; }
@@ -1252,7 +1281,7 @@
       '<li><b>Dual role</b> — you can also be a Friend on the same account and tip or subscribe to other CAFs who inspire you.</li>' +
       '</ul></div>' +
       '<img class="cover-small" src="cover.jpg" alt="A quiet morning diary and coffee moment">' +
-       '<p><a class="button ghost" href="#/favorites">★ My favorite CAFs</a></p><div id="cafs-body">' + connectingCard('registered Cute Affection Friends') + '</div>';
+       '<p><a class="button ghost" href="#/favorites">★ My favorites</a></p><div id="cafs-body">' + connectingCard('registered Cute Affection Friends') + '</div>';
     reloadView = function () { viewCafs(seq, query); };
     loadApi('/api/cafs').then(function (data) {
       if (seq !== routeSeq) return;
@@ -1303,10 +1332,10 @@
 
   function viewFavorites(seq) {
     if (!me) {
-      app.innerHTML = '<div class="card"><h1>★ Favorite CAFs</h1><p>' + FAV_MSG + '</p><a class="button" href="#/signup">Sign up free</a></div>';
+      app.innerHTML = '<div class="card"><h1>★ Favorites</h1><p>' + FAV_MSG + '</p><a class="button" href="#/signup">Sign up free</a></div>';
       return;
     }
-    app.innerHTML = '<div class="screen-head"><h1>★ Favorite CAFs</h1><p>Your favorite friends across the world.</p></div><div id="fav-body">' + connectingCard('your favorites') + '</div>';
+    app.innerHTML = '<div class="screen-head"><h1>★ Favorites</h1><p>Your favorite friends across the world.</p></div><div id="fav-body">' + connectingCard('your favorites') + '</div>';
     reloadView = function () { viewFavorites(seq); };
     loadApi('/api/favorites').then(function (data) {
       if (seq !== routeSeq) return;
@@ -1314,7 +1343,7 @@
       favHandles = {}; list.forEach(function (c) { favHandles[c.handle] = true; });
       document.getElementById('fav-body').innerHTML = list.length
         ? '<div class="grid">' + list.map(function (c) { return cafCard(c, true); }).join('') + '</div>'
-        : '<p class="card">No favorite CAFs yet. Tap ☆ beside a CAF username in chat, on their profile, or in the <a href="#/cafs">CAF directory</a>.</p>';
+        : '<p class="card">No favorites yet. Tap ☆ beside a Friend or CAF username in chat or on their profile, or beside a CAF in the <a href="#/cafs">CAF directory</a>. When you join chat, favorite CAFs are matched to you first.</p>';
     }).catch(function (e) { if (seq === routeSeq) document.getElementById('fav-body').innerHTML = errorCard(e.message); });
   }
   /* ---------- feed ---------- */
@@ -1398,8 +1427,20 @@
         onSlow: function () { statusEl.textContent = 'Connecting…'; }
       }).then(function (data) {
         var user = data && (data.user || (data.handle ? data : null));
-        if (user) { setMe(user); startPresence(); location.hash = '#/feed'; }
-        else return fetchMe().then(function () { location.hash = '#/feed'; });
+        function afterAuth() {
+          // Guest who tapped ☆ in chat (Dec 23): add the pending
+          // favorite now and return them to the chat window.
+          var pending = null;
+          try { pending = JSON.parse(store.get('ca_pending_favorite') || 'null'); } catch (e) {}
+          store.set('ca_pending_favorite', null);
+          if (pending && pending.handle && Date.now() - (pending.at || 0) < 60 * 60000) {
+            return post('/api/favorites', { handle: pending.handle }).catch(function () {})
+              .then(function () { loadFavHandles(); location.hash = pending.returnChat ? '#/chat' : '#/favorites'; });
+          }
+          location.hash = '#/feed';
+        }
+        if (user) { setMe(user); startPresence(); return afterAuth(); }
+        return fetchMe().then(afterAuth);
       }).catch(function (err) {
         btn.disabled = false; btn.textContent = signup ? 'Create account' : 'Log in';
         statusEl.textContent = ''; errEl.textContent = err.message;
@@ -1919,7 +1960,7 @@
       }
       document.getElementById('profile-body').innerHTML =
         '<div class="card"><div class="row">' + avatar(u, 72) + '<div>' +
-         '<h1 style="font-size:30px;margin:0">' + esc(u.displayName) + badge(u.role, u) + (u.role === 'CAF' && !u.placeholder && !isSelf ? favBtn(u.handle, data.isFavorite) : '') + '</h1>' +
+         '<h1 style="font-size:30px;margin:0">' + esc(u.displayName) + badge(u.role, u) + ((u.role === 'CAF' || u.role === 'CLIENT') && !u.placeholder && !isSelf ? favBtn(u.handle, data.isFavorite) : '') + '</h1>' +
         '<div class="muted">@' + esc(u.handle) +
         (followers != null ? ' · ' + followers + ' followers' : '') +
         (followingCount != null ? ' · ' + followingCount + ' following' : '') + '</div></div></div>' +
@@ -2719,7 +2760,8 @@
         '<div class="chat-partner"><div class="chat-partner-top">' + avatar(p, 40) +
         '<div class="chat-partner-name"><b>' + esc(p.displayName) + badge(p.role) + '</b>' +
         '<span class="muted">' + (p.handle ? '@' + esc(p.handle) : 'Guest') + ' · you are <span id="chat-me-name"></span></span>' +
-        '<div class="chat-icon-row">' + cafMoneyIcons(p, p.subscribed) + chatActionIcons(p) +
+        '<div class="chat-icon-row">' + cafMoneyIcons(p, p.subscribed) +
+        ((p.isCaf === true || p.role === 'CAF') ? '' : (p.handle ? favBtn(p.handle, p.isFavorite) : favBtnGuest())) + chatActionIcons(p) +
         '<span class="chat-partner-actions" id="chat-partner-actions">' + partnerActions(p, st && st.me && st.me.role) + '</span></div></div></div>' +
         '<span class="ok chat-notice" id="chat-notice" role="status"></span>' +
         '<p class="muted chat-reconnecting" id="chat-reconnecting" role="status" hidden></p>' +
@@ -3564,7 +3606,7 @@
       '<p><b>What a CAF subscription gives you:</b> a private diary DM with that CAF, priority matching to them first next time you log on (when they are available), and surprise check-ins &amp; jokes in your diary DM (on by default, turn off anytime). Cancel anytime — access continues to the end of the paid period and cancelling can be undone before then.</p>' +
       '<p>CAF access is always free. A CAF may optionally set a preferred suggested amount, or suggest one while chatting for the Friend to accept or decline. Every tip/subscription is tracked to the recipient CAF account in their earnings ledger: gross amount, <b>20% platform cut</b>, and the CAF 80% before WHOP merchant fees (Whop then deducts its merchant fees, so the Whop balance after fees is lower). Minimum tip is $2. The CAF does not see who tipped them. If a refund is requested, Cuteyea Admin messages the CAF in their one-on-one admin thread in the app so they know why their balance changed, and the CAF can reply there. A payment stays pending until Whop confirms it; pending money is not available to withdraw. No payout form at CAF signup — Whop subaccount setup starts only when a CAF first earns or taps Withdraw, and identity/bank/PayPal/card details are entered on Whop, never in cuteyea. Payments run through Whop checkout (20% platform cut; card details are entered on Whop, never in cuteyea). If Whop checkout is unavailable, no charge is made, nothing unlocks and no payout is recorded — please try again shortly.</p></div>' +
       '<div class="card"><h3 style="margin-top:0">Sample CAFs</h3><p><b>Sample CAFs</b> are clearly labelled placeholder profiles, not real people — they never come online, chat, or receive tips/subscriptions, and they hide away once total accounts reach 50.</p></div>' +
-      '<div class="card"><h3 style="margin-top:0">Reviews, favorites, share &amp; issues</h3><p>Homepage <b>Reviews</b> are sample-labelled until approved real reviews replace them; you can write a review for admin approval. Registered users can favorite a CAF with ☆/★. <b>Share this app</b> and <b>Report an issue</b> are below Reviews on the homepage and in the menu; reported app issues go to admins separately from reports about a user.</p></div>' +
+      '<div class="card"><h3 style="margin-top:0">Reviews, favorites, share &amp; issues</h3><p>Homepage <b>Reviews</b> are sample-labelled until approved real reviews replace them; you can write a review for admin approval. Registered users can favorite a Friend or CAF with ☆/★ (Guests must sign up first, and a Guest partner must register as a Friend or CAF before they can be favorited — only CAFs can be tipped). When a Friend joins chat they are connected first to a favorite CAF, then a CAF they have tipped before, then any CAF, then a favorite Friend, then any Friend, then a Guest. <b>Share this app</b> and <b>Report an issue</b> are below Reviews on the homepage and in the menu; reported app issues go to admins separately from reports about a user.</p></div>' +
       '<div class="card"><p style="margin:0">New here? <a href="#/about"><b>About cuteyea</b></a> · <a href="#/cafs"><b>Meet the CAFs</b></a> · <a href="#/chat"><b>Start chatting</b></a></p></div>',
     rules: "<h1>Rules \u2014 Spontaneous chats, platonic companions</h1><div class=\"card\">" +
       "<p><b>Platonic friendship only.</b> No romance, flirting, dating, sexual content, photos for attraction, meetings, or contact outside Cute Affections.</p>" +
@@ -3661,14 +3703,16 @@
         btn.setAttribute('data-liked', d.liked ? '1' : '');
         btn.textContent = (d.liked ? '♥ ' : '♡ ') + count;
       }).catch(function () { location.hash = '#/login'; });
+    } else if (action === 'favorite-guest') {
+      showFavGuestPartnerMsg();
     } else if (action === 'favorite') {
-      if (!me) { showFavGuestMsg(); return; }
+      if (!me) { showFavGuestMsg(handle); return; }
       post('/api/favorites', { handle: handle }).then(function (d) {
         favHandles[handle] = !!d.favorite;
         document.querySelectorAll('[data-action="favorite"][data-handle="' + CSS.escape(handle) + '"]')
           .forEach(function (b) { b.textContent = d.favorite ? '★' : '☆'; b.classList.toggle('is-fav', !!d.favorite); b.setAttribute('aria-pressed', !!d.favorite); });
         if (location.hash === '#/favorites' && reloadView) reloadView();
-      }).catch(function (err) { if (err.status === 401) showFavGuestMsg(); });
+      }).catch(function (err) { if (err.status === 401) showFavGuestMsg(handle); });
     } else if (action === 'follow') {
       post('/api/follow', { handle: handle }).then(function (d) {
         document.querySelectorAll('[data-action="follow"][data-handle="' + CSS.escape(handle) + '"]')
