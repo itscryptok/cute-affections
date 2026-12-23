@@ -25,6 +25,8 @@
 import crypto from 'crypto';
 
 export const PLATFORM_CUT_PERCENT = 20;
+export const MIN_TIP_CENTS = 300;
+export const MAX_TIP_CENTS = 50000;
 // Approved Dec 21: fixed 20% — an old env value must not silently change it.
 const cutPercent = () => PLATFORM_CUT_PERCENT;
 export const platformCutCentsFor = (amountCents) =>
@@ -520,6 +522,52 @@ export async function listWhopPayments(accountId) {
   if (whopMode() === 'mock' || !isWhopAccountId(accountId)) return [];
   const data = await whopFetch(`/payments?account_id=${encodeURIComponent(accountId)}`, { method: 'GET' });
   return Array.isArray(data?.data) ? data.data : Array.isArray(data) ? data : [];
+}
+// Whop balance after merchant fees (Dec 23 2026). Local netCents is
+// only the CAF 80% before WHOP merchant fees; the actual amount in
+// the CAF subaccount is available + pending + reserve as Whop
+// reports it. Parser accepts current /accounts balances[].breakdown
+// and legacy ledger_accounts balances[] shapes. Pure/tested; only
+// balance numbers leave this module, never raw account data.
+export function whopBalanceCents(data = {}) {
+  const root = data?.data || data || {};
+  const rows = Array.isArray(root.balances) ? root.balances : [];
+  const row = rows.find((b) => /^(usd|us dollar)/i.test(String(b?.currency || b?.currency_code || '')))
+    || rows.find((b) => b?.breakdown) || rows[0] || null;
+  const cents = (v) => {
+    if (v == null) return null;
+    const n = typeof v === 'object' ? Number(v.amount) : Number(v);
+    return Number.isFinite(n) ? Math.round(n * 100) : null;
+  };
+  let availableCents = null, pendingCents = null, reserveCents = null, totalCents = null;
+  if (row?.breakdown) {
+    availableCents = cents(row.breakdown.available);
+    pendingCents = cents(row.breakdown.pending ?? row.breakdown.in_transit);
+    reserveCents = cents(row.breakdown.reserve) ?? 0;
+    totalCents = cents(row.balance);
+  } else if (row) {
+    // Legacy ledger shape: balance = available, plus pending/reserve.
+    availableCents = cents(row.balance);
+    pendingCents = cents(row.pending_balance);
+    reserveCents = cents(row.reserve_balance) ?? 0;
+  } else if (root.treasury_balance) {
+    availableCents = cents(root.treasury_balance.balance);
+    pendingCents = cents(root.treasury_balance.pending_balance);
+    reserveCents = cents(root.treasury_balance.reserve_balance) ?? 0;
+  }
+  if (availableCents == null && pendingCents == null) return null;
+  availableCents = availableCents ?? 0;
+  pendingCents = pendingCents ?? 0;
+  const afterFeesCents = totalCents != null && totalCents >= availableCents + pendingCents
+    ? totalCents : availableCents + pendingCents + reserveCents;
+  return { availableCents, pendingCents, reserveCents, afterFeesCents, currency: 'USD' };
+}
+export async function getWhopAccountBalance(accountId) {
+  if (whopMode() === 'mock' || !isWhopAccountId(accountId)) return null;
+  try {
+    const data = await whopFetch(`/accounts/${encodeURIComponent(accountId)}`, { method: 'GET', timeoutMs: 8000 });
+    return whopBalanceCents(data);
+  } catch { return null; }
 }
 let webhookRepair = null;
 export function ensureWhopWebhookChildEvents() {
