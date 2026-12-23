@@ -36,7 +36,7 @@ export async function POST(req){
     // Batch 3 checklist: choosing a tier at signup completes the price step;
     // skipping leaves it for the onboarding checklist to confirm (incl. none).
     priceChoiceMadeAt:(r==='CAF' && [1000,2000,3000,4000].includes(Number(priceCents))) ? new Date() : null,
-    bio:r==='CAF'?'Registered Cute Affection Friend. Connect without cheating.':'Here for platonic connection and encouragement.'}});
+    bio:r==='CAF'?'Registered Cute Affection Friend. Spontaneous chats. Platonic companions.':'Here for platonic connection and encouragement.'}});
   // Lazy Whop (Dec 21): no subaccount/payout form at signup. Onboarding
   // starts only on first tip/subscription received or Withdraw tap.
   // Email verification (Batch 2): soft gate — the account works immediately;
