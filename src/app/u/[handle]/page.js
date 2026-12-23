@@ -6,7 +6,7 @@ import { placeholderState, visibleInDirectory } from '@/lib/placeholder';
 export const dynamic='force-dynamic';
 export async function generateMetadata({params}){
   const {handle}=await params;
-  return {title:`@${handle}`,description:`Profile of @${handle} on Cute Affections — connect without cheating. Platonic diary companionship.`};
+  return {title:`@${handle}`,description:`Profile of @${handle} on Cute Affections — spontaneous platonic chats. Spontaneous chats intended for platonic companionship.`};
 }
 export default async function Profile({params}){
   const {handle}=await params;
