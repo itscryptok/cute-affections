@@ -17,10 +17,12 @@
   var topActions = document.getElementById('top-actions');
   var data = null;
   var activityMinutes = 20;
-  var tab = ['flagged','payments','reviews','contact','issues','activity','users','guests','settings'].indexOf(location.hash.replace('#','')) >= 0
+  var tab = ['flagged','payments','cafchat','reviews','contact','issues','activity','users','guests','settings'].indexOf(location.hash.replace('#','')) >= 0
     ? location.hash.replace('#','') : 'flagged';
   var flagFilter = { status: 'OPEN', q: '' };
   var userFilter = { q: '', kind: 'all', role: 'all' };
+  // Admin <-> CAF one-on-one chat state (Dec 23 2026).
+  var cafChat = { threads: null, unreadTotal: 0, selected: null, thread: null, draft: '', q: '', status: '', poll: null };
 
   function token() { try { return sessionStorage.getItem('ca_addy_token'); } catch (e) { return null; } }
   function setToken(t) {
@@ -233,6 +235,7 @@
       '<div class="stat"><b>' + o.friends + '</b><span>Friends</span></div>' +
       '<div class="stat"><b>' + o.activeGuestSessions + '</b><span>guests active (10 min)</span></div>' +
       '<div class="stat"><b>' + o.activeSubscriptions + '</b><span>active subscriptions</span></div>' +
+      '<div class="stat"><b>' + (o.adminChatUnread || 0) + '</b><span>unread CAF replies (CAF chat)</span></div>' +
       (o.emailUsage && o.emailUsage.today
         ? '<div class="stat"><b>' + o.emailUsage.today.total + ' / ' + o.emailUsage.dailyLimit + '</b><span>Resend emails today (' +
           o.emailUsage.today.verification + ' verification)' + (o.emailUsage.alert ? ' — ALERT' : '') + '</span></div>'
@@ -246,9 +249,9 @@
         (o.placeholders.hidden ? 'hidden since ' + fmt(o.placeholders.hiddenAt)
           : 'visible until ' + o.placeholders.threshold + ' total accounts, now ' + (o.placeholders.totalAccounts != null ? o.placeholders.totalAccounts : o.placeholders.realSignups)) + ')' : '') + '</p>' +
       '<div class="tabs" role="tablist">' +
-      ['flagged', 'payments', 'reviews', 'contact', 'issues', 'activity', 'users', 'guests', 'settings'].map(function (t) {
+      ['flagged', 'payments', 'cafchat', 'reviews', 'contact', 'issues', 'activity', 'users', 'guests', 'settings'].map(function (t) {
         return '<button type="button" data-tab="' + t + '" class="' + (tab === t ? 'on' : '') + '">' +
-          ({ flagged: 'Flagged / reported users', payments: 'Payments & refunds', reviews: 'Reviews' + (o.pendingReviews ? ' (' + o.pendingReviews + ' pending)' : ''), contact: 'Contact messages' + (o.newContactMessages ? ' (' + o.newContactMessages + ' new)' : ''), issues: 'Reported issues' + ((data.contactMessages || []).filter(function (m) { return m.topic === 'Report an issue' && m.status === 'NEW'; }).length ? ' (' + (data.contactMessages || []).filter(function (m) { return m.topic === 'Report an issue' && m.status === 'NEW'; }).length + ' new)' : ''), activity: 'Activity log', users: 'Registered users', guests: 'Guests', settings: 'Settings' })[t] +
+          ({ flagged: 'Flagged / reported users', payments: 'Payments & refunds', cafchat: 'CAF chat' + (o.adminChatUnread ? ' (' + o.adminChatUnread + ' unread)' : ''), reviews: 'Reviews' + (o.pendingReviews ? ' (' + o.pendingReviews + ' pending)' : ''), contact: 'Contact messages' + (o.newContactMessages ? ' (' + o.newContactMessages + ' new)' : ''), issues: 'Reported issues' + ((data.contactMessages || []).filter(function (m) { return m.topic === 'Report an issue' && m.status === 'NEW'; }).length ? ' (' + (data.contactMessages || []).filter(function (m) { return m.topic === 'Report an issue' && m.status === 'NEW'; }).length + ' new)' : ''), activity: 'Activity log', users: 'Registered users', guests: 'Guests', settings: 'Settings' })[t] +
           '</button>';
       }).join('') +
       '<button type="button" class="ghost" id="refresh-btn">Refresh</button></div>' +
@@ -258,8 +261,10 @@
       b.addEventListener('click', function () { tab = b.getAttribute('data-tab'); renderDashboard(); });
     });
     document.getElementById('refresh-btn').addEventListener('click', loadDashboard);
+    if (tab !== 'cafchat' && cafChat.poll) { clearInterval(cafChat.poll); cafChat.poll = null; }
     if (tab === 'flagged') renderFlagged();
     else if (tab === 'payments') renderPayments();
+    else if (tab === 'cafchat') renderCafChat();
     else if (tab === 'reviews') renderReviews();
     else if (tab === 'contact') renderContact(false);
     else if (tab === 'issues') renderContact(true);
@@ -286,13 +291,26 @@
           '<span class="muted">' + esc(fmt(r.createdAt)) + '</span></div>' +
           '<p style="margin:6px 0">From ' + esc(r.payerLabel || 'Guest') + ' to @' + esc(r.recipientHandle || '') + '</p>' +
           (r.refundNote ? '<p class="muted">' + esc(r.refundNote) + '</p>' : '') +
-          '<div class="row">' + (r.refundable
+          '<div class="row"><button type="button" class="small ghost" data-message-caf="' + esc(r.recipientHandle || '') +
+          '" data-message-amount="' + money(r.amountCents) + '" data-message-type="' + esc(r.type) + '">Message CAF</button>' + (r.refundable
             ? '<button type="button" class="small danger" data-refund-id="' + esc(r.id) + '" data-refund-kind="' + esc(r.kind) +
               '" data-refund-amount="' + money(r.amountCents) + '" data-refund-to="' + esc(r.recipientHandle || '') +
               '">Refund ' + money(r.amountCents) + ' to payer</button>'
             : '<button type="button" class="small ghost" disabled>Refund unavailable</button>') +
           '</div></div>';
       }).join('') : '<p class="muted">No payments yet.</p>') + '</div>';
+    body.querySelectorAll('[data-message-caf]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        cafChat.selected = b.getAttribute('data-message-caf');
+        cafChat.thread = null;
+        cafChat.draft = 'Hello, this is the Cuteyea admin team. We are writing about a refund request on a ' +
+          b.getAttribute('data-message-amount') + ' ' +
+          (b.getAttribute('data-message-type') === 'SUBSCRIPTION' ? 'subscription payment' : 'tip') +
+          ' paid to you, so you are aware and not confused if your balance changes. ' +
+          'We will confirm here once it is processed. Reply to this message if you have any questions.';
+        tab = 'cafchat'; renderDashboard();
+      });
+    });
     body.querySelectorAll('[data-refund-id]').forEach(function (b) {
       b.addEventListener('click', function () {
         var amount = b.getAttribute('data-refund-amount');
@@ -315,9 +333,10 @@
           { deadlineMs: 40000, attemptTimeoutMs: 38000 })
           .then(function (r) {
             clearTimeout(slowTimer);
-            alert(r && r.duplicate
+            alert((r && r.duplicate
               ? 'Refund already processed — no second refund was made.'
-              : 'Refund processed: ' + amount + ' refunded to the payer.');
+              : 'Refund processed: ' + amount + ' refunded to the payer.') +
+              (r && r.cafNotified ? ' The CAF has been messaged in CAF chat.' : ' CAF chat notice could not be sent — message the CAF from the CAF chat tab.'));
             loadDashboard();
           })
           .catch(function (e) {
@@ -328,6 +347,148 @@
           });
       });
     });
+  }
+
+
+  /* ---- CAF chat: admin <-> CAF one-on-one (Dec 23 2026) ----
+     Message any real CAF from here; it lands in their app Messages
+     thread with Cuteyea Admin (+ notification), and they reply there.
+     Refunds processed in Payments & refunds auto-message the CAF;
+     the Message CAF button there pre-fills a refund heads-up here. */
+  function loadCafChatThreads() {
+    return api('/api/addy/chat').then(function (d) {
+      cafChat.threads = d.threads || [];
+      cafChat.unreadTotal = d.unreadTotal || 0;
+      if (data && data.overview) data.overview.adminChatUnread = cafChat.unreadTotal;
+      return d;
+    });
+  }
+  function openCafThread(handle) {
+    cafChat.selected = handle;
+    return api('/api/addy/chat?handle=' + encodeURIComponent(handle)).then(function (d) {
+      cafChat.thread = d;
+      return loadCafChatThreads().catch(function () {});
+    }).then(function () { if (tab === 'cafchat') renderCafChat(true); })
+      .catch(function (e) { cafChat.status = e.message; if (tab === 'cafchat') renderCafChat(true); });
+  }
+  function renderCafChat(keepScroll) {
+    var body = document.getElementById('tab-body');
+    if (!body) return;
+    if (!cafChat.threads) {
+      body.innerHTML = '<div class="card"><h3>CAF chat</h3><p class="muted">Loading CAFs…</p></div>';
+      loadCafChatThreads().then(function () {
+        if (tab !== 'cafchat') return;
+        if (cafChat.selected && !cafChat.thread) openCafThread(cafChat.selected);
+        else renderCafChat(true);
+      }).catch(function (e) {
+        body.innerHTML = '<div class="card"><h3>CAF chat</h3><p class="error">' + esc(e.message) + '</p></div>';
+      });
+      return;
+    }
+    if (cafChat.selected && !cafChat.thread) { openCafThread(cafChat.selected); }
+    var q = cafChat.q.toLowerCase();
+    var list = cafChat.threads.filter(function (t) {
+      return !q || (t.handle + ' ' + t.displayName).toLowerCase().indexOf(q) >= 0;
+    });
+    var threadHtml = '';
+    if (cafChat.selected) {
+      var th = cafChat.thread;
+      threadHtml = '<div class="card" id="caf-thread-card"><h3>@' + esc(cafChat.selected) + '</h3>' +
+        (th && th.caf
+          ? '<p class="muted">' + esc(th.caf.displayName) + ' · ' + esc(th.caf.status) +
+            (th.caf.lastSeenAt ? ' · last seen ' + esc(fmt(th.caf.lastSeenAt)) : '') + '</p>' +
+            '<div class="messages caf-messages" id="caf-messages">' +
+            (th.messages.length ? th.messages.map(function (m) {
+              return '<div class="msg' + (m.mine ? ' mine' : '') + '">' +
+                '<div class="who">' + (m.mine ? 'Cuteyea Admin (you)' : '@' + esc(m.senderHandle)) +
+                ' <span class="when">' + esc(fmt(m.createdAt)) + '</span>' +
+                (m.kind === 'ADMIN' ? ' <span class="badge">admin</span>' : '') + '</div>' +
+                '<div style="white-space:pre-wrap">' + esc(m.body) + '</div></div>';
+            }).join('') : '<p class="muted">No messages yet — write the first one below.</p>') +
+            '</div>'
+          : '<p class="muted">Loading thread…</p>') +
+        '<form id="caf-send-form"><label for="caf-send-body">Message to @' + esc(cafChat.selected) + '</label>' +
+        '<textarea id="caf-send-body" rows="4" maxlength="2000" placeholder="Write to this CAF…">' + esc(cafChat.draft) + '</textarea>' +
+        '<p class="muted" id="caf-send-status" role="status">' + esc(cafChat.status) + '</p>' +
+        '<div class="row"><button type="submit" id="caf-send-btn">Send to CAF</button>' +
+        '<button type="button" class="ghost" id="caf-refund-template">Refund heads-up template</button></div></form></div>';
+    } else {
+      threadHtml = '<div class="card"><p class="muted">Pick a CAF on the left to open your one-on-one thread. ' +
+        'They get an in-app notification and reply in their Messages thread with Cuteyea Admin.</p></div>';
+    }
+    body.innerHTML = '<div class="card"><h3>CAF chat</h3>' +
+      '<p class="muted">One-on-one with any CAF — for refund awareness and account updates. ' +
+      'Refunds you process in Payments &amp; refunds message the CAF automatically; use this tab to reach out yourself or answer replies.' +
+      (cafChat.unreadTotal ? ' <b>' + cafChat.unreadTotal + ' unread repl' + (cafChat.unreadTotal === 1 ? 'y' : 'ies') + '.</b>' : '') + '</p>' +
+      '<div class="searchbar"><input id="caf-chat-q" type="search" placeholder="Search CAF handle or name…" value="' + esc(cafChat.q) + '">' +
+      '<button type="button" class="ghost" id="caf-chat-refresh">Refresh</button></div>' +
+      (list.length ? list.map(function (t) {
+        return '<div class="flag-item"><div class="row">' +
+          '<button type="button" class="small' + (cafChat.selected === t.handle ? '' : ' ghost') +
+          '" data-caf-thread="' + esc(t.handle) + '">' + esc(t.displayName) + ' @' + esc(t.handle) + '</button>' +
+          (t.unreadCount ? '<span class="badge open">' + t.unreadCount + ' unread</span>' : '') +
+          '<span class="badge">' + esc(t.status) + '</span>' +
+          (t.lastAt ? '<span class="muted">' + esc(fmt(t.lastAt)) + '</span>' : '<span class="muted">no messages yet</span>') +
+          '</div>' +
+          (t.lastBody ? '<p class="preview">' + (t.lastMine ? 'You: ' : '') + esc(t.lastBody) + '</p>' : '') +
+          '</div>';
+      }).join('') : '<p class="muted">No CAFs match. Real CAFs appear here once they register (Sample placeholders cannot be messaged).</p>') +
+      '</div>' + threadHtml;
+    var qEl = document.getElementById('caf-chat-q');
+    qEl.addEventListener('input', function (e) {
+      cafChat.q = e.target.value; renderCafChat(true);
+      var el = document.getElementById('caf-chat-q');
+      el.focus(); el.setSelectionRange(el.value.length, el.value.length);
+    });
+    document.getElementById('caf-chat-refresh').addEventListener('click', function () {
+      cafChat.threads = null; cafChat.thread = null; renderCafChat();
+    });
+    body.querySelectorAll('[data-caf-thread]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        cafChat.draft = ''; cafChat.status = ''; cafChat.thread = null;
+        openCafThread(b.getAttribute('data-caf-thread'));
+      });
+    });
+    var form = document.getElementById('caf-send-form');
+    if (form) {
+      var ta = document.getElementById('caf-send-body');
+      ta.addEventListener('input', function () { cafChat.draft = ta.value; });
+      document.getElementById('caf-refund-template').addEventListener('click', function () {
+        cafChat.draft = 'Hello, this is the Cuteyea admin team. We are writing about a refund request on a payment made to you, ' +
+          'so you are aware and not confused if your balance changes. We will confirm here once it is processed. ' +
+          'Reply to this message if you have any questions.';
+        ta.value = cafChat.draft; ta.focus();
+      });
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var text = ta.value.trim();
+        var statusEl = document.getElementById('caf-send-status');
+        if (!text) { statusEl.textContent = 'Write a message first.'; return; }
+        var btn = document.getElementById('caf-send-btn');
+        btn.disabled = true; statusEl.textContent = 'Sending…';
+        post('/api/addy/chat', { handle: cafChat.selected, body: text }).then(function () {
+          cafChat.draft = ''; cafChat.status = 'Sent — the CAF has been notified in the app.';
+          cafChat.thread = null;
+          return openCafThread(cafChat.selected);
+        }).catch(function (err) {
+          btn.disabled = false;
+          statusEl.textContent = 'Not sent: ' + err.message;
+        });
+      });
+      var msgs = document.getElementById('caf-messages');
+      if (msgs && !keepScroll) msgs.scrollTop = msgs.scrollHeight;
+    }
+    if (!cafChat.poll) {
+      cafChat.poll = setInterval(function () {
+        if (tab !== 'cafchat') { clearInterval(cafChat.poll); cafChat.poll = null; return; }
+        var ta2 = document.getElementById('caf-send-body');
+        if (ta2 && document.activeElement === ta2) return; // never clobber typing
+        loadCafChatThreads().then(function () {
+          if (cafChat.selected) return api('/api/addy/chat?handle=' + encodeURIComponent(cafChat.selected))
+            .then(function (d) { cafChat.thread = d; });
+        }).then(function () { if (tab === 'cafchat') renderCafChat(true); }).catch(function () {});
+      }, 15000);
+    }
   }
 
   /* ---- reviews moderation (Dec 21 2026): pending first ---- */
@@ -588,6 +749,13 @@
     body.querySelectorAll('[data-user-action]').forEach(function (b) {
       b.addEventListener('click', function () { userAction(b); });
     });
+    body.querySelectorAll('[data-message-user]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        cafChat.selected = b.getAttribute('data-message-user');
+        cafChat.thread = null; cafChat.draft = '';
+        tab = 'cafchat'; renderDashboard();
+      });
+    });
   }
 
   function userItemHtml(u) {
@@ -616,6 +784,7 @@
       html += u.role === 'CAF'
         ? '<button type="button" class="small ghost" data-user-action="user-role-client" data-handle="' + esc(u.handle) + '">Make Friend</button>'
         : '<button type="button" class="small ghost" data-user-action="user-role-caf" data-handle="' + esc(u.handle) + '">Make CAF</button>';
+      if (u.role === 'CAF' && !u.placeholder) html += '<button type="button" class="small" data-message-user="' + esc(u.handle) + '">Message CAF</button>';
       html += '<button type="button" class="small ghost" data-user-action="user-availability-off" data-handle="' + esc(u.handle) + '">Availability off</button>';
       if (u.emailVerified) html += '<button type="button" class="small ghost" data-user-action="user-verify-reset" data-handle="' + esc(u.handle) + '">Reset verification</button>';
       html += '<button type="button" class="small danger" data-user-action="user-delete" data-handle="' + esc(u.handle) + '">Delete account</button>';
