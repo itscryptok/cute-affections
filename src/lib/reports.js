@@ -102,7 +102,7 @@ export function hostPerson(u, classify) {
 // Public (/host) shape: platform issues + flagged/reported users,
 // PII-redacted. Contact messages that are not "Report an issue" stay
 // admin-only, exactly as the /addy tabs separate them.
-export function hostReportsPayload({ contactMessages = [], flagged = [], gate = null }) {
+export function hostReportsPayload({ contactMessages = [], flagged = [], gate = null, emailUsage = null }) {
   const issues = contactMessages
     .filter((m) => m.topic === 'Report an issue')
     .map((m) => ({
@@ -128,13 +128,99 @@ export function hostReportsPayload({ contactMessages = [], flagged = [], gate = 
     generatedAt: new Date().toISOString(),
     privacy: 'Sender name/email hidden; emails, numbers, links and @handles scrubbed from message text. Full detail stays in the admin panel.',
     gate,
+    emailUsage,
     counts: {
       issues: issues.length,
       newIssues: issues.filter((i) => i.status === 'NEW').length,
       flaggedUsers: flaggedUsers.length,
       openFlaggedUsers: flaggedUsers.filter((f) => f.status === 'OPEN').length,
+      emailToday: emailUsage ? emailUsage.today.total : null,
+      emailVerificationToday: emailUsage ? emailUsage.today.verification : null,
+      emailAlert: emailUsage ? emailUsage.alert : false,
     },
     issues,
     flaggedUsers,
   };
+}
+
+/* ---------- Resend email usage alert (owner Dec 23 2026) ----------
+   Resend free tier: 100 emails/day, 3,000/month. Verification email is
+   a soft gate, but once the daily cap is hit Resend rejects sends and
+   new signups cannot verify (password-reset and contact mail break
+   too). Alert at 80/day so the owner can upgrade before signup mail
+   is blocked. Counts are send ATTEMPTS recorded by the app itself:
+   AuthToken rows (one per verification / password-reset email issued,
+   created before the send, so a Resend rejection still counts) plus
+   ContactMessage rows (one notification email each when a provider is
+   configured). No recipient addresses are exposed. Day/month windows
+   are UTC calendar boundaries. */
+export const EMAIL_DAILY_LIMIT = 100;
+export const EMAIL_ALERT_AT = 80;
+export const EMAIL_MONTHLY_LIMIT = 3000;
+
+export function buildEmailUsage({
+  verificationToday = 0, passwordResetToday = 0, contactToday = 0,
+  verificationMonth = 0, passwordResetMonth = 0, contactMonth = 0,
+  now = new Date(),
+} = {}) {
+  const n = (v) => Math.max(0, Number(v) || 0);
+  const today = {
+    verification: n(verificationToday),
+    passwordReset: n(passwordResetToday),
+    contact: n(contactToday),
+  };
+  today.total = today.verification + today.passwordReset + today.contact;
+  const month = {
+    verification: n(verificationMonth),
+    passwordReset: n(passwordResetMonth),
+    contact: n(contactMonth),
+  };
+  month.total = month.verification + month.passwordReset + month.contact;
+  const alert = today.total >= EMAIL_ALERT_AT;
+  const level = today.total >= EMAIL_DAILY_LIMIT ? 'critical'
+    : alert ? 'warning' : 'ok';
+  const message = level === 'critical'
+    ? `Email limit reached: ${today.total} emails attempted today (Resend free limit ${EMAIL_DAILY_LIMIT}/day). Verification emails may be blocked — upgrade Resend now.`
+    : level === 'warning'
+      ? `Email usage alert: ${today.total} of ${EMAIL_DAILY_LIMIT} daily Resend emails used today (${today.verification} verification). Upgrade Resend before verification emails are blocked.`
+      : `Email usage OK: ${today.total} of ${EMAIL_DAILY_LIMIT} daily Resend emails used today (${today.verification} verification). Alert at ${EMAIL_ALERT_AT}/day.`;
+  return {
+    provider: 'resend',
+    dailyLimit: EMAIL_DAILY_LIMIT,
+    alertAt: EMAIL_ALERT_AT,
+    monthlyLimit: EMAIL_MONTHLY_LIMIT,
+    today,
+    month,
+    remainingToday: Math.max(0, EMAIL_DAILY_LIMIT - today.total),
+    alert,
+    level,
+    message,
+    window: 'UTC calendar day/month',
+    countedAt: new Date(now).toISOString(),
+  };
+}
+
+export async function getEmailUsage(db, now = new Date()) {
+  const dayStart = new Date(Date.UTC(
+    now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+  const tokenCount = (purpose, since) => db.authToken.count({
+    where: { purpose, createdAt: { gte: since } },
+  }).catch(() => 0);
+  const contactCount = (since) => (db.contactMessage
+    ? db.contactMessage.count({ where: { createdAt: { gte: since } } }).catch(() => 0)
+    : Promise.resolve(0));
+  const [verificationToday, passwordResetToday, contactToday,
+    verificationMonth, passwordResetMonth, contactMonth] = await Promise.all([
+    tokenCount('VERIFY_EMAIL', dayStart),
+    tokenCount('RESET_PASSWORD', dayStart),
+    contactCount(dayStart),
+    tokenCount('VERIFY_EMAIL', monthStart),
+    tokenCount('RESET_PASSWORD', monthStart),
+    contactCount(monthStart),
+  ]);
+  return buildEmailUsage({
+    verificationToday, passwordResetToday, contactToday,
+    verificationMonth, passwordResetMonth, contactMonth, now,
+  });
 }
