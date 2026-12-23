@@ -25,7 +25,7 @@
 import crypto from 'crypto';
 
 export const PLATFORM_CUT_PERCENT = 20;
-export const MIN_TIP_CENTS = 300;
+export const MIN_TIP_CENTS = 200;
 export const MAX_TIP_CENTS = 50000;
 // Approved Dec 21: fixed 20% — an old env value must not silently change it.
 const cutPercent = () => PLATFORM_CUT_PERCENT;
