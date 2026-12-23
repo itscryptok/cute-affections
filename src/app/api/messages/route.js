@@ -6,6 +6,7 @@ import { notify, markThreadRead, unreadByOther } from '@/lib/notify';
 import { processDueCheckins } from '@/lib/checkins';
 import { isCaf } from '@/lib/payments';
 import { clientIp, checkLimits, LIMITS } from '@/lib/rate-limit';
+import { isAdminUser } from '@/lib/admin-chat';
 async function dmAllowed(a,b){
   const sub = await db.subscription.findFirst({where:{status:'ACTIVE',OR:[{clientId:a,cafId:b},{clientId:b,cafId:a}]}});
   return !!sub;
@@ -22,9 +23,15 @@ export async function POST(req){
   const other = await db.user.findUnique({where:{handle:String(handle||'').toLowerCase()}});
   if(!other) return NextResponse.json({error:'User not found.'},{status:404});
   if(other.status==='DELETED') return NextResponse.json({error:'This account has been deleted — the thread is read-only history now.'},{status:403});
-  if(!(await dmAllowed(u.id,other.id))) return NextResponse.json({error:'DMs unlock with an active subscription to this CAF.'},{status:403});
-  const blocked = await db.block.findFirst({where:{OR:[{blockerId:u.id,blockedId:other.id},{blockerId:other.id,blockedId:u.id}]}});
-  if(blocked) return NextResponse.json({error:'Messaging blocked between these accounts.'},{status:403});
+  // Admin <-> CAF support thread (Dec 23 2026): no subscription needed
+  // to reply to the admin account, and blocks never lock a CAF out of
+  // reaching admin about e.g. a refund.
+  const adminThread = isAdminUser(other) || isAdminUser(u);
+  if(!adminThread && !(await dmAllowed(u.id,other.id))) return NextResponse.json({error:'DMs unlock with an active subscription to this CAF.'},{status:403});
+  if(!adminThread){
+    const blocked = await db.block.findFirst({where:{OR:[{blockerId:u.id,blockedId:other.id},{blockerId:other.id,blockedId:u.id}]}});
+    if(blocked) return NextResponse.json({error:'Messaging blocked between these accounts.'},{status:403});
+  }
   if(!body?.trim()) return NextResponse.json({error:'Write something first.'},{status:400});
   const crisis = crisisCheck(body);
   const c = checkContact(body);
@@ -34,7 +41,9 @@ export async function POST(req){
   const reason = flagCheck(body);
   const msg = await db.message.create({data:{senderId:u.id,receiverId:other.id,body:body.trim(),flagged:!!reason,flagReason:reason}});
   await markThreadRead(u.id, other.id); // sender is looking at the thread
-  await notify(other.id, { type:'NEW_DM', title:`New diary message from ${u.displayName}`,
+  // Replies to admin surface as unread in /addy CAF chat, not as a
+  // notification on the system admin account (nobody logs into it).
+  if(!isAdminUser(other)) await notify(other.id, { type:'NEW_DM', title:`New diary message from ${u.displayName}`,
     body: body.trim().slice(0,140), actorHandle: u.handle, link:`#/messages/${u.handle}` });
   return NextResponse.json({message:msg, crisis});
 }
@@ -50,7 +59,8 @@ export async function GET(req){
     const other = await db.user.findUnique({where:{handle}}).catch(()=>null);
     if(!other) return NextResponse.json({error:'User not found.'},{status:404});
     const sub = await db.subscription.findFirst({where:{OR:[{clientId:me.id,cafId:other.id},{clientId:other.id,cafId:me.id}]}});
-    const subscribed = sub?.status==='ACTIVE';
+    const adminThread = isAdminUser(other) || isAdminUser(me);
+    const subscribed = sub?.status==='ACTIVE' || adminThread;
     // Batch 6: a deleted partner's thread stays readable as anonymized
     // history ("Deleted user") for the person they shared it with —
     // read-only, no composer, subscription already cancelled.
@@ -72,6 +82,8 @@ export async function GET(req){
       subscribedToMe: sub?.cafId === me.id && subscribed,
       partnerDeleted,
       readOnly,
+      isAdminPartner: isAdminUser(other),
+      dmUnlocked: subscribed,
       subscribed,
       subscriptionStatus: sub?.status || null,
       messages: msgs.map(m=>({id:m.id, body:m.body, createdAt:m.createdAt, kind:m.kind || 'TEXT',
@@ -95,6 +107,21 @@ export async function GET(req){
       readOnly: other.status==='DELETED',
       lastBody:last?.body || null, lastAt:last?.createdAt || null,
       subscribed:sub.status==='ACTIVE', subscriptionStatus:sub.status});
+  }
+  // Admin support thread appears in Messages once admin has written
+  // (or the CAF has replied), subscription or not.
+  if(!isAdminUser(me)){
+    const adminUser = await db.user.findFirst({where:{role:'ADMIN',status:'ACTIVE'},orderBy:{createdAt:'asc'}}).catch(()=>null);
+    if(adminUser && adminUser.id!==me.id && !threads.some(t=>t.partner.id===adminUser.id)){
+      const lastAdmin = await db.message.findFirst({where:{OR:[
+        {senderId:me.id,receiverId:adminUser.id},{senderId:adminUser.id,receiverId:me.id}]},
+        orderBy:{createdAt:'desc'}}).catch(()=>null);
+      if(lastAdmin) threads.push({handle:adminUser.handle, displayName:adminUser.displayName, role:adminUser.role,
+        partner:publicUser(adminUser), partnerDeleted:false, readOnly:false,
+        isAdminPartner:true, dmUnlocked:true,
+        lastBody:lastAdmin.body || null, lastAt:lastAdmin.createdAt || null,
+        subscribed:true, subscriptionStatus:null});
+    }
   }
   const { counts, total } = await unreadByOther(me.id);
   for (const t of threads) t.unreadCount = counts.get(t.partner.id) || 0;
