@@ -4,10 +4,10 @@ import { db } from './db';
 import { currentUser } from './auth';
 import { sessionSecret } from './session-token';
 import { pairScore, priorityOf, isAnotherSeeker, isHostParticipant, isFriendParticipant, notePartnerLeft, CHAT_IDLE_MS, chatIdleDeadline, isChatIdle } from './matching';
-import { ensureFavoriteTable } from './favorites';
+import { ensureFavoriteTable, cameOnline, notifyFavoriteWatchers } from './favorites';
 import { recordActivity } from './activity';
 import { placeholderState, HOST_CHAT_TOTAL_ACCOUNT_LIMIT } from './placeholder';
-export { pairScore, anotherTier, friendTier, isFriendParticipant, isAnotherSeeker, isHostParticipant, HOST_HANDLE, claimChatSession, chatSessionOwner, releaseChatSession, consumePartnerLeft, consumePartnerLeftNotice, CHAT_IDLE_MS, chatIdleDeadline, isChatIdle } from './matching';
+export { pairScore, anotherTier, friendTier, cafTier, isCafParticipant, isFriendParticipant, isAnotherSeeker, isHostParticipant, HOST_HANDLE, claimChatSession, chatSessionOwner, releaseChatSession, consumePartnerLeft, consumePartnerLeftNotice, CHAT_IDLE_MS, chatIdleDeadline, isChatIdle } from './matching';
 
 // Anon token/IP hashing uses the same env-only secret rule as sessions
 // (Batch 5): no dev-secret fallback in production. If the secret is missing
@@ -93,11 +93,15 @@ export async function ensureParticipant() {
   // session somehow exists (login is disabled for them).
   if (user && !user.placeholder) {
     let p = await db.participant.findUnique({ where: { userId: user.id } });
+    const prevSeenAt = p?.lastSeenAt || null;
     const data = { kind: 'USER', displayName: user.displayName, handle: user.handle, role: user.role, lastSeenAt: new Date() };
     p = p ? await db.participant.update({ where: { id: p.id }, data })
           : await db.participant.create({ data: { ...data, userId: user.id } });
     await db.user.update({ where: { id: user.id }, data: { lastSeenAt: new Date() } }).catch(() => {});
     await recordActivity(p, p.state === 'OFFLINE' ? 'joined' : undefined, p.state === 'OFFLINE' ? 'browsing' : undefined);
+    // Favorite-online notify (Dec 23): offline -> online transition
+    // only; fire-and-forget so presence/chat never wait on it.
+    if (cameOnline(prevSeenAt)) notifyFavoriteWatchers(user, prevSeenAt).catch(() => {});
     return { participant: p, user, anon: null, anonToken: null };
   }
   const anon = await getOrCreateAnon();
@@ -224,13 +228,16 @@ export async function tryMatchAll() {
       orderBy: { queueSince: 'asc' } });
     if (waiting.length < 2) return;
     const waitingUserIds = waiting.map(w => w.userId).filter(Boolean);
-    // Friend matching order (Dec 23): favorite CAF -> tipped CAF -> any
-    // CAF -> favorite Friend -> any Friend -> Guest. Load both relation
-    // sets for the waiting users only; failures degrade to no preference.
+    // Friend order (Dec 23): favorite CAF -> tipped CAF -> any CAF ->
+    // favorite Friend -> any Friend -> Guest. CAF order (Dec 23):
+    // subscriber -> tipper/favorite-r -> any Friend -> favorite CAF ->
+    // any CAF -> Guest. Load relations both ways for waiting users
+    // (a CAF needs who tipped/favorited THEM); failures degrade to
+    // no preference.
     await ensureFavoriteTable().catch(() => {});
     const [favorites, tipped] = waitingUserIds.length ? await Promise.all([
-      db.favorite.findMany({ where: { userId: { in: waitingUserIds } }, select: { userId: true, cafId: true } }).catch(() => []),
-      db.tip.findMany({ where: { payerUserId: { in: waitingUserIds }, status: 'PAID' },
+      db.favorite.findMany({ where: { OR: [{ userId: { in: waitingUserIds } }, { cafId: { in: waitingUserIds } }] }, select: { userId: true, cafId: true } }).catch(() => []),
+      db.tip.findMany({ where: { status: 'PAID', OR: [{ payerUserId: { in: waitingUserIds } }, { recipientUserId: { in: waitingUserIds } }] },
         select: { payerUserId: true, recipientUserId: true } }).catch(() => []),
     ]) : [[], []];
     const blocks = waitingUserIds.length > 1
