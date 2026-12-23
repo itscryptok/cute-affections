@@ -85,7 +85,7 @@ function TipModal({ partner, onClose }) {
   }
   return <div className="modal-backdrop" onClick={onClose}><div className="modal card" onClick={e => e.stopPropagation()}>
     <h3 style={{ marginTop: 0 }}>Tip my time — @{partner.handle}</h3>
-    {done ? <><p className="ok">{done.message || 'Tip recorded (mock checkout — no real charge or payout).'} {money(done.amountCents)} to @{done.recipientHandle} via their Whop subaccount; platform cut {money(done.platformCutCents)}, they receive {money(done.netCents)}.</p>
+    {done ? <><p className="ok">{done.message || 'Tip recorded.'} {money(done.amountCents)} to @{done.recipientHandle} via their Whop subaccount; platform cut {money(done.platformCutCents)}, they receive {money(done.netCents)}.</p>
       <button onClick={onClose}>Done</button></>
     : <form onSubmit={submit} className="form">
       <div className="row">{[300, 500, 1000, 2000].map(a =>
@@ -95,7 +95,7 @@ function TipModal({ partner, onClose }) {
       {err && <p className="error">{err}</p>}
       <div className="row"><button>Pay tip {money(amount)}</button>
       <button type="button" className="ghost" onClick={onClose}>Cancel</button></div>
-      <p className="muted">Continue to Whop checkout to pay @{partner.handle}&rsquo;s Whop subaccount, minus the 20% platform cut. Card details are entered on Whop, never here; if Whop is unavailable the tip records as a clearly labelled mock.</p>
+      <p className="muted">Continue to Whop checkout to pay @{partner.handle}&rsquo;s Whop subaccount, minus the 20% platform cut. Card details are entered on Whop, never here; if Whop checkout is unavailable, no charge is made and the tip does not go through.</p>
     </form>}
   </div></div>;
 }
