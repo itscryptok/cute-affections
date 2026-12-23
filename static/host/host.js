@@ -38,6 +38,20 @@
       + '</div>'
       + '<p class="note">Updated ' + esc(when(data.generatedAt)) + '</p></section>';
 
+    var eu = data.emailUsage;
+    if (eu && eu.today) {
+      html += '<section class="card"><h2>Email (Resend)' + (eu.alert ? ' — ALERT' : '') + '</h2>'
+        + '<div class="counts">'
+        + '<span class="pill' + (eu.alert ? ' pill-alert' : '') + '">' + eu.today.total + ' / ' + eu.dailyLimit + ' emails today</span>'
+        + '<span class="pill">' + eu.today.verification + ' verification today</span>'
+        + '<span class="pill">' + eu.today.passwordReset + ' password-reset</span>'
+        + '<span class="pill">' + eu.today.contact + ' contact</span>'
+        + '<span class="pill">' + (eu.month ? eu.month.total : 0) + ' / ' + eu.monthlyLimit + ' this month</span>'
+        + '</div>'
+        + '<p class="note' + (eu.alert ? ' error' : '') + '">' + esc(eu.message || '') + '</p>'
+        + '<p class="note">Alert at ' + eu.alertAt + '/day. Counted from app send attempts (' + esc(eu.window || 'UTC') + '); no addresses shown.</p></section>';
+    }
+
     html += '<section class="card"><h2>Reported issues</h2>'
       + '<p class="note">Platform issues from Report an issue. Sender hidden here.</p>';
     if (!data.issues || !data.issues.length) {
