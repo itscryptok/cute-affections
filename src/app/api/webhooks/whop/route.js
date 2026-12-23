@@ -73,7 +73,7 @@ async function settleTip(meta, data, webhookId) {
   }
   await notify(tip.recipientUserId, { type: 'TIP_RECEIVED',
     title: `You received a $${(tip.amountCents / 100).toFixed(2)} tip`,
-    body: `$${(tip.netCents / 100).toFixed(2)} is in your Whop balance after the 20% platform cut. Withdraw any time from your earnings.`,
+    body: `Your 80% is $${(tip.netCents / 100).toFixed(2)} before WHOP merchant fees. Your Whop balance after fees is shown in your earnings.`,
     link: '#/subscriptions' }).catch(() => {});
   return 'tip-paid';
 }
@@ -104,7 +104,7 @@ async function settleSubscription(meta, data, webhookId) {
   if (wasPending && sub.client && sub.caf) {
     await notify(sub.cafId, { type: 'NEW_SUBSCRIBER',
       title: `${sub.client.displayName} subscribed to you`,
-      body: `$${sub.priceCents / 100}/month — your diary DM with them is open. Earnings land in your Whop balance after the 20% platform cut.`,
+      body: `$${sub.priceCents / 100}/month — your diary DM with them is open. Your 80% is before WHOP merchant fees; your Whop balance after fees is shown in your earnings.`,
       actorHandle: sub.client.handle, link: `#/messages/${sub.client.handle}` }).catch(() => {});
   }
   return wasPending ? 'subscription-active' : 'subscription-renewed';
