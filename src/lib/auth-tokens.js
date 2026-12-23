@@ -80,7 +80,7 @@ export async function issueAuthToken(user, purpose) {
     ? 'Verify your email for cuteyea'
     : 'Reset your cuteyea password';
   const text = isVerify
-    ? `Hi ${name},\n\nWelcome to Cute Affections (cuteyea). Please verify your email address by opening this link (valid for 24 hours):\n\n${link}\n\nYou can keep using the app in the meantime. If you didn't create this account, you can ignore this email.\n\nConnect without cheating.`
+    ? `Hi ${name},\n\nWelcome to Cute Affections (cuteyea). Please verify your email address by opening this link (valid for 24 hours):\n\n${link}\n\nYou can keep using the app in the meantime. If you didn't create this account, you can ignore this email.\n\nSpontaneous chats. Platonic companions.`
     : `Hi ${name},\n\nWe received a request to reset your cuteyea password. Open this link to choose a new password (valid for 1 hour, single use):\n\n${link}\n\nIf you didn't ask for this, you can ignore this email — your password stays unchanged.`;
   const html = `<p>Hi ${name},</p><p>${isVerify
     ? 'Welcome to Cute Affections (cuteyea). Please verify your email address (link valid for 24 hours). You can keep using the app in the meantime.'
