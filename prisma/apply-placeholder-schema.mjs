@@ -19,22 +19,22 @@ for (const sql of [
 ]) await db.$executeRawUnsafe(sql);
 
 const SAMPLES = [
-  ['maya_warm', 'Maya', 'Warm diary friend for faithful hearts. I remember the small details and cheer your small wins.', 'America/Chicago', 'English', 'warm,encouraging,gentle'],
-  ['june_sunny', 'June', 'Sunny check-ins and jokes, honest encouragement, zero judgement. Connect without cheating.', 'America/New_York', 'English,Spanish', 'funny,sunny,upbeat'],
-  ['ruth_calm', 'Ruth', 'Calm evening reflections and steady friendship for busy spouses and parents.', 'America/Los_Angeles', 'English', 'calm,reflective,steady'],
+  ['maya_warm', 'Maya', 'Warm chat buddy with genuinely kind words. I remember the small details and cheer your small wins.', 'America/Chicago', 'English', 'warm,encouraging,gentle'],
+  ['june_sunny', 'June', 'Sunny check-ins and jokes, honest encouragement, zero judgement. Spontaneous chats. Platonic companions.', 'America/New_York', 'English,Spanish', 'funny,sunny,upbeat'],
+  ['ruth_calm', 'Ruth', 'Calm evening reflections and steady friendship for busy people and parents.', 'America/Los_Angeles', 'English', 'calm,reflective,steady'],
   ['tola_kind', 'Tola', 'Kind words that soothe and comfort. Career, family, faith and everyday life — diary it here.', 'America/Chicago', 'English,Yoruba', 'kind,faith-friendly,encouraging'],
   ['grace_notes', 'Grace', 'Weekly reflections, gratitude prompts, and surprise check-ins to brighten ordinary days.', 'Europe/London', 'English,French', 'gentle,gratitude,poetic'],
   ['sam_steady', 'Sam', 'Steady platonic friendship for men and women who miss being asked: how are you, really?', 'America/Denver', 'English', 'steady,practical,encouraging'],
   ['priya_morning', 'Priya', 'Morning chai and gentle conversation about work, family and the small joys in between.', 'Asia/Kolkata', 'English,Hindi', 'gentle,thoughtful,morning'],
   ['noah_listens', 'Noah', 'A good listener for long days. Thoughtful life stories, light humour, no pressure.', 'America/Toronto', 'English,French', 'listener,thoughtful,humour'],
   ['elena_sol', 'Elena', 'Warm, sunny companionship and kind words to brighten an ordinary afternoon.', 'Europe/Madrid', 'Spanish,English', 'warm,sunny,kind'],
-  ['david_kind', 'David', 'Encouragement for faithful hearts — career talk, family talk, and a joke when you need one.', 'Africa/Lagos', 'English', 'encouraging,steady,funny'],
+  ['david_kind', 'David', 'Encouragement and genuinely kind words — career talk, family talk, and a joke when you need one.', 'Africa/Lagos', 'English', 'encouraging,steady,funny'],
 ];
 const POSTS = {
   priya_morning: 'Sample post: small morning gratitude — one good thing before the day gets busy.',
   noah_listens: 'Sample post: someone asking "how are you, really?" can change a whole evening.',
   elena_sol: 'Sample post: kind words cost nothing and can carry a person all day.',
-  david_kind: 'Sample post: staying faithful and feeling noticed can live in the same house.',
+  david_kind: 'Sample post: kind words and feeling noticed can brighten an ordinary day.',
 };
 
 for (const [handle, displayName, bio, timezone, languages, styleTags] of SAMPLES) {
