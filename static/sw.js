@@ -5,7 +5,7 @@
    traffic is network-only, never cached. New workers skipWaiting
    immediately, purge old caches, claim clients; the page reloads
    once on controllerchange — no reinstall, no manual Update tap. */
-var VERSION = 'cuteyea-shell-v117';
+var VERSION = 'cuteyea-shell-v118';
 var SHELL = [
   './',
   'index.html',
