@@ -19,6 +19,10 @@ export function priorityOf(a, b, subs, credits) {
 // block/report rules still override everything.
 export const HOST_HANDLE = 'cuteyea_host';
 export const isHostParticipant = (p) => p?.handle === HOST_HANDLE;
+// Guest-Guest guard applies ONLY to two Guests. Friend-Guest also
+// scores 4 (Friend ranks Guest last, Dec 23) — applying the guard by
+// score alone blocked Guest+Friend matching entirely (Dec 24 QA #13).
+export const isGuestGuestPair = (a, b) => a?.kind === 'ANON' && b?.kind === 'ANON';
 // Tier of a candidate partner for an "Another" seeker: lower = sooner.
 export function anotherTier(p) {
   if (isHostParticipant(p)) return 5; // Host: last resort only
