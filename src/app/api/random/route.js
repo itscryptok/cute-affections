@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { ensureParticipant, participantState, endChat, tryMatchAll, claimChatSession, chatSessionOwner, releaseChatSession, consumePartnerLeftNotice, expireIdleChats, hostChatGate } from '@/lib/random';
 import { checkContact, flagCheck, crisisCheck, CRISIS_REASON, DELETED_NOTICE } from '@/lib/filter';
-import { createSubscription } from '@/lib/whop';
+import { createSubscription, isPayoutEmailBlock } from '@/lib/whop';
 import { notify } from '@/lib/notify';
 import { isCaf, recordLedger } from '@/lib/payments';
 import { clientIp, checkLimits, LIMITS } from '@/lib/rate-limit';
@@ -247,7 +247,7 @@ export async function POST(req) {
         }
         payment = { mock: !live, whopBlocked: blocked, reason: s.reason || null,
           checkoutUrl: live ? s.checkoutUrl : null, subscriptionStatus: subRow.status,
-          ...(blocked ? { error: 'Whop checkout is unavailable right now — no charge was made and this subscription did not start. Please try again shortly.' } : {}) };
+          ...(blocked ? { error: isPayoutEmailBlock(s.reason) ? 'This CAF cannot receive payments yet — their payout email cannot receive mail, so Whop cannot set up their payout account. No charge was made. The suggestion stays pending so you can accept again after they update their account email.' : 'Whop checkout is unavailable right now — no charge was made and this subscription did not start. Please try again shortly.' } : {}) };
         if (!live && !blocked && !wasActive) {
           await triggerLazyOnboarding(cafUser, 'first-subscription');
           await recordLedger({ type: 'SUBSCRIPTION', sourceId: subRow.id, subscriptionId: subRow.id,
