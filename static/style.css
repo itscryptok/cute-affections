@@ -798,7 +798,8 @@ body[data-route="/"] .reviews-section{margin-top:22px;padding-top:18px}
 .reviews-dot.is-active::before{background:#452a96}
 .reviews-write a{color:#452a96}
 .reviews-write a:hover,.reviews-write a:focus-visible{color:#0b1533}
-.social-icons{display:flex;justify-content:center;align-items:center;gap:14px;margin:18px 0 0}.social-icon{display:inline-flex;align-items:center;justify-content:center;width:42px;height:42px;border-radius:999px;color:#0b1533;background:rgba(255,255,255,.75);text-decoration:none}.social-icon:hover,.social-icon:focus-visible{color:#452a96}.social-icons-about{margin:0 0 16px}
+/* Social icon bar (owner Dec 24 2026): full page-width horizontal white background now, even with one icon; future icons sit beside X on same white bar. Breaks out of screen/reviews padding to app-shell edges (max 560px). */
+.social-icons{display:flex;justify-content:center;align-items:center;gap:14px;width:calc(100% + 32px);margin:18px 0 0 -16px;padding:10px 16px;background:#fff;color:#0b1533}.reviews-section .social-icons{width:calc(100% + 54px);margin-left:-27px}.social-icon{display:inline-flex;align-items:center;justify-content:center;width:42px;height:42px;border-radius:999px;color:#0b1533;background:#f0ebfd;text-decoration:none;flex:none}.social-icon:hover,.social-icon:focus-visible{color:#452a96}.social-icons-about{margin-top:0;margin-bottom:16px}@media(min-width:900px){.social-icons{width:calc(100% + 52px);margin-left:-26px}.reviews-section .social-icons{width:calc(100% + 74px);margin-left:-37px}}
 .reviews-section .home-links{color:#3a3760}
 .reviews-section .home-links a{color:#452a96}
 .reviews-section .home-links a:hover,.reviews-section .home-links a:focus-visible{color:#0b1533}
