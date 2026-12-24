@@ -140,10 +140,10 @@ test('homepage read more expand: chat-buddy text hidden on landing, fancy box on
   assert.ok(css.includes('.home-intro-wrap{max-width:364px;margin:2px auto 4px'));
   assert.ok(css.includes('font-size:14px;font-weight:400'));
   // Owner Dec 22: headline moved into box as regular-weight header;
-  // former spot reads "Chat with someone. Chat with anyone.".
+  // former spot reads "Chat with one. Chat with all.".
   for (const src of [read('static/index.html'), read('static/app.js')]) {
-    assert.ok(src.includes('>Chat with someone.</span>'));
-    assert.ok(src.includes('>Chat with anyone.</span>'));
+    assert.ok(src.includes('>Chat with one.</span>'));
+    assert.ok(src.includes('>Chat with all.</span>'));
     assert.ok(src.includes('home-desc-head'));
     assert.ok(src.indexOf('home-desc-head') > src.indexOf('home-desc-box'));
   }
@@ -156,7 +156,7 @@ test('homepage read more expand: chat-buddy text hidden on landing, fancy box on
   for (const [src, introId] of [[read('static/index.html'), 'home-intro'], [read('static/app.js'), 'chat-home-intro']]) {
     const note = '<p class="home-free-note">Free to use. Registration is optional. <button type="button" class="home-more-less" data-home-more aria-expanded="false" aria-controls="' + introId + '">read more</button></p>';
     assert.ok(src.includes(note), introId);
-    assert.ok(src.indexOf(note) > src.indexOf('Chat with anyone.'));
+    assert.ok(src.indexOf(note) > src.indexOf('Chat with all.'));
     assert.ok(src.indexOf(note) < src.indexOf('home-intro-wrap'));
     // exactly one read-more button per surface
     assert.equal(src.split('data-home-more').length - 1, src === read('static/app.js') ? 2 : 1);
@@ -263,7 +263,7 @@ test('About/How match latest functionality and intent (Dec 22 audit)', () => {
   const about = app.slice(app.indexOf('about:'), app.indexOf("'how-it-works':"));
   const how = app.slice(app.indexOf("'how-it-works':"), app.indexOf('rules:'));
   for (const page of [about, how]) {
-    assert.ok(page.includes('Chat with someone. Chat with anyone.'));
+    assert.ok(page.includes('Chat with one. Chat with all.'));
     assert.ok(page.includes('Free to use. Registration is optional.'));
     assert.ok(!page.includes('Tap <b>Start chatting</b>'));
     assert.ok(!page.includes('talk-buddy'));
