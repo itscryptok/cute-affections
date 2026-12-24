@@ -798,6 +798,7 @@ body[data-route="/"] .reviews-section{margin-top:22px;padding-top:18px}
 .reviews-dot.is-active::before{background:#452a96}
 .reviews-write a{color:#452a96}
 .reviews-write a:hover,.reviews-write a:focus-visible{color:#0b1533}
+.home-social{margin:18px 0 0;color:#3a3760;font-size:14px;font-weight:650}.home-social a{color:#452a96;padding:10px 4px;display:inline-block}.social-card{margin-bottom:16px}
 .reviews-section .home-links{color:#3a3760}
 .reviews-section .home-links a{color:#452a96}
 .reviews-section .home-links a:hover,.reviews-section .home-links a:focus-visible{color:#0b1533}
