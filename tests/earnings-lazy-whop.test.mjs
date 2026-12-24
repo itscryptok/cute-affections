@@ -168,3 +168,11 @@ test('Whop balance parser: after-fee available/pending from current + legacy sha
   assert.equal(whopBalanceCents({}), null);
   assert.equal(whopBalanceCents({ balances: [] }), null);
 });
+
+test('undeliverable payout email caught before Whop (Dec 24 QA #29/#30)', async () => {
+  const { isUndeliverableEmail, isPayoutEmailBlock } = await import('../src/lib/whop.js');
+  for (const e of ['qa@example.com','a@example.org','a@x.example','a@foo.test','a@localhost','']) assert.equal(isUndeliverableEmail(e), true, e);
+  for (const e of ['real@gmail.com','caf@cuteyea.com','a@sub.example-real.com']) assert.equal(isUndeliverableEmail(e), false, e);
+  assert.equal(isPayoutEmailBlock('Whop HTTP 400: The email you provided does not accept incoming mail'), true);
+  assert.equal(isPayoutEmailBlock('Whop HTTP 500: boom'), false);
+});
