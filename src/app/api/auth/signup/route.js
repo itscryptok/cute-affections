@@ -6,6 +6,7 @@ import { issueAuthToken, PURPOSE } from '@/lib/auth-tokens';
 import { clientIp, dbHit, rateLimited, LIMITS } from '@/lib/rate-limit';
 import { logError } from '@/lib/monitoring';
 import { placeholderState } from '@/lib/placeholder';
+import { isUndeliverableEmail } from '@/lib/whop';
 export async function POST(req){
   // Rate limiting (Batch 5, DB-backed so it survives restarts): generous
   // per-IP and per-email signup caps — abuse-only, normal signup unaffected.
@@ -19,6 +20,10 @@ export async function POST(req){
   }
   const {email,password,handle,displayName,role,adult,consent,priceCents} = b; // CAF amount at signup is OPTIONAL (skip = null); CAF access is always free
   if(!email||!password||password.length<8) return NextResponse.json({error:'Email and a password of 8+ characters required.'},{status:400});
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email).trim())) return NextResponse.json({error:'Enter a valid email address.'},{status:400});
+  // Example/reserved domains cannot receive verification or Whop
+  // payout mail — a CAF on one can never be tipped (Dec 24 QA).
+  if(isUndeliverableEmail(email)) return NextResponse.json({error:'That email domain cannot receive mail. Use an email address you can receive messages at.'},{status:400});
   if(!/^[a-z0-9_]{3,20}$/i.test(handle||'')) return NextResponse.json({error:'Handle: 3-20 letters, numbers or underscores.'},{status:400});
   if(!adult) return NextResponse.json({error:'You must attest you are 18 or older.'},{status:400});
   if(!consent) return NextResponse.json({error:'You must accept the rules, including admin message visibility.'},{status:400});
