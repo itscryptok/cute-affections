@@ -12,7 +12,7 @@ export default async function Home(){
   return <>
     <section className="hero"><div>
       <p className="muted">Spontaneous chats · Platonic companions · Free to use, registration optional</p>
-      <h1 class="home-headline"><span class="headline-line headline-line--one">Chat with someone.</span><span class="headline-line headline-line--two">Chat with anyone.</span></h1>
+      <h1 class="home-headline"><span class="headline-line headline-line--one">Chat with one.</span><span class="headline-line headline-line--two">Chat with all.</span></h1>
       <p className="home-free-note">Free to use. Registration is optional.</p>
       <p>Start as a Guest, not with a signup. We pair you for a spontaneous chat for kind, platonic companionship — affectionate words that soothe and comfort, surprise check-ins and jokes, and someone who asks how you are, really.</p>
       <StartChat/>
