@@ -680,7 +680,7 @@
       renderPresence();
       renderBadges();
     } else {
-      el.innerHTML = '<a href="#/login">Log in</a><a class="button" href="#/signup">Sign up</a>';
+      el.innerHTML = '<a class="button nav-login" href="#/login">Log in</a><a class="button" href="#/signup">Sign up</a>';
     }
   }
   function renderPresence() {
@@ -1389,7 +1389,7 @@
 
   /* ---------- auth ---------- */
   function viewAuth(seq, mode) {
-    if (me) { location.hash = '#/feed'; return; }
+    if (me) { location.hash = (me.role === 'CAF' && me.handle) ? profileHref(me.handle) : '#/conversations'; return; }
     var signup = mode === 'signup';
     app.innerHTML = '<div style="text-align:center;margin:10px 0 16px"><img src="logo.png" alt="cuteyea logo" width="84" height="84" style="border-radius:22px"><p class="brand-wordmark">cuteyea</p></div>' + (signup
       ? '<div class="screen-head" style="text-align:center"><h1>Join Cute Affections</h1><p>You can be both: a CAF who receives tips and subscriptions, and a Friend inspired by another CAF you tip or subscribe to. CAFs are registered Cute Affection Friends who self-select and receive the ♥ CAF badge. CAF access is always free. A CAF may optionally pick a preferred suggested amount at signup, or skip and suggest one later, while chatting. CAFs are not screened or vetted. Admins can read all messages for safety — see <a href="#/rules">Rules</a> and <a href="#/terms">Terms of Service</a>.</p></div>'
@@ -1432,6 +1432,11 @@
         onSlow: function () { statusEl.textContent = 'Connecting…'; }
       }).then(function (data) {
         var user = data && (data.user || (data.handle ? data : null));
+        function landingHash() {
+          // CAF lands on own profile/dashboard; Friend on Conversations.
+          if (me && me.role === 'CAF' && me.handle) return profileHref(me.handle);
+          return '#/conversations';
+        }
         function afterAuth() {
           // Guest who tapped ☆ in chat (Dec 23): add the pending
           // favorite now and return them to the chat window.
@@ -1442,7 +1447,7 @@
             return post('/api/favorites', { handle: pending.handle }).catch(function () {})
               .then(function () { loadFavHandles(); location.hash = pending.returnChat ? '#/chat' : '#/favorites'; });
           }
-          location.hash = '#/feed';
+          location.hash = landingHash();
         }
         if (user) { setMe(user); startPresence(); return afterAuth(); }
         return fetchMe().then(afterAuth);
@@ -1763,6 +1768,18 @@
         if (errEl) errEl.textContent = err.message;
       });
     });
+    var cafGoBtn = document.getElementById('caf-go-available-btn');
+    if (cafGoBtn) cafGoBtn.addEventListener('click', function () {
+      if (presence && presence.available) { location.hash = '#/chat'; return; }
+      cafGoBtn.disabled = true; cafGoBtn.textContent = 'Going available…';
+      post('/api/presence', { available: true }, { timeout: 75000 }).then(function (d) {
+        presence = Object.assign({}, presence || {}, d, { available: true });
+        renderPresence(); cafGoBtn.disabled = false; cafGoBtn.textContent = '● You are available';
+      }).catch(function (err) {
+        cafGoBtn.disabled = false; cafGoBtn.textContent = 'Go available';
+        var e3 = document.querySelector('[data-caf-available-error]'); if (e3) e3.textContent = err.message;
+      });
+    });
     var goBtn = document.getElementById('go-available-btn');
     if (goBtn) goBtn.addEventListener('click', function () {
       goBtn.disabled = true; goBtn.textContent = 'Going available…';
@@ -1977,6 +1994,16 @@
           : '') + '</p>' +
         (me && !isSelf && !u.placeholder ? '<div class="row">' + followBtn(u.handle, following) + reportBlock(u.handle) + '</div>' : '') +
         subBox + '</div>' +
+        (isSelf && u.role === 'CAF'
+          ? '<section class="card caf-dashboard" aria-label="CAF dashboard"><h2 style="margin-top:0">CAF dashboard</h2>' +
+            '<p class="muted">Go available, start chatting, check messages, or view your earnings.</p>' +
+            '<div class="row caf-dashboard-actions">' +
+            '<button type="button" id="caf-go-available-btn">' + ((presence && presence.available) ? '● You are available' : 'Go available') + '</button>' +
+            '<a class="button" href="#/chat">Start chatting</a>' +
+            '<a class="button ghost-link" href="#/messages">Messages</a>' +
+            '<a class="button ghost-link" href="#/subscriptions">Earnings</a></div>' +
+            '<p class="error status-line" data-caf-available-error></p></section>'
+          : '') +
         (isSelf
           ? '<a class="card conv-entry" href="#/notifications"><b>🔔 Notifications</b>' +
             '<span class="muted">New messages, subscribers, offers, tips and surprise check-ins.</span>' +
