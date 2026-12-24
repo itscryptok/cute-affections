@@ -2355,8 +2355,14 @@
           : '<p class="muted">No subscribers yet. Friends subscribe from your profile or by accepting a suggestion in chat.</p>');
         html += '<h2>Tips you received</h2>' + (tipsReceived.length
           ? tipsReceived.map(function (t) {
+              // Status always shown (Dec 24 QA #32): a FAILED tip was
+              // never received and must not read as earnings.
+              var st = t.status === 'PAID' ? 'Paid'
+                : t.status === 'PENDING_PAYMENT' ? 'Pending Whop payment — not received yet'
+                : t.status === 'FAILED' ? 'Failed — not received, no charge was made'
+                : esc(t.status || 'Unknown');
               return '<div class="card">Tip ' + money(t.amountCents) +
-                ' · your 80% ' + money(t.netCents) + ' before WHOP merchant fees · ' + esc(fmtDate(t.createdAt)) + '</div>';
+                ' · your 80% ' + money(t.netCents) + ' before WHOP merchant fees · <b>' + st + '</b> · ' + esc(fmtDate(t.createdAt)) + '</div>';
             }).join('')
           : '<p class="muted">No tips received yet.</p>');
       }
@@ -2394,8 +2400,12 @@
       html += '<h2>Tips you sent</h2>';
       html += tips.length
         ? tips.map(function (t) {
+            var st2 = t.status === 'PAID' ? 'Paid'
+              : t.status === 'PENDING_PAYMENT' ? 'Pending Whop payment'
+              : t.status === 'FAILED' ? 'Failed — no charge was made'
+              : esc(t.status || 'Unknown');
             return '<div class="card">' + money(t.amountCents) + ' to @' + esc(t.recipientHandle) +
-              ' · their 80% ' + money(t.netCents) + ' before WHOP merchant fees · ' + esc(fmtDate(t.createdAt)) + '</div>';
+              ' · their 80% ' + money(t.netCents) + ' before WHOP merchant fees · <b>' + st2 + '</b> · ' + esc(fmtDate(t.createdAt)) + '</div>';
           }).join('')
         : '<p class="muted">No tips yet.</p>';
       document.getElementById('subs-body').innerHTML = html;
@@ -4099,6 +4109,7 @@
     try { sessionStorage.setItem('ca_install_dismissed_session', '1'); } catch (e) {}
     var b = document.getElementById('install-banner');
     if (b) b.remove();
+    document.body.classList.remove('install-banner-open');
   }
   function runInstallAction() {
     if (isIosDevice()) { openIosInstallSheet(); return; }
@@ -4118,8 +4129,12 @@
   function showInstallBanner() {
     var existing = document.getElementById('install-banner');
     var path = currentPath();
-    if (path === '/chat' || path.indexOf('/messages/') === 0) {
-      if (existing) existing.remove(); // never over a live chat; re-added on exit
+    if (path === '/chat' || path.indexOf('/messages/') === 0 ||
+        path === '/signup' || path === '/login' || path === '/forgot-password') {
+      // Never over a live chat or auth forms (banner covered the
+      // Create account button, Dec 24 QA); re-added on exit.
+      if (existing) existing.remove();
+      document.body.classList.remove('install-banner-open');
       return;
     }
     if (isStandaloneApp() || installDismissed()) { if (existing) existing.remove(); return; }
@@ -4138,6 +4153,7 @@
       '<button type="button" class="install-btn" data-install-go>' + (ios ? 'How' : 'Add') + '</button>' +
       '<button type="button" class="install-dismiss" data-install-dismiss aria-label="Dismiss">\u2715</button>';
     (document.querySelector('.app-shell') || document.body).appendChild(banner);
+    document.body.classList.add('install-banner-open'); // reserve scroll space so banner covers nothing
     banner.addEventListener('click', function (e) {
       if (e.target.closest('[data-install-dismiss]')) { dismissInstall(); return; }
       if (!e.target.closest('[data-install-go]')) return;
