@@ -2,7 +2,7 @@ import crypto from 'crypto';
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { ensureParticipant } from '@/lib/random';
-import { createTip, MIN_TIP_CENTS, MAX_TIP_CENTS } from '@/lib/whop';
+import { createTip, MIN_TIP_CENTS, MAX_TIP_CENTS, isPayoutEmailBlock } from '@/lib/whop';
 import { notify } from '@/lib/notify';
 import { isCaf, recordLedger, grantTipPriority, ensurePayerAnonColumns } from '@/lib/payments';
 import { triggerLazyOnboarding } from '@/lib/earnings';
@@ -84,7 +84,7 @@ export async function POST(req) {
   }
   if (blocked) {
     return NextResponse.json({ ok: false,
-      error: 'Whop checkout is unavailable right now — no charge was made and this tip did not go through. Please try again shortly.',
+      error: isPayoutEmailBlock(t.reason) ? 'This CAF cannot receive payments yet — their payout email cannot receive mail, so Whop cannot set up their payout account. No charge was made. They need to update their account email first.' : 'Whop checkout is unavailable right now — no charge was made and this tip did not go through. Please try again shortly.',
       mock: true, whopBlocked: true, reason: t.reason || null, status: 'FAILED',
       anonToken: anonToken || null, tipId: tip.id, checkoutUrl: null,
       recipientHandle: recipient.handle, recipientSubaccountId: t.recipientSubaccountId,
