@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-const { pairScore, anotherTier, friendTier, cafTier, isAnotherSeeker } = await import('../src/lib/matching.js');
+const { pairScore, anotherTier, friendTier, cafTier, isAnotherSeeker, isGuestGuestPair } = await import('../src/lib/matching.js');
 
 const now = Date.now();
 const seeker = (over = {}) => ({
@@ -107,4 +107,13 @@ test('CAF joining order: subscriber > tipper/favorite-r > any Friend > favorite 
   const seek = { ...me, avoidId: 'x', avoidUntil: new Date(now + 120000) };
   assert.ok(pairScore(seek, friend, [], [], now, opts) < pairScore(seek, caf, [], [], now, opts));
   assert.ok(pairScore(seek, caf, [], [], now, opts) < pairScore(seek, guest, [], [], now, opts));
+});
+
+test('guest-guest guard only: Guest+Friend (score 4) is NOT guarded (Dec 24 QA #13)', () => {
+  const g = { ...guest, avoidId: null, avoidUntil: null };
+  assert.equal(pairScore(g, friend, [], [], now), 4);
+  assert.equal(isGuestGuestPair(g, friend), false);
+  assert.equal(isGuestGuestPair(friend, g), false);
+  assert.equal(isGuestGuestPair(g, { ...guest, id: 'g2' }), true);
+  assert.equal(isGuestGuestPair(g, caf), false);
 });
