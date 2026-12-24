@@ -3,7 +3,7 @@ import { cookies, headers } from 'next/headers';
 import { db } from './db';
 import { currentUser } from './auth';
 import { sessionSecret } from './session-token';
-import { pairScore, priorityOf, isAnotherSeeker, isHostParticipant, isFriendParticipant, notePartnerLeft, CHAT_IDLE_MS, chatIdleDeadline, isChatIdle } from './matching';
+import { pairScore, priorityOf, isAnotherSeeker, isHostParticipant, isFriendParticipant, isGuestGuestPair, notePartnerLeft, CHAT_IDLE_MS, chatIdleDeadline, isChatIdle } from './matching';
 import { ensureFavoriteTable, cameOnline, notifyFavoriteWatchers } from './favorites';
 import { recordActivity } from './activity';
 import { placeholderState, HOST_CHAT_TOTAL_ACCOUNT_LIMIT } from './placeholder';
@@ -135,9 +135,16 @@ export async function endChat(chatId, reason, leaverId = null) {
     if (m.participantId !== leaverId) notePartnerLeft(m.participantId, chatId, reason);
   }
   const idle = reason === 'idle-timeout';
+  // Leave race (Dec 24 QA): endChat used to requeue BOTH members, and
+  // the route set the leaver OFFLINE only afterwards — a partner poll
+  // in between could rematch the leaver. Leaver goes OFFLINE here for
+  // left/replaced/disconnected; next/blocked leavers requeue by design
+  // (their routes also set WAITING). Partner always requeues.
+  const leaverOffline = ['left', 'replaced', 'partner-disconnected'].includes(reason);
   for (const m of chat.members) {
     const other = chat.members.find(x => x.participantId !== m.participantId);
-    await db.participant.update({ where: { id: m.participantId }, data: idle ? {
+    const isLeaver = leaverId && m.participantId === leaverId;
+    await db.participant.update({ where: { id: m.participantId }, data: (idle || (isLeaver && leaverOffline)) ? {
       // Idle end: nobody is auto-requeued (that would instantly rematch
       // the same silent pair). Both get a notice + Find someone new option;
       // 120s avoid also stops an immediate silent rematch if both requeue.
@@ -153,7 +160,7 @@ export async function endChat(chatId, reason, leaverId = null) {
     } }).catch(() => {});
     const mp = await db.participant.findUnique({ where: { id: m.participantId } }).catch(() => null);
     if (idle && mp?.userId) await db.user.update({ where: { id: mp.userId }, data: { availableForRandom: false } }).catch(() => {});
-    if (mp) await recordActivity(mp, idle ? 'left' : 'waiting', idle ? 'left' : 'waiting');
+    if (mp) await recordActivity(mp, (idle || (isLeaver && leaverOffline)) ? 'left' : 'waiting', (idle || (isLeaver && leaverOffline)) ? 'left' : 'waiting');
   }
 }
 
@@ -311,7 +318,7 @@ export async function tryMatchAll() {
       const effScore = (pr || score < 2) ? score
         : seekerPair ? 1 + score / 10
         : score - ((released(a) || released(b)) ? 0.5 : 0);
-      if (!seekerPair && score === 4 && waiting.some(w => w.kind === 'USER' && !isHostParticipant(w) && !heldForPriority(w))) continue;
+      if (!seekerPair && isGuestGuestPair(a, b) && waiting.some(w => w.kind === 'USER' && !isHostParticipant(w) && !heldForPriority(w))) continue;
       const cand = { a, b, score: effScore, credit: pr?.credit || null,
         creditAt: pr?.credit ? pr.credit.createdAt.getTime() : 0,
         // Random within the tier for an Another seeker (owner order);
