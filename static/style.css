@@ -644,6 +644,7 @@ button.danger:hover{background:#fee2e2}
 .chat-notice:empty{display:none}
 
 /* PWA install / update banner (Dec 20): floats above the tab bar. */
+body.install-banner-open .screen{padding-bottom:104px} /* banner floats above tab bar; keep last content/buttons scrollable clear of it */
 .install-banner{position:absolute;left:10px;right:10px;bottom:calc(var(--tabbar-h) + 10px);z-index:55;
   display:flex;align-items:center;gap:7px;background:var(--navy);color:#fff;
   border:1px solid rgba(201,184,255,.45);border-radius:18px;padding:8px 9px;
