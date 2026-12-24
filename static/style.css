@@ -817,9 +817,6 @@ body[data-route="/"] .reviews-section{margin-top:22px;padding-top:18px}
 
 /* Login equal visibility + CAF dashboard (owner Dec 23) */
 .top-actions .nav-login{background:transparent;border:1.5px solid rgba(201,184,255,.75);color:#fff}
-.home-auth{display:flex;gap:10px;justify-content:center;margin:16px 0 4px;flex-wrap:wrap}
-.home-auth .button{min-width:128px;text-align:center;padding:11px 20px}
-.home-auth .nav-login{background:transparent;border:1.5px solid rgba(201,184,255,.75);color:#fff}
 .caf-dashboard-actions{gap:10px;flex-wrap:wrap}
 .caf-dashboard-actions .button,.caf-dashboard-actions button{min-height:44px;display:inline-flex;align-items:center}
 @media(max-width:520px){.top-actions{gap:6px}.top-actions .button{padding:8px 11px;font-size:14px}}
