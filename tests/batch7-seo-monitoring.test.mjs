@@ -20,7 +20,7 @@ function check(name, cond, extra = '') {
 }
 
 const SITE = 'https://cuteyea.com';
-const DESCRIPTION = 'Cuteyea connects you with people elsewhere around the world for spontaneous chats intended for platonic companionship — sharing humor, laughs, thoughtful life events and everyday experiences, without the expectation of a date or romantic involvement. It is not dating, therapy, or counselling.';
+const DESCRIPTION = 'Chat with one. Chat with all. Cuteyea connects you with people elsewhere around the world for spontaneous chats intended for platonic companionship — sharing humor, laughs, thoughtful life events and everyday experiences, without the expectation of a date or romantic involvement. It is not dating, therapy, or counselling.';
 const HEADLINE = 'Spontaneous chats — Platonic companions';
 
 /* ---------- sitemap.xml ---------- */
