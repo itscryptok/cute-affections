@@ -11,7 +11,7 @@ import { AvailabilityToggle } from '@/components/random-ui';
 const envSite = (process.env.NEXT_PUBLIC_SITE_URL || '').replace(/\/+$/, '');
 const site = /^https:\/\//.test(envSite) && !/^https:\/\/cute-affections(-web)?\.onrender\.com$/.test(envSite)
   ? envSite : 'https://cuteyea.com';
-const DESCRIPTION = 'Cuteyea connects you with people elsewhere around the world for spontaneous chats intended for platonic companionship — sharing humor, laughs, thoughtful life events and everyday experiences, without the expectation of a date or romantic involvement. It is not dating, therapy, or counselling.';
+const DESCRIPTION = 'Chat with one. Chat with all. Cuteyea connects you with people elsewhere around the world for spontaneous chats intended for platonic companionship — sharing humor, laughs, thoughtful life events and everyday experiences, without the expectation of a date or romantic involvement. It is not dating, therapy, or counselling.';
 export const metadata = {
   metadataBase: new URL(site),
   title: { default:'cuteyea — Spontaneous chats — Platonic companions', template:'%s | cuteyea' },
