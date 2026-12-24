@@ -2,7 +2,7 @@ import crypto from 'crypto';
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { currentUser } from '@/lib/auth';
-import { createSubscription, cancelSubscription } from '@/lib/whop';
+import { createSubscription, cancelSubscription, isPayoutEmailBlock } from '@/lib/whop';
 import { notify } from '@/lib/notify';
 import { isCaf, recordLedger } from '@/lib/payments';
 import { triggerLazyOnboarding } from '@/lib/earnings';
@@ -109,7 +109,7 @@ export async function POST(req){
     await db.user.update({ where: { id: caf.id }, data: { whopSubaccountId: s.recipientSubaccountId } }).catch(() => {});
   }
   if (blocked) {
-    return NextResponse.json({error:'Whop checkout is unavailable right now — no charge was made and this subscription did not start. Please try again shortly.',
+    return NextResponse.json({error: isPayoutEmailBlock(s.reason) ? 'This CAF cannot receive payments yet — their payout email cannot receive mail, so Whop cannot set up their payout account. No charge was made. They need to update their account email first.' : 'Whop checkout is unavailable right now — no charge was made and this subscription did not start. Please try again shortly.',
       status: wasActive ? 'ACTIVE' : 'FAILED', dmUnlocked: !!wasActive,
       priceCents:sub.priceCents,platformCutCents:sub.platformCutCents,
       mock:true,whopBlocked:true,reason:s.reason||null,checkoutUrl:null,
