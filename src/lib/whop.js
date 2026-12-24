@@ -45,6 +45,19 @@ export const whopApiBase = () =>
 const apiVersionDate = () => process.env.WHOP_API_VERSION_DATE || '2026-08-21-1';
 export const isMockSubaccount = (id) => !id || String(id).startsWith('mock_sub_');
 const isWhopAccountId = (id) => /^biz_/.test(String(id || ''));
+// Reserved/example domains can never receive mail. Whop rejects
+// subaccount creation for them ("The email you provided does not
+// accept incoming mail") — the Dec 24 QA tip/subscription failures:
+// the RECIPIENT CAF's example.com email, not the payer's (a Guest tip
+// failed identically). Catch it before Whop with a clear reason.
+export function isUndeliverableEmail(email) {
+  const domain = String(email || '').trim().toLowerCase().split('@').pop() || '';
+  return !domain || domain === 'localhost' || domain.startsWith('example.')
+    || /\.(example|test|invalid|localhost)$/.test(domain)
+    || ['example.com', 'example.org', 'example.net'].includes(domain);
+}
+export const PAYOUT_EMAIL_REASON = 'CAF payout email cannot receive mail — this CAF must update their account email before they can receive tips or subscriptions.';
+export const isPayoutEmailBlock = (reason) => /payout email cannot receive mail|does not accept incoming mail/i.test(String(reason || ''));
 
 // Public site origin for Whop return/redirect URLs. Canonical domain is
 // cuteyea.com; a stale onrender APP_URL must not leak into Whop either.
@@ -133,7 +146,7 @@ export async function ensureLazySubaccount(user, trigger = 'withdraw') {
   let subaccountId = isWhopAccountId(state.subaccountId) ? state.subaccountId : null;
   try {
     if (!subaccountId) {
-      if (!user?.email) throw new WhopError(400, 'CAF email missing for subaccount creation');
+      if (!user?.email || isUndeliverableEmail(user.email)) throw new WhopError(400, PAYOUT_EMAIL_REASON);
       const account = await whopFetch('/accounts', {
         body: {
           email: user.email,
