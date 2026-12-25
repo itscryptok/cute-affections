@@ -123,7 +123,7 @@ test('homepage read more expand: chat-buddy text hidden on landing, fancy box on
     assert.ok(src.includes('home-desc-box'));
     assert.ok(src.includes('you can build genuine chat-buddy companionship'));
     assert.ok(src.includes('through healthy, platonic conversations')); assert.ok(src.includes('with no expectation of a date or romance.')); assert.ok(src.includes('You have one life. Live it fully')); assert.ok(!src.includes('a good jokes'));
-    assert.ok(src.includes("Some of the people you'll meet here have a real gift for sharing kind words that you can relate to, uplifting your spirit with good jokes"));
+    assert.ok(src.includes("Some of the people you'll meet here have a real gift for sharing kind words that others can relate to, uplifting the soul with good laughs"));
   }
   assert.ok(read('static/index.html').includes('id="home-intro" hidden'));
   assert.ok(read('static/app.js').includes('id="chat-home-intro" hidden'));
