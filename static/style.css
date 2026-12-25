@@ -686,6 +686,9 @@ body.install-banner-open .screen{padding-bottom:104px} /* banner floats above ta
 .home-intro-wrap{max-width:364px;margin:2px auto 4px;text-align:center}
 .home-intro{color:#e6defc;margin:0;text-align:center}
 .home-intro .home-motto-text{color:#fff;font-weight:700}
+.home-desc-text{display:block}
+.home-desc-text+.home-desc-text{margin-top:10px}
+.home-intro .home-motto-text{display:block;margin-top:10px}
 .home-intro[hidden]{display:none}
 .home-desc-box{margin:12px auto 6px;padding:14px 16px;text-align:center;
   font-size:15px;line-height:1.55;border-radius:14px;
