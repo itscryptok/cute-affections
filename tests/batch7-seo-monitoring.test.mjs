@@ -27,7 +27,7 @@ const HEADLINE = 'Spontaneous chats — Platonic companions';
 const sitemap = read('static/sitemap.xml');
 check('sitemap is XML with urlset', sitemap.startsWith('<?xml') && sitemap.includes('<urlset'));
 const locs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
-check('sitemap lists exactly the indexable landing URL', locs.length === 1 && locs[0] === `${SITE}/`, locs.join(','));
+check('sitemap lists landing + articles indexable URLs', locs[0] === `${SITE}/` && locs.includes(`${SITE}/articles/`) && locs.length >= 3, locs.join(','));
 check('sitemap has no hash routes (unindexable)', !locs.some((u) => u.includes('#')));
 
 /* ---------- robots.txt ---------- */
