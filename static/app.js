@@ -2727,7 +2727,7 @@
         '<p class="error status-line" id="chat-gate-error"></p>' +
         '<div class="slide-start" id="chat-gate-start"><span class="slide-fill" aria-hidden="true"></span><span class="slide-label" aria-hidden="true">Slide to start chatting</span><button type="button" class="slide-handle" aria-label="Slide to start chatting. By sliding to the end you confirm the statement above."><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15M13 5l7 7-7 7"/></svg></button></div>' +
         '<p class="online-count" id="chat-online-count" aria-live="polite"></p></div>' +
-        '<p class="home-links"><a href="#/login">Log in</a> \u00b7 <a href="#/signup">Sign up</a> \u00b7 <a href="#/about">About</a> \u00b7 <a href="#/how-it-works">How it works</a></p></div>';
+        '<p class="home-links"><a href="#/login">Log in</a> \u00b7 <a href="#/signup">Sign up</a> \u00b7 <a href="#/about">About</a> \u00b7 <a href="#/how-it-works">How it works</a> · <a href="/articles/">Articles</a></p></div>';
       wireHomeDesc();
       wireOnlineCount(document.getElementById('chat-online-count'));
       wireSlideStart(document.getElementById('chat-gate-start'), function () {
@@ -3661,7 +3661,7 @@
       '<p>Read the <a href="#/terms">Terms of Service</a>, <a href="#/rules">Rules</a>, <a href="#/privacy">Privacy Policy</a> and <a href="#/refund">Refunds &amp; cancellation</a>. Questions? <a href="#/contact"><b>Contact us</b></a>.</p></div>' +
       '<div class="card"><p style="margin:0">You can <a href="#" data-install-app><b>add cuteyea as an app to your phone and other mobile devices</b></a> — tap <b>Add</b> on Android or <b>How</b> on iOS to put it on your home screen, no app store needed.</p></div>' +
       '<div class="card" id="about-menu"><h3 style="margin-top:0">Menu</h3><nav class="menu-list">' +
-      '<a href="#/about">About</a><a href="#/how-it-works">How it works</a><a href="#/cafs">♥ CAF</a><a href="#/feed">Feed</a><a href="#/conversations">Conversations</a><a href="#/messages">Messages</a>' +
+      '<a href="#/about">About</a><a href="#/how-it-works">How it works</a><a href="/articles/">Articles</a><a href="#/cafs">♥ CAF</a><a href="#/feed">Feed</a><a href="#/conversations">Conversations</a><a href="#/messages">Messages</a>' +
       '<a href="#/subscriptions">My subscriptions</a><a href="#/notifications">Notifications</a>' +
       '<a href="#" data-install-app>Add as an app to your phone</a>' +
       '<a href="#/checkins">Surprise check-ins &amp; jokes</a><a href="#/rules">Rules</a><a href="#/terms">Terms of Service</a>' +
